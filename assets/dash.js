@@ -763,7 +763,7 @@
     if(m.error||i.error){box.innerHTML=`<p class="hint">Couldn't load the people on this dashboard (${esc((m.error||i.error).message)}).</p>`;return}
     const owners=m.data.filter(x=>x.role==="owner").map(x=>x.email).filter(Boolean);
     const join=location.origin+"/login?mode=up&next="+encodeURIComponent(location.pathname);
-    const mail=(email,role)=>`mailto:${encodeURIComponent(email)}?subject=${encodeURIComponent("Join "+(CFG.name||"our lodge")+" on LodgeNet")}&body=${encodeURIComponent(`You've been added to ${CFG.name||"our lodge"}'s LodgeNet dashboard as ${role==="officer"?"an officer":"a member"}.\n\nTo join, open ${join} , choose Create account, and use this email address (${email}) with a password of your choice. Once you confirm your email, the dashboard opens for you.`)}`;
+    const mail=(email,role,link)=>`mailto:${encodeURIComponent(email)}?subject=${encodeURIComponent("Join "+(CFG.name||"our lodge")+" on LodgeNet")}&body=${encodeURIComponent(`You've been added to ${CFG.name||"our lodge"}'s LodgeNet dashboard as ${role==="officer"?"an officer":"a member"}.\n\n${link?`To join, open this link, choose your password, and the dashboard opens for you:\n\n${link}`:`To join, open ${join} , choose Create account, and use this email address (${email}) with a password of your choice. Once you confirm your email, the dashboard opens for you.`}`)}`;
     const sel=(uid,cur)=>`<select data-uid="${esc(uid)}" aria-label="Role">${["owner","officer","member"].filter(r=>r!=="owner"||cur==="owner").map(r=>`<option value="${r}"${r===cur?" selected":""}>${RL[r]}</option>`).join("")}</select>`;
     const rows=m.data.map(x=>`<tr><td class="who">${esc(x.email||"Brother")}${x.user_id===me?' <span class="hint">(you)</span>':""}</td>
         <td>${own&&x.user_id!==me&&x.role!=="owner"?`${sel(x.user_id,x.role)} <button class="btn line sm" type="button" data-remove="${esc(x.user_id)}">Remove</button>`:`<span class="pill${x.role==="owner"?" ok":""}">${RL[x.role]||x.role}</span>`}</td></tr>`)
@@ -778,8 +778,11 @@
       </form>
       <p class="hint" style="margin:6px 0 0">They get an email invitation from LodgeNet. The link in it opens the site, where they create their password, and then this dashboard opens for them. If they already have a LodgeNet account, the email has a sign-in link instead.</p>
       ${own?'<p class="hint">To make someone else the account owner, use <a href="/login?account">Hand over this lodge</a>.</p>':""}`:""}
-      <p class="pp-msg${PP.err?" pp-err":""}" role="status" aria-live="polite">${esc(PP.msg)}${PP.mail?` <a href="${PP.mail}">Open a ready-written email</a>`:""}</p>`;
-    PP.mail=null;
+      <p class="pp-msg${PP.err?" pp-err":""}" role="status" aria-live="polite">${esc(PP.msg)}${PP.link?` <input type="text" class="pp-link" readonly aria-label="Invite link" value="${esc(PP.link)}" style="width:min(420px,100%)"> <button class="btn line sm" type="button" data-copy>Copy link</button>`:""}${PP.mail?` <a href="${PP.mail}">Open a ready-written email</a>`:""}</p>`;
+    PP.mail=null;PP.link=null;
+    const cp=box.querySelector("[data-copy]");
+    if(cp)cp.addEventListener("click",async()=>{const i=box.querySelector(".pp-link");
+      try{await navigator.clipboard.writeText(i.value)}catch(e){i.select();document.execCommand("copy")}cp.textContent="Copied"});
     const say=(t,err)=>{PP.msg=t;PP.err=!!err;const p=box.querySelector(".pp-msg");if(p){p.textContent=t;p.classList.toggle("pp-err",!!err)}};
     const done=(r,ok)=>{if(r.error)return say(r.error.message,true);PP.msg=ok;PP.err=false;renderPeople()};
     if(!add)return;
@@ -796,6 +799,8 @@
       try{
         const r=await fetch("/api/invite",{method:"POST",headers:{"Content-Type":"application/json",Authorization:"Bearer "+s.access_token},body:JSON.stringify({lodge_id:lid,email,role})});
         const d=await r.json().catch(()=>({}));
+        if(r.ok&&d.sent==="link"&&d.link){PP.msg=`Added ${email}. LodgeNet's email limit for this hour is used up, so copy this invite link and send it to them yourself (text or your own email). It lets them create their password and opens this dashboard.`;
+          PP.err=false;PP.link=d.link;PP.mail=mail(email,role,d.link);return renderPeople()}
         if(r.ok){PP.msg=d.sent==="signin"?`${email} already has a LodgeNet account, so we emailed them a sign-in link. Signing in adds them to this dashboard as ${role==="officer"?"an officer":"a member"}.`
           :`Emailed ${email} an invitation as ${role==="officer"?"an officer":"a member"}. The link lets them create their password and opens this dashboard.`;PP.err=false;return renderPeople()}
         if(r.status!==404&&r.status!==503&&r.status!==405){btns.forEach(b=>b.disabled=false);if(r.status===429){PP.msg=d.error;PP.err=true;return renderPeople()}return say(d.error||"Couldn't send the invite.",true)}

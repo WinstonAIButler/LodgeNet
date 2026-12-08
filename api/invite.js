@@ -31,6 +31,32 @@ function siteOrigin(req){
   return /(^|\.)lodgenet\.app$|\.vercel\.app$|^localhost(:\d+)?$/.test(h)?(h.startsWith("localhost")?"http://":"https://")+h:"https://www.lodgenet.app";
 }
 
+/* Email the invite through Supabase. Its built-in sender allows only ~2 emails an hour for the whole project
+   (sign-ups, sign-in links and password resets count too). When that cap is hit, make the same link without
+   sending anything (admin generate_link has no hourly cap) and hand it back so the inviter can send it themselves. */
+async function deliver(email,back,data){
+  const link=async type=>{
+    const d=await sb("/auth/v1/admin/generate_link",{method:"POST",body:{type,email,data,redirect_to:back,options:{redirect_to:back,data}}});
+    return (d&&(d.action_link||(d.properties&&d.properties.action_link)))||"";
+  };
+  let existing=false;
+  try{
+    await sb("/auth/v1/invite?redirect_to="+encodeURIComponent(back),{method:"POST",body:{email,data}});
+    return {sent:"invite"};
+  }catch(err){
+    if(err.status===422||/already.*(registered|exists)/i.test(err.message)||err.code==="email_exists")existing=true;
+    else if(!isRate(err))throw err;
+  }
+  if(existing){
+    try{
+      await sb("/auth/v1/otp?redirect_to="+encodeURIComponent(back),{method:"POST",anon:true,body:{email,create_user:false}});
+      return {sent:"signin"};
+    }catch(err){if(!isRate(err))throw err}
+  }
+  return {sent:"link",existing,link:await link(existing?"magiclink":"invite")};
+}
+const isRate=err=>err.status===429||/rate limit|too many/i.test(err.message||"")||err.code==="over_email_send_rate_limit";
+
 module.exports=async(req,res)=>{
   const send=(status,d)=>{res.statusCode=status;res.setHeader("Content-Type","application/json");res.setHeader("Cache-Control","no-store");res.end(JSON.stringify(d))};
   if(req.method!=="POST")return send(405,{error:"Use POST."});
@@ -51,16 +77,8 @@ module.exports=async(req,res)=>{
       const team=await sb("/rest/v1/rpc/admin_team",{method:"POST",token,body:{}});
       if(!team.some(t=>t.email===email))return send(404,{error:email+" isn't on the team."});
       const back=siteOrigin(req)+"/login?next="+encodeURIComponent("/owner");
-      let sent="invite";
-      try{
-        await sb("/auth/v1/invite?redirect_to="+encodeURIComponent(back),{method:"POST",body:{email,data:{invited_to:"the LodgeNet master dashboard",invited_by:user.email||""}}});
-      }catch(err){
-        if(err.status===422||/already.*(registered|exists)/i.test(err.message)||err.code==="email_exists"){
-          sent="signin";
-          await sb("/auth/v1/otp?redirect_to="+encodeURIComponent(back),{method:"POST",anon:true,body:{email,create_user:false}});
-        }else throw err;
-      }
-      return send(200,{ok:true,sent,email});
+      const out=await deliver(email,back,{invited_to:"the LodgeNet master dashboard",invited_by:user.email||""});
+      return send(200,{ok:true,email,...out});
     }
 
     const lid=String(body.lodge_id||""),email=String(body.email||"").trim().toLowerCase();
@@ -87,19 +105,10 @@ module.exports=async(req,res)=>{
 
     const lodgeName=lodge.name+(lodge.number?" No. "+lodge.number:"");
     const back=siteOrigin(req)+"/login?invited="+encodeURIComponent(lodge.slug);
-    let sent="invite";
-    try{
-      await sb("/auth/v1/invite?redirect_to="+encodeURIComponent(back),{method:"POST",body:{email,data:{invited_to:lodgeName,invited_by:user.email||""}}});
-    }catch(err){
-      /* they already have a LodgeNet account: send a sign-in link; signing in claims the invite */
-      if(err.status===422||/already.*(registered|exists)/i.test(err.message)||err.code==="email_exists"){
-        sent="signin";
-        await sb("/auth/v1/otp?redirect_to="+encodeURIComponent(back),{method:"POST",anon:true,body:{email,create_user:false}});
-      }else throw err;
-    }
-    return send(200,{ok:true,sent,email,role});
+    const out=await deliver(email,back,{invited_to:lodgeName,invited_by:user.email||""});
+    return send(200,{ok:true,email,role,...out});
   }catch(err){
-    const rate=err.status===429||/rate limit/i.test(err.message);
-    return send(rate?429:err.status&&err.status<500?err.status:500,{error:rate?"Too many emails have gone out in the last hour. The invite is saved; try sending again later, or email them the link yourself.":err.message||"Something went wrong."});
+    const rate=isRate(err);
+    return send(rate?429:err.status&&err.status<500?err.status:500,{error:rate?"The invite is saved, but LodgeNet couldn't send the email right now. Try Send the invite again in a few minutes.":err.message||"Something went wrong."});
   }
 };
