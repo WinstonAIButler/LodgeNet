@@ -24,6 +24,15 @@
   /* before sign-in the page is a single card on the gate; after, it's the same sidebar-and-sections layout as a lodge's dashboard */
   function show(id){["loading","v-off","v-out","v-no","v-in"].forEach(v=>$("#"+v).hidden=v!==id);$("#gate").hidden=id==="v-in"}
   function msg(el,t,err){el.textContent=t;el.classList.toggle("err",!!err)}
+  /* when LodgeNet's hourly email limit is used up, api/invite.js hands back the invite link instead: show it to copy */
+  const LIMIT="LodgeNet's email limit for this hour is used up, so copy this invite link and send it to them yourself:";
+  const said=(how,em,what)=>how.sent==="link"?`${what} ${LIMIT}`:`${what} We emailed ${em} ${how.sent==="signin"?"a sign-in link":"an invitation"}.`;
+  function showLink(el,link){if(!el||!link)return;
+    const w=document.createElement("span");w.className="inv-link";
+    w.innerHTML=` <input type="text" readonly aria-label="Invite link" style="width:min(420px,100%)"> <button type="button" class="btn line sm">Copy link</button>`;
+    const i=w.querySelector("input"),b=w.querySelector("button");i.value=link;
+    b.addEventListener("click",async()=>{try{await navigator.clipboard.writeText(link)}catch(e){i.select();document.execCommand("copy")}b.textContent="Copied"});
+    el.appendChild(w)}
   const planOpts=cur=>Object.keys(PLAN).map(p=>`<option value="${p}"${p===cur?" selected":""}>${PLAN[p]}</option>`).join("");
   async function call(fn,args){
     const {data,error}=await sb.rpc(fn,args);
@@ -224,8 +233,9 @@
       msg(out,`Adding ${em} and emailing the invite…`);
       const how=await emailInvite({lodge_id:l.id,email:em,role});
       await refresh();
-      msg($("#lodge-msg"),lodgeName(l)+": "+(how.ok?`Invited ${em} and emailed them ${how.sent==="signin"?"a sign-in link":"an invitation"}.`
-        :`Invited ${em}. ${how.error?how.error+" ":""}They can choose Create account at ${location.host}/login with that email.`),!how.ok&&!!how.error)});
+      msg($("#lodge-msg"),lodgeName(l)+": "+(how.ok?said(how,em,`Invited ${em}.`)
+        :`Invited ${em}. ${how.error?how.error+" ":""}They can choose Create account at ${location.host}/login with that email.`),!how.ok&&!!how.error);
+      if(how.ok)showLink($("#lodge-msg"),how.link)});
     box.querySelector(".d-handover").addEventListener("submit",async e=>{e.preventDefault();const f=e.target,em=f.email.value.trim().toLowerCase();
       if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(em))return msg(out,"Enter the new account owner's email address.",true);
       try{const r=await call("hand_over_lodge",{lid:l.id,new_email:em,step_down:f.step.value});await refresh();
@@ -246,7 +256,7 @@
       const s=await A.session();if(!s)return {ok:false,error:"You were signed out."};
       const r=await fetch("/api/invite",{method:"POST",headers:{"Content-Type":"application/json",Authorization:"Bearer "+s.access_token},body:JSON.stringify(body)});
       const d=await r.json().catch(()=>({}));
-      if(r.ok)return {ok:true,sent:d.sent};
+      if(r.ok)return {ok:true,sent:d.sent,link:d.link};
       if([404,405,503].includes(r.status)&&!d.error)return {ok:false};
       return {ok:false,error:d.error||"Couldn't email the invite."};
     }catch(e){return {ok:false}}
@@ -271,7 +281,8 @@
     box.querySelectorAll("[data-resend]").forEach(b=>b.addEventListener("click",async()=>{
       const em=b.dataset.resend;msg(out,`Sending ${em} the invite again…`);
       const how=await emailInvite({team:true,email:em});
-      msg(out,how.ok?`Sent ${em} ${how.sent==="signin"?"a sign-in link":"an invitation"}.`:(how.error||`Couldn't email ${em}. Ask them to create an account at ${location.host}/login with that email.`),!how.ok)}));
+      msg(out,how.ok?said(how,em,""):(how.error||`Couldn't email ${em}. Ask them to create an account at ${location.host}/login with that email.`),!how.ok);
+      if(how.ok)showLink(out,how.link)}));
   }
   $("#f-team").addEventListener("submit",async e=>{
     e.preventDefault();
@@ -282,8 +293,9 @@
       await call("admin_add_admin",{e:em});
       const how=await emailInvite({team:true,email:em});
       $("#t-email").value="";await refresh();
-      renderTeam(how.ok?`${em} is on the team. We emailed them ${how.sent==="signin"?"a sign-in link":"an invitation"} to the master dashboard.`
+      await renderTeam(how.ok?said(how,em,`${em} is on the team.`)
         :`${em} is on the team. ${how.error?how.error+" ":""}Ask them to sign in at ${location.host}/owner with that email.`,!how.ok&&!!how.error);
+      if(how.ok)showLink($("#t-msg"),how.link);
     }catch(err){msg(out,/admin_add_admin|Could not find the function/i.test(err.message)?"Run supabase/owner-team.sql in Supabase first.":err.message,true)}
     finally{$("#t-go").disabled=false}
   });
