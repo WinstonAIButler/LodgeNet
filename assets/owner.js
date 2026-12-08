@@ -51,7 +51,7 @@
     meId=s.user.id;
     $("#who-email").textContent=s.user.email;
     show("v-in");route();
-    refresh();renderStripe();
+    refresh();renderStripe();renderTeam();
   }
 
   let data={lodges:[],users:[],codes:[]},open=new Set();
@@ -68,7 +68,7 @@
   const BILL={active:"Paid",trialing:"Trial",past_due:"Payment due",unpaid:"Unpaid",canceled:"Cancelled",incomplete:"Incomplete",incomplete_expired:"Expired"};
   const lodgeName=l=>l.name+(l.number?" No. "+l.number:"");
   /* ---------- sections, as on a lodge's dashboard: sidebar links switch them by the address's #hash ---------- */
-  const TITLES={overview:"Overview",lodges:"Lodges",accounts:"Accounts",codes:"Plan codes",billing:"Billing"};
+  const TITLES={overview:"Overview",lodges:"Lodges",accounts:"Accounts",codes:"Plan codes",team:"Team",billing:"Billing"};
   let cur="overview";
   function go(sec){
     if(!TITLES[sec])sec="overview";cur=sec;
@@ -81,7 +81,7 @@
   window.addEventListener("hashchange",route);
 
   /* key figures on top of each section */
-  let keyInfo=null;
+  let keyInfo=null,teamRows=null;
   function kpis(){
     const {lodges,users,codes}=data,week=Date.now()-7*864e5;
     const paying=lodges.filter(l=>!l.comped&&PAYING.includes(l.billing_status)),owed=lodges.filter(l=>OWED.includes(l.billing_status));
@@ -95,6 +95,8 @@
         ["Unconfirmed",users.filter(u=>!u.confirmed).length,"Haven't confirmed their email"],["Blocked",users.filter(u=>u.blocked).length,""]],
       codes:[["Live codes",codes.filter(live).length,""],["Redeemed",codes.reduce((n,c)=>n+c.uses,0),"Times a code was used"],
         ["Ended",codes.filter(c=>!live(c)).length,"Used up, expired or ended"],["Lodges at no charge",lodges.filter(l=>l.comped).length,""]],
+      team:[["Team members",teamRows?teamRows.length:"…","Can open this dashboard"],["Active",teamRows?teamRows.filter(t=>t.has_account&&t.confirmed).length:"…","Signed up and confirmed"],
+        ["Waiting",teamRows?teamRows.filter(t=>!t.has_account||!t.confirmed).length:"…","Invited, not signed in yet"],["Lodges they can manage",lodges.length,"Every lodge"]],
       billing:[["Stripe key",keyInfo?(keyInfo.mode==="live"?"Live":"Test mode"):keyInfo===false?"Not saved":"…",keyInfo?"Ends in "+keyInfo.last4:"Vercel's key is used first"],
         ["Paying lodges",paying.length,"Paid or on a trial"],["Payment due",owed.length,"Past due or unpaid"],["At no charge",lodges.filter(l=>l.comped).length,"Comped by you"]]
     }[cur];
@@ -215,9 +217,15 @@
     box.querySelectorAll("[data-remove]").forEach(b=>b.addEventListener("click",()=>{
       if(confirm("Remove this brother from the lodge? Their account stays; they just lose access to this lodge."))act("admin_remove_member",{lid:l.id,uid:b.dataset.remove},"Removed from the lodge.")}));
     box.querySelectorAll("[data-cancel]").forEach(b=>b.addEventListener("click",()=>act("admin_cancel_invite",{lid:l.id,e:b.dataset.cancel},"Invite cancelled.")));
-    box.querySelector(".d-invite").addEventListener("submit",e=>{e.preventDefault();const f=e.target,em=f.email.value.trim().toLowerCase();
+    box.querySelector(".d-invite").addEventListener("submit",async e=>{e.preventDefault();const f=e.target,em=f.email.value.trim().toLowerCase();
       if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(em))return msg(out,"Enter the brother's email address.",true);
-      act("admin_invite",{lid:l.id,e:em,r:f.role.value},`Invited ${em}. They choose Create account at ${location.host}/login with that email.`)});
+      const role=f.role.value;
+      try{await call("admin_invite",{lid:l.id,e:em,r:role})}catch(err){return msg(out,err.message,true)}
+      msg(out,`Adding ${em} and emailing the invite…`);
+      const how=await emailInvite({lodge_id:l.id,email:em,role});
+      await refresh();
+      msg($("#lodge-msg"),lodgeName(l)+": "+(how.ok?`Invited ${em} and emailed them ${how.sent==="signin"?"a sign-in link":"an invitation"}.`
+        :`Invited ${em}. ${how.error?how.error+" ":""}They can choose Create account at ${location.host}/login with that email.`),!how.ok&&!!how.error)});
     box.querySelector(".d-handover").addEventListener("submit",async e=>{e.preventDefault();const f=e.target,em=f.email.value.trim().toLowerCase();
       if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(em))return msg(out,"Enter the new account owner's email address.",true);
       try{const r=await call("hand_over_lodge",{lid:l.id,new_email:em,step_down:f.step.value});await refresh();
@@ -230,6 +238,55 @@
       run:typed=>call("admin_delete_lodge",{lid:l.id,confirm_slug:typed}),
       done:()=>{open.delete(l.id);msg($("#lodge-msg"),`Deleted ${lodgeName(l)}.`)}}));
   }
+
+  /* api/invite.js emails the invite (Supabase "Invite user" email, or a sign-in link for an existing account).
+     Without it (a local copy, or no service key) the invite is still saved and the person can sign up themselves. */
+  async function emailInvite(body){
+    try{
+      const s=await A.session();if(!s)return {ok:false,error:"You were signed out."};
+      const r=await fetch("/api/invite",{method:"POST",headers:{"Content-Type":"application/json",Authorization:"Bearer "+s.access_token},body:JSON.stringify(body)});
+      const d=await r.json().catch(()=>({}));
+      if(r.ok)return {ok:true,sent:d.sent};
+      if([404,405,503].includes(r.status)&&!d.error)return {ok:false};
+      return {ok:false,error:d.error||"Couldn't email the invite."};
+    }catch(e){return {ok:false}}
+  }
+
+  /* ---------- Team: who can open this master dashboard (platform_admins, supabase/owner-team.sql) ---------- */
+  async function renderTeam(note,err){
+    const box=$("#team"),out=$("#t-msg");
+    let team;
+    try{team=await call("admin_team");teamRows=team;if(cur==="team")kpis()}
+    catch(e){box.innerHTML=`<tr><td colspan="5" class="hint">${/admin_team|Could not find the function/i.test(e.message)?"Run supabase/owner-team.sql in Supabase to turn on the team list.":"Couldn't load the team ("+esc(e.message)+")."}</td></tr>`;return}
+    box.innerHTML=team.map(t=>{
+      const status=!t.has_account?'<span class="pill warn">Invited · no account yet</span>':!t.confirmed?'<span class="pill warn">Hasn\'t confirmed email</span>':'<span class="pill ok">Active</span>';
+      const tag=t.is_me?' <span class="pill gold">You</span>':t.is_first?' <span class="pill gold">First owner</span>':"";
+      const acts=t.is_me||t.is_first?"":`${t.has_account?"":`<button class="btn line sm" type="button" data-resend="${esc(t.email)}">Send the invite again</button> `}<button class="btn line sm hub-danger-line" type="button" data-drop="${esc(t.email)}">Remove</button>`;
+      return `<tr><td class="nm">${esc(t.email)}${tag}</td><td>${status}</td><td>${day(t.created_at)}${t.added_by?` <span class="hint">by ${esc(t.added_by)}</span>`:""}</td><td>${day(t.last_sign_in_at)}</td><td>${acts}</td></tr>`}).join("");
+    if(note)msg(out,note,err);
+    box.querySelectorAll("[data-drop]").forEach(b=>b.addEventListener("click",async()=>{
+      const em=b.dataset.drop;
+      if(!confirm(`Take ${em} off the LodgeNet team? They lose the master dashboard at once. Their account and any lodges they're on stay.`))return;
+      try{await call("admin_remove_admin",{e:em});await refresh();renderTeam(`${em} is off the team.`)}catch(e){msg(out,e.message,true)}}));
+    box.querySelectorAll("[data-resend]").forEach(b=>b.addEventListener("click",async()=>{
+      const em=b.dataset.resend;msg(out,`Sending ${em} the invite again…`);
+      const how=await emailInvite({team:true,email:em});
+      msg(out,how.ok?`Sent ${em} ${how.sent==="signin"?"a sign-in link":"an invitation"}.`:(how.error||`Couldn't email ${em}. Ask them to create an account at ${location.host}/login with that email.`),!how.ok)}));
+  }
+  $("#f-team").addEventListener("submit",async e=>{
+    e.preventDefault();
+    const out=$("#t-msg"),em=$("#t-email").value.trim().toLowerCase();
+    if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(em))return msg(out,"Enter their email address.",true);
+    $("#t-go").disabled=true;msg(out,`Adding ${em} and emailing the invite…`);
+    try{
+      await call("admin_add_admin",{e:em});
+      const how=await emailInvite({team:true,email:em});
+      $("#t-email").value="";await refresh();
+      renderTeam(how.ok?`${em} is on the team. We emailed them ${how.sent==="signin"?"a sign-in link":"an invitation"} to the master dashboard.`
+        :`${em} is on the team. ${how.error?how.error+" ":""}Ask them to sign in at ${location.host}/owner with that email.`,!how.ok&&!!how.error);
+    }catch(err){msg(out,/admin_add_admin|Could not find the function/i.test(err.message)?"Run supabase/owner-team.sql in Supabase first.":err.message,true)}
+    finally{$("#t-go").disabled=false}
+  });
 
   function renderCodes(rows){
     const box=$("#codes");
