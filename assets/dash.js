@@ -747,8 +747,9 @@
     renderPeople();
     if(window.LodgeNetDomains)window.LodgeNetDomains.render();
   }
-  /* People on this dashboard: who can sign in, invites waiting, and (for the account owner) adding people.
-     lodge_members and lodge_invites in supabase/schema.sql; the database only lets the account owner change them. */
+  /* People on this dashboard: who can sign in, invites waiting, and (for the account owner and officers) adding people.
+     lodge_members and lodge_invites in supabase/schema.sql. Officers can invite, resend and cancel invites
+     (supabase/officers-add-people.sql); only the account owner changes roles or takes people off. */
   const RL={owner:"Account owner",officer:"Officer",member:"Member"};
   const PP={msg:"",err:false};
   async function renderPeople(){
@@ -756,9 +757,9 @@
     const Au=window.LodgeNetAuth;
     if(!CLOUD||!Au){box.innerHTML='<p class="hint">Sign in to see and add the people who can open this dashboard.</p>';return}
     const sb=await Au.client(),s=await Au.session();if(!sb||!s){box.innerHTML='<p class="hint">Sign in again to manage people.</p>';return}
-    const own=CLOUD.role==="owner",lid=CLOUD.lodgeId,me=s.user.id;
+    const own=CLOUD.role==="owner",add=own||CLOUD.role==="officer",lid=CLOUD.lodgeId,me=s.user.id;
     const [m,i]=await Promise.all([sb.from("lodge_members").select("user_id,email,role").eq("lodge_id",lid).order("created_at"),
-      own?sb.from("lodge_invites").select("email,role").eq("lodge_id",lid).order("created_at"):Promise.resolve({data:[]})]);
+      add?sb.from("lodge_invites").select("email,role").eq("lodge_id",lid).order("created_at"):Promise.resolve({data:[]})]);
     if(m.error||i.error){box.innerHTML=`<p class="hint">Couldn't load the people on this dashboard (${esc((m.error||i.error).message)}).</p>`;return}
     const owners=m.data.filter(x=>x.role==="owner").map(x=>x.email).filter(Boolean);
     const join=location.origin+"/login?mode=up&next="+encodeURIComponent(location.pathname);
@@ -768,20 +769,20 @@
         <td>${own&&x.user_id!==me&&x.role!=="owner"?`${sel(x.user_id,x.role)} <button class="btn line sm" type="button" data-remove="${esc(x.user_id)}">Remove</button>`:`<span class="pill${x.role==="owner"?" ok":""}">${RL[x.role]||x.role}</span>`}</td></tr>`)
       .concat(i.data.map(x=>`<tr><td class="who">${esc(x.email)} <span class="pill">Invited · ${RL[x.role]||x.role}</span></td>
         <td><button class="btn line sm" type="button" data-resend="${esc(x.email)}" data-role="${esc(x.role)}">Send the invite again</button> <button class="btn line sm" type="button" data-cancel="${esc(x.email)}">Cancel invite</button></td></tr>`));
-    box.innerHTML=`<p class="hint" style="margin:0 0 6px">Officers can change the dashboard; members can read it.${own?"":` Only the account owner${owners.length?` (${esc(owners.join(", "))})`:""} can add or remove people.`}</p>
+    box.innerHTML=`<p class="hint" style="margin:0 0 6px">Officers can change the dashboard and add people; members can read it.${own?"":add?` Only the account owner${owners.length?` (${esc(owners.join(", "))})`:""} can change roles or take people off.`:` Ask an officer or the account owner${owners.length?` (${esc(owners.join(", "))})`:""} to add someone.`}</p>
       <table class="roll"><tbody>${rows.join("")}</tbody></table>
-      ${own?`<form class="invite pp-add" novalidate>
+      ${add?`<form class="invite pp-add" novalidate>
         <div class="field"><label for="pp-email">Add someone by email</label><input id="pp-email" type="email" name="email" required autocomplete="off" placeholder="brother@example.com"></div>
         <div class="field"><label for="pp-role">Role</label><select id="pp-role" name="role"><option value="officer">Officer: can change things</option><option value="member" selected>Member: can read</option></select></div>
         <button class="btn sm" type="submit">Add user</button>
       </form>
       <p class="hint" style="margin:6px 0 0">They get an email invitation from LodgeNet. The link in it opens the site, where they create their password, and then this dashboard opens for them. If they already have a LodgeNet account, the email has a sign-in link instead.</p>
-      <p class="hint">To make someone else the account owner, use <a href="/login?account">Hand over this lodge</a>.</p>`:""}
+      ${own?'<p class="hint">To make someone else the account owner, use <a href="/login?account">Hand over this lodge</a>.</p>':""}`:""}
       <p class="pp-msg${PP.err?" pp-err":""}" role="status" aria-live="polite">${esc(PP.msg)}${PP.mail?` <a href="${PP.mail}">Open a ready-written email</a>`:""}</p>`;
     PP.mail=null;
     const say=(t,err)=>{PP.msg=t;PP.err=!!err;const p=box.querySelector(".pp-msg");if(p){p.textContent=t;p.classList.toggle("pp-err",!!err)}};
     const done=(r,ok)=>{if(r.error)return say(r.error.message,true);PP.msg=ok;PP.err=false;renderPeople()};
-    if(!own)return;
+    if(!add)return;
     box.querySelectorAll("select[data-uid]").forEach(x=>x.addEventListener("change",async()=>done(await sb.from("lodge_members").update({role:x.value}).eq("lodge_id",lid).eq("user_id",x.dataset.uid),"Role changed.")));
     box.querySelectorAll("[data-remove]").forEach(b=>b.addEventListener("click",async()=>{
       const who=b.closest("tr").querySelector(".who").textContent.trim();
