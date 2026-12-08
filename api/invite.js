@@ -1,8 +1,8 @@
 // Add someone to a lodge's dashboard and email them an invitation.
-// POST /api/invite {lodge_id, email, role:"officer"|"member"} with the account owner's Supabase access token
-// (or a LodgeNet owner's, from the master dashboard).
+// POST /api/invite {lodge_id, email, role:"officer"|"member"} with the Supabase access token of the lodge's account owner
+// or one of its officers (or a LodgeNet owner's, from the master dashboard).
 // POST /api/invite {team:true, email} from the master dashboard's Team section emails someone just added to the team.
-//   1. checks the caller is the lodge's account owner, or a LodgeNet owner
+//   1. checks the caller is the lodge's account owner or an officer, or a LodgeNet owner
 //   2. records the invite in lodge_invites (claim_invites() turns it into a membership when they sign in)
 //   3. emails them: a new person gets Supabase's "Invite user" email, whose link signs them in and opens
 //      /login to choose a password; someone who already has a LodgeNet account gets a sign-in link instead.
@@ -69,14 +69,19 @@ module.exports=async(req,res)=>{
     if(!EMAIL.test(email)||email.length>254)return send(400,{error:"Enter their email address."});
 
     const [me]=await sb(`/rest/v1/lodge_members?select=role&lodge_id=eq.${lid}&user_id=eq.${user.id}`);
-    const owner=me&&me.role==="owner",admin=!owner&&await isAdmin();
-    if(!owner&&!admin)return send(403,{error:"Only the lodge's account owner can add people."});
+    const owner=me&&me.role==="owner",officer=me&&me.role==="officer",admin=!owner&&await isAdmin();
+    if(!owner&&!officer&&!admin)return send(403,{error:"Only the lodge's account owner and officers can add people."});
     /* only a LodgeNet owner can invite someone straight in as an account owner (the master dashboard's Role list) */
     if(admin&&body.role==="owner")role="owner";
     const [lodge]=await sb(`/rest/v1/lodges?select=slug,name,number&id=eq.${lid}`);
     if(!lodge)return send(404,{error:"That lodge wasn't found."});
     const already=await sb(`/rest/v1/lodge_members?select=user_id&lodge_id=eq.${lid}&email=ilike.${encodeURIComponent(email)}`);
     if(already.length)return send(409,{error:email+" is already on this dashboard."});
+    /* an officer can't overwrite an account-owner invite (Hand over this lodge) by inviting the same email */
+    if(!owner&&!admin){
+      const [waiting]=await sb(`/rest/v1/lodge_invites?select=role&lodge_id=eq.${lid}&email=eq.${encodeURIComponent(email)}`);
+      if(waiting&&waiting.role==="owner")return send(409,{error:email+" is already invited as the account owner."});
+    }
 
     await sb("/rest/v1/lodge_invites?on_conflict=lodge_id,email",{method:"POST",body:{lodge_id:lid,email,role},prefer:"resolution=merge-duplicates,return=minimal"});
 
