@@ -1,6 +1,8 @@
 // Add someone to a lodge's dashboard and email them an invitation.
-// POST /api/invite {lodge_id, email, role:"officer"|"member"} with the account owner's Supabase access token.
-//   1. checks the caller is the lodge's account owner
+// POST /api/invite {lodge_id, email, role:"officer"|"member"} with the account owner's Supabase access token
+// (or a LodgeNet owner's, from the master dashboard).
+// POST /api/invite {team:true, email} from the master dashboard's Team section emails someone just added to the team.
+//   1. checks the caller is the lodge's account owner, or a LodgeNet owner
 //   2. records the invite in lodge_invites (claim_invites() turns it into a membership when they sign in)
 //   3. emails them: a new person gets Supabase's "Invite user" email, whose link signs them in and opens
 //      /login to choose a password; someone who already has a LodgeNet account gets a sign-in link instead.
@@ -38,12 +40,39 @@ module.exports=async(req,res)=>{
     const token=(req.headers.authorization||"").replace(/^Bearer\s+/i,"");
     if(!token)return send(401,{error:"Sign in first."});
     const user=await sb("/auth/v1/user",{token}).catch(()=>{throw Object.assign(new Error("Your sign-in has expired. Sign in again."),{status:401})});
-    const lid=String(body.lodge_id||""),email=String(body.email||"").trim().toLowerCase(),role=body.role==="officer"?"officer":"member";
+    /* LodgeNet owners (platform_admins) can add people to any lodge from the master dashboard, and add team members */
+    const isAdmin=()=>sb("/rest/v1/rpc/is_platform_admin",{method:"POST",token,body:{}}).then(r=>r===true).catch(()=>false);
+
+    if(body.team){
+      const email=String(body.email||"").trim().toLowerCase();
+      if(!EMAIL.test(email)||email.length>254)return send(400,{error:"Enter their email address."});
+      if(!(await isAdmin()))return send(403,{error:"Only LodgeNet owners can add people to the team."});
+      /* the master dashboard adds them with admin_add_admin first; this only emails people who really are on the team */
+      const team=await sb("/rest/v1/rpc/admin_team",{method:"POST",token,body:{}});
+      if(!team.some(t=>t.email===email))return send(404,{error:email+" isn't on the team."});
+      const back=siteOrigin(req)+"/login?next="+encodeURIComponent("/owner");
+      let sent="invite";
+      try{
+        await sb("/auth/v1/invite?redirect_to="+encodeURIComponent(back),{method:"POST",body:{email,data:{invited_to:"the LodgeNet master dashboard",invited_by:user.email||""}}});
+      }catch(err){
+        if(err.status===422||/already.*(registered|exists)/i.test(err.message)||err.code==="email_exists"){
+          sent="signin";
+          await sb("/auth/v1/otp?redirect_to="+encodeURIComponent(back),{method:"POST",anon:true,body:{email,create_user:false}});
+        }else throw err;
+      }
+      return send(200,{ok:true,sent,email});
+    }
+
+    const lid=String(body.lodge_id||""),email=String(body.email||"").trim().toLowerCase();
+    let role=body.role==="officer"?"officer":"member";
     if(!/^[0-9a-f-]{36}$/i.test(lid))return send(400,{error:"Which lodge?"});
     if(!EMAIL.test(email)||email.length>254)return send(400,{error:"Enter their email address."});
 
     const [me]=await sb(`/rest/v1/lodge_members?select=role&lodge_id=eq.${lid}&user_id=eq.${user.id}`);
-    if(!me||me.role!=="owner")return send(403,{error:"Only the lodge's account owner can add people."});
+    const owner=me&&me.role==="owner",admin=!owner&&await isAdmin();
+    if(!owner&&!admin)return send(403,{error:"Only the lodge's account owner can add people."});
+    /* only a LodgeNet owner can invite someone straight in as an account owner (the master dashboard's Role list) */
+    if(admin&&body.role==="owner")role="owner";
     const [lodge]=await sb(`/rest/v1/lodges?select=slug,name,number&id=eq.${lid}`);
     if(!lodge)return send(404,{error:"That lodge wasn't found."});
     const already=await sb(`/rest/v1/lodge_members?select=user_id&lodge_id=eq.${lid}&email=ilike.${encodeURIComponent(email)}`);
