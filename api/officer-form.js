@@ -60,7 +60,10 @@ module.exports=async(req,res)=>{
       const rosters={},sent={};
       Object.keys(O).forEach(b=>{if(Array.isArray(O[b][y]))rosters[b]=O[b][y]});
       Object.keys(S).forEach(b=>{if(S[b]&&S[b][y])sent[b]={by:S[b][y].by,at:S[b][y].at}});
-      return send(200,{lodge:l.name,district:dist,year:y,extra:((d.districtBodies||{})[dist]||[]).map(b=>({id:b.id,k:b.k,name:b.name})),rosters,sent});
+      /* the lodge's own look for the form: {name, logo, icon, color, dark}; only its own files and plain colors */
+      const B=d.districtFormBrand||null,url=u=>typeof u==="string"&&/^\/assets\/[\w\/.-]+$/.test(u)?u:"";
+      const brand=B&&url(B.logo)?{name:str(B.name,80),logo:url(B.logo),icon:url(B.icon),color:/^#[0-9a-f]{6}$/i.test(B.color)?B.color:"",dark:/^#[0-9a-f]{6}$/i.test(B.dark)?B.dark:""}:null;
+      return send(200,{brand,lodge:l.name,district:dist,year:y,extra:((d.districtBodies||{})[dist]||[]).map(b=>({id:b.id,k:b.k,name:b.name})),rosters,sent});
     }
     if(req.method!=="POST")return send(405,{error:"Use GET or POST."});
     const body=req.body&&typeof req.body==="object"?req.body:JSON.parse(await readBody(req)||"{}");

@@ -24,15 +24,31 @@
 .of-t input{width:100%;background:var(--surface);border:1px solid var(--line);border-radius:0;padding:9px 10px;font-size:15px;color:inherit;box-sizing:border-box}
 .of-t td.x{width:28px}.of-t .x button{background:none;border:0;font-size:20px;line-height:1;cursor:pointer;color:var(--muted);padding:4px}
 .of-who{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:8px}
+/* a lodge's own look (data.districtFormBrand): its badge and colors in place of LodgeNet's */
+.of-head{background:var(--b-dark);border-bottom:4px solid var(--b-main)}
+.of-head-in{max-width:720px;margin:0 auto;padding:18px 16px;display:flex;align-items:center;gap:16px;min-width:0}.of-head-in>div{min-width:0;overflow-wrap:anywhere}
+.of-head img{width:84px;height:84px;border-radius:50%;flex:none}
+.of-head span{display:block;font-family:Montserrat,sans-serif;font-weight:800;font-size:22px;letter-spacing:.04em;text-transform:uppercase;color:var(--b-main);line-height:1.15}
+.of-head small{display:block;color:#fff;opacity:.85;font-size:13px;margin-top:4px;letter-spacing:.06em;text-transform:uppercase}
+html.branded .btn{background:var(--b-main);color:var(--b-dark);border-color:var(--b-main)}
+html.branded .btn.line{background:transparent;color:var(--b-dark);border-color:var(--b-main)}
+html.branded .of h1{color:var(--b-dark)}
+html.branded .of-t input:focus,html.branded .field input:focus,html.branded .field select:focus{outline:2px solid var(--b-main);outline-offset:0;border-color:var(--b-main)}
+html.branded .of-msg:not(.err){border-color:var(--b-main);background:color-mix(in srgb,var(--b-main) 14%,transparent)}
+html.branded .of-t th{color:var(--b-dark)}
+html.branded #v-done{border-top:4px solid var(--b-main)}
+:root[data-theme="dark"].branded .of h1,:root[data-theme="dark"].branded .of-t th,:root[data-theme="dark"].branded .btn.line{color:var(--b-main)}
+@media (max-width:560px){.of-head-in{gap:12px;padding:14px 16px}.of-head img{width:60px;height:60px}.of-head span{font-size:16px;letter-spacing:.02em}.of-head small{font-size:11px}}
 .of-msg{padding:10px 12px;border:1px solid var(--line);margin:12px 0}.of-msg.err{border-color:#b3261e;color:#b3261e}
 @media (max-width:560px){.of-t thead{display:none}.of-t tr{display:grid;grid-template-columns:1fr 1fr 28px;gap:4px;padding:8px 0;border-bottom:1px solid var(--line)}
   .of-t td{padding:0}.of-t td.t{grid-column:1/-1}.of-who{grid-template-columns:1fr}}
 </style>
 </head>
 <body>
+<header class="of-head" id="of-head" hidden><div class="of-head-in"><img id="of-logo" alt="" width="96" height="96"><div><span id="of-name"></span><small id="of-tag">Blue Book officer form</small></div></div></header>
 <main class="of" id="main">
   <script src="/assets/districts.js"></script>
-  <a class="of-brand" href="/"><img src="/assets/brand/lodgenet-crest.webp" alt="" width="34" height="37"><span>LodgeNet</span></a>
+  <a class="of-brand" id="ln-brand" href="https://www.lodgenet.app/" hidden><img src="/assets/brand/lodgenet-crest.webp" alt="" width="34" height="37"><span>LodgeNet</span></a>
   <p class="hint" id="loading">Opening the form…</p>
   <div class="card" id="v-bad" hidden><h1>This link doesn't work</h1><p class="hint" style="margin:0">It may have been turned off or copied incompletely. Ask the lodge that sent it for a new one.</p></div>
 
@@ -111,15 +127,26 @@
     draw();
   }
   const phone=p=>{const d=String(p||"").replace(/\D/g,"").replace(/^1(?=\d{10}$)/,"");return d.length===10?`(${d.slice(0,3)}) ${d.slice(3,6)}-${d.slice(6)}`:String(p||"").trim()};
+  /* the lodge's badge and colors, or LodgeNet's crest when it has none */
+  function brand(b){
+    const ok=c=>/^#[0-9a-f]{6}$/i.test(c||"");
+    if(!b||!b.logo){$("#ln-brand").hidden=false;return}
+    const R=document.documentElement;R.classList.add("branded");
+    R.style.setProperty("--b-main",ok(b.color)?b.color:"#8cc0e8");R.style.setProperty("--b-dark",ok(b.dark)?b.dark:"#0b1320");
+    $("#of-logo").src=b.logo;$("#of-logo").alt=b.name||"";$("#of-name").textContent=b.name||F.lodge;$("#of-head").hidden=false;
+    const m=document.querySelector('meta[name="theme-color"]');if(m)m.content=ok(b.dark)?b.dark:"#0b1320";
+    if(b.icon)document.querySelectorAll('link[rel~="icon"],link[rel="apple-touch-icon"]').forEach(l=>{l.href=b.icon;l.removeAttribute("sizes")});
+  }
   async function start(){
-    if(!K&&!H)return show("v-bad");
-    try{F=await api()}catch(e){$("#v-bad p").textContent=e.message;return show("v-bad")}
+    if(!K&&!H){$("#ln-brand").hidden=false;return show("v-bad")}
+    try{F=await api()}catch(e){$("#ln-brand").hidden=false;$("#v-bad p").textContent=e.message;return show("v-bad")}
+    brand(F.brand);
     const dir=(window.LodgeNetDistricts||{})[F.district];
     if(!dir){$("#v-bad p").textContent="This lodge's district isn't set up for the officer form yet.";return show("v-bad")}
     const seen=new Set();bodies=dir.bodies.concat(F.extra||[]).filter(b=>!seen.has(bid(b))&&seen.add(bid(b)));
     $("#f-body").innerHTML='<option value="">Pick from the list…</option>'+KINDS.map(([k,l])=>{const bs=bodies.filter(b=>(KINDS.some(x=>x[0]===b.k)?b.k:"other")===k);
       return bs.length?`<optgroup label="${esc(l)}">${bs.map(b=>`<option value="${esc(bid(b))}">${esc(b.name)}</option>`).join("")}</optgroup>`:""}).join("");
-    document.title=`${F.year} officers · ${dir.name}`;
+    document.title=`${F.year} officers · ${(F.brand&&F.brand.name)||dir.name}`;
     $("#f-title").textContent=`${F.year} officers`;
     $("#f-sub").textContent=`${dir.name}. Pick your lodge or body, fill in each officer's name and phone, and send. It goes straight into ${F.lodge}'s ${F.year} officer list and Blue Book.`;
     $("#f-body").addEventListener("change",e=>pick(e.target.value));
