@@ -2,6 +2,12 @@
   "cleanUrls": true,
   "redirects": [
     {
+      "source": "/",
+      "has": [{"type": "host", "value": "thebluebook.club"}],
+      "destination": "/officer-form",
+      "permanent": false
+    },
+    {
       "source": "/:path*",
       "has": [
         {
@@ -14,11 +20,6 @@
     }
   ],
   "rewrites": [
-    {
-      "source": "/",
-      "has": [{"type": "host", "value": "thebluebook.club"}],
-      "destination": "/officer-form"
-    },
     {
       "source": "/officers/:code",
       "destination": "/officer-form"
