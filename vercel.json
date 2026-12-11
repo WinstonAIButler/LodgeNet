@@ -15,6 +15,10 @@
   ],
   "rewrites": [
     {
+      "source": "/officers/:code",
+      "destination": "/officer-form"
+    },
+    {
       "source": "/lodges/:slug",
       "destination": "/lodge"
     },

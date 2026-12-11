@@ -75,9 +75,14 @@
   const SENT=C().districtFormSent&&typeof C().districtFormSent==="object"?JSON.parse(JSON.stringify(C().districtFormSent)):{};
   const cloud=()=>{const c=A().CLOUD;return c&&c.sb&&c.lodgeId?c:null};
   const slug=()=>(window.LODGE||{}).slug||"";
-  const formUrl=(y,b)=>FKEY&&slug()?location.origin+"/officer-form?l="+encodeURIComponent(slug())+"&k="+encodeURIComponent(FKEY)+"&d="+encodeURIComponent(key||"")+"&y="+y+(b?"&b="+encodeURIComponent(bid(b)):""):"";
+  /* the short link: /officers/<key>; the year only when it isn't the one the form picks itself (api/officer-form.js) */
+  const defYear=()=>{const n=new Date();return n.getFullYear()+(n.getMonth()>=8?1:0)};
+  const formUrl=(y,b)=>{if(!FKEY)return "";const q=[y!==defYear()?"y="+y:"",b?"b="+encodeURIComponent(bid(b)):""].filter(Boolean).join("&");
+    return location.origin+"/officers/"+FKEY+(q?"?"+q:"")};
   const sentFor=(b,y)=>((SENT[key]||{})[bid(b)]||{})[y]||null;
-  function newKey(){const a=new Uint8Array(12);crypto.getRandomValues(a);FKEY=[...a].map(x=>x.toString(16).padStart(2,"0")).join("");saveSoon();return FKEY}
+  /* 10 letters and numbers, leaving out ones that are easy to misread (0/o, 1/l/i) */
+  function newKey(){const A="abcdefghjkmnpqrstuvwxyz23456789",a=new Uint8Array(10);crypto.getRandomValues(a);
+    FKEY=[...a].map(x=>A[x%A.length]).join("");saveSoon();return FKEY}
   const askText=(y,url,b)=>b?`Please fill in the ${y} officers for ${b.name} for the district Blue Book: ${url}`
     :`Please fill in your lodge or body's ${y} officers for the district Blue Book. Pick your lodge or body from the list: ${url}`;
   const when=d=>new Date(d).toLocaleDateString("en-US",{month:"short",day:"numeric",year:"numeric"});

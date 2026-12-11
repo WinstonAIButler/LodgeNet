@@ -1,7 +1,8 @@
 // The open officer form (officer-form.html): anyone with a lodge's form link picks a lodge or body in its district
 // and sends that body's officers for a year. They go straight into the lodge's data, which the District tab and the
 // Blue Book read: districtOfficers[district][body][year] = [{t,n,p}], with districtFormSent[district][body][year] = {by,at}.
-// GET  /api/officer-form?l=<lodge slug>&k=<form key>&y=<year>  → {lodge, district, year, extra, rosters, sent}
+// The short link is /officers/<form key> (vercel.json sends it to officer-form.html); the key alone finds the lodge.
+// GET  /api/officer-form?k=<form key>[&l=<lodge slug>][&y=<year>]  → {lodge, district, year, extra, rosters, sent}
 // POST /api/officer-form {l, k, y, district, body, rows:[{t,n,p}], who, reach}
 // The form key (data.districtFormKey) is made on the District tab; making a new one turns the old link off.
 // Needs SUPABASE_SERVICE_ROLE_KEY (the form's senders aren't signed in).
@@ -20,11 +21,12 @@ async function sb(path,{method="GET",body}={}){
 function readBody(req){return new Promise((ok,no)=>{let b="";req.on("data",c=>{b+=c;if(b.length>100000)no(new Error("Too much."))});req.on("end",()=>ok(b));req.on("error",no)})}
 const str=(v,n)=>String(v==null?"":v).replace(/[\u0000-\u001f]/g," ").trim().slice(0,n);
 const ID=/^[a-z0-9][a-z0-9-]{0,119}$/;
-const sameKey=(a,b)=>typeof a==="string"&&a.length>=16&&a.length===String(b||"").length&&require("crypto").timingSafeEqual(Buffer.from(a),Buffer.from(String(b)));
+const KEY=/^[a-z0-9]{8,40}$/;
+const sameKey=(a,b)=>typeof a==="string"&&a.length>=8&&a.length===String(b||"").length&&require("crypto").timingSafeEqual(Buffer.from(a),Buffer.from(String(b)));
 
 async function lodgeFor(slug,k){
-  if(!slug||!k||!ID.test(slug))return null;
-  const rows=await sb("/rest/v1/lodges?select=id,name,data&slug=eq."+encodeURIComponent(slug)+"&limit=1");
+  if(!k||!KEY.test(k)||slug&&!ID.test(slug))return null;
+  const rows=await sb("/rest/v1/lodges?select=id,name,data&limit=1&"+(slug?"slug=eq."+encodeURIComponent(slug):"data->>districtFormKey=eq."+encodeURIComponent(k)));
   const l=rows&&rows[0];
   return l&&l.data&&sameKey(l.data.districtFormKey,k)?l:null;
 }
@@ -34,6 +36,9 @@ function districtOf(data){
   return keys[0]||"";
 }
 
+/* the year the form asks for: next year's officers from September on (Blue Book time), this year's before */
+function formYear(){const n=new Date();return n.getFullYear()+(n.getMonth()>=8?1:0)}
+
 module.exports=async(req,res)=>{
   const send=(status,d)=>{res.statusCode=status;res.setHeader("Content-Type","application/json");res.setHeader("Cache-Control","no-store");res.setHeader("X-Robots-Tag","noindex");res.end(JSON.stringify(d))};
   try{
@@ -42,7 +47,7 @@ module.exports=async(req,res)=>{
       const q=req.query||Object.fromEntries(new URL(req.url,"http://x").searchParams);
       const l=await lodgeFor(str(q.l,120),str(q.k,80));
       if(!l)return send(404,{error:"This link doesn't work. It may have been replaced; ask the lodge for the new one."});
-      const d=l.data,dist=str(q.d,40)||districtOf(d),y=+q.y||new Date().getFullYear()+1;
+      const d=l.data,dist=str(q.d,40)||districtOf(d),y=+q.y||formYear();
       const O=(d.districtOfficers||{})[dist]||{},S=(d.districtFormSent||{})[dist]||{};
       const rosters={},sent={};
       Object.keys(O).forEach(b=>{if(Array.isArray(O[b][y]))rosters[b]=O[b][y]});
