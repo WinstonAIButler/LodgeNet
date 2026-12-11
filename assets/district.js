@@ -59,7 +59,7 @@
     const m=String(b.contact||"").match(/^(.*?)\s+([A-Z][\w.'-]*(?:\s+[A-Z][\w.'-]*)*)$/);
     return officesFor(b).map(t=>{
       const hit=m&&m[1]&&(t.toLowerCase()===m[1].toLowerCase()||t.toLowerCase().endsWith(m[1].toLowerCase()));
-      return {t,n:hit?m[2]:"",p:hit&&b.phone?b.phone:""}});
+      return {t,n:hit?m[2]:"",p:hit&&b.phone?b.phone:"",e:hit&&b.email?b.email:""}});
   }
   function setRoster(k,b,y,r){((OFF[k]=OFF[k]||{})[bid(b)]=OFF[k][bid(b)]||{})[y]=r;saveSoon();changedSoon()}
   /* the Blue Book (assets/bluebook.js) listens so its pages follow what's typed here */
@@ -107,7 +107,7 @@
       const s=S[d][b][y],mine=((SENT[d]||{})[b]||{})[y],r=((O[d]||{})[b]||{})[y];
       if(!s||!s.at||!Array.isArray(r)||mine&&mine.at>=s.at)return;
       ((SENT[d]=SENT[d]||{})[b]=SENT[d][b]||{})[y]=s;
-      ((OFF[d]=OFF[d]||{})[b]=OFF[d][b]||{})[y]=r.map(x=>({t:x.t||"",n:x.n||"",p:x.p||""}));n++})));
+      ((OFF[d]=OFF[d]||{})[b]=OFF[d][b]||{})[y]=r.map(x=>({t:x.t||"",n:x.n||"",p:x.p||"",e:x.e||""}));n++})));
     if(n){changedSoon();if($("#dist-list")&&key)list(merged(key))}
     return n;
   }
@@ -121,9 +121,9 @@
     return `<div class="dist-off-h">
         <div class="dist-yr" role="group" aria-label="Officers for">${YEARS.map(y=>`<button type="button" data-yr="${y}" aria-pressed="${y===offYear}">${y}${y===YEAR?" · current":" · next year"}</button>`).join("")}</div>
       </div>
-      ${rows.length?`<table class="dist-off-t"><thead><tr><th>Office</th><th>Name</th><th>Phone</th>${ed?'<th><span class="sr">Remove</span></th>':""}</tr></thead><tbody>
-        ${rows.map((x,j)=>ed?`<tr><td><input data-o="${j}" data-f="t" value="${esc(x.t)}" aria-label="Office"></td><td><input data-o="${j}" data-f="n" value="${esc(x.n)}" placeholder="Name" aria-label="${esc(x.t)} name"></td><td><input data-o="${j}" data-f="p" value="${esc(x.p)}" placeholder="Phone" inputmode="tel" aria-label="${esc(x.t)} phone"></td><td><button type="button" class="link-btn" data-orm="${j}" aria-label="Remove ${esc(x.t)}">✕</button></td></tr>`
-          :`<tr><td>${esc(x.t)}</td><td>${esc(x.n)||'<span class="hint">Not entered</span>'}</td><td>${x.p?`<a href="${telHref(x.p)}">${esc(x.p)}</a>`:""}</td></tr>`).join("")}
+      ${rows.length?`<table class="dist-off-t"><thead><tr><th>Office</th><th>Name</th><th>Phone</th><th>Email</th>${ed?'<th><span class="sr">Remove</span></th>':""}</tr></thead><tbody>
+        ${rows.map((x,j)=>ed?`<tr><td><input data-o="${j}" data-f="t" value="${esc(x.t)}" aria-label="Office"></td><td><input data-o="${j}" data-f="n" value="${esc(x.n)}" placeholder="Name" aria-label="${esc(x.t)} name"></td><td><input data-o="${j}" data-f="p" value="${esc(x.p)}" placeholder="Phone" inputmode="tel" aria-label="${esc(x.t)} phone"></td><td><input data-o="${j}" data-f="e" value="${esc(x.e||"")}" placeholder="Email" type="email" inputmode="email" aria-label="${esc(x.t)} email"></td><td><button type="button" class="link-btn" data-orm="${j}" aria-label="Remove ${esc(x.t)}">✕</button></td></tr>`
+          :`<tr><td>${esc(x.t)}</td><td>${esc(x.n)||'<span class="hint">Not entered</span>'}</td><td>${x.p?`<a href="${telHref(x.p)}">${esc(x.p)}</a>`:""}</td><td>${x.e?`<a href="mailto:${esc(x.e)}">${esc(x.e)}</a>`:""}</td></tr>`).join("")}
       </tbody></table>`:`<p class="hint" style="margin:0">No ${offYear} officers entered yet.</p>`}
       ${ed?`<div class="row-acts">
         ${rows.length?'<button type="button" class="btn line sm" data-oadd>Add an office</button>':'<button type="button" class="btn sm" data-ostart>Start with the usual offices</button>'}
@@ -138,8 +138,8 @@
       const s=el.closest(".dist-card").querySelector(".dist-offsum");if(s)s.innerHTML=offSum(b)}));
     el.querySelectorAll("[data-orm]").forEach(x=>x.addEventListener("click",()=>{const rr=r();rr.splice(+x.dataset.orm,1);setRoster(key,b,offYear,rr);draw()}));
     const on=(sel,f)=>{const x=el.querySelector(sel);if(x)x.addEventListener("click",()=>{f();draw();const f1=el.querySelector('input[data-f="n"]');if(f1&&sel!=="[data-oadd]")f1.focus()})};
-    on("[data-oadd]",()=>{const rr=r();rr.push({t:"",n:"",p:""});setRoster(key,b,offYear,rr)});
-    on("[data-ostart]",()=>setRoster(key,b,offYear,offYear===YEAR?starter(b):officesFor(b).map(t=>({t,n:"",p:""}))));
+    on("[data-oadd]",()=>{const rr=r();rr.push({t:"",n:"",p:"",e:""});setRoster(key,b,offYear,rr)});
+    on("[data-ostart]",()=>setRoster(key,b,offYear,offYear===YEAR?starter(b):officesFor(b).map(t=>({t,n:"",p:"",e:""}))));
     const fc=el.querySelector("[data-fcopy]");if(fc)fc.addEventListener("click",()=>copy(formUrl(offYear,b),fc,"Copy link"));
     on("[data-ocopy]",()=>{if(r().some(x=>x.n)&&!confirm(`Replace the ${offYear} list with ${offYear-1}'s?`))return;
       setRoster(key,b,offYear,(roster(key,b,offYear-1)||[]).map(x=>({...x})))});
@@ -338,7 +338,7 @@
       return d?d.bodies.filter(b=>!seen.has(bid(b))&&seen.add(bid(b))).map(b=>({id:bid(b),name:b.name})):[]},
     bodyName:id=>{const b=byId(id);return b?b.name:""},
     getRoster:(id,y)=>{const b=byId(id);return b?filled(roster(districtKey(),b,y)):[]},
-    putRoster:(id,y,r)=>{const b=byId(id);if(b)setRoster(districtKey(),b,y,r.map(x=>({t:x.t||"",n:x.n||"",p:x.p||""})))},
+    putRoster:(id,y,r)=>{const b=byId(id);if(b)setRoster(districtKey(),b,y,r.map(x=>({t:x.t||"",n:x.n||"",p:x.p||"",e:x.e||""})))},
     /* only what the directory and the lodge haven't already got */
     fillInfo(id,info){const b=byId(id),k=districtKey();if(!b||!k)return 0;const x=((INFO[k]=INFO[k]||{})[bid(b)]=INFO[k][bid(b)]||{});let n=0;
       INFO_KEYS.forEach(f=>{const v=String(info[f]||"").trim();if(v&&!b[f]&&!x[f]){x[f]=v;n++}});if(n)saveSoon();return n},years:()=>YEARS,data:()=>OFF,kinds:()=>KINDS.map(([k,l])=>[k,l]),

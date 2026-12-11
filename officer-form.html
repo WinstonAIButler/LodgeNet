@@ -15,18 +15,18 @@
 <link rel="stylesheet" href="/assets/styles.css">
 <style>
 :root{padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}body{margin:0}[hidden]{display:none!important}
-.of{max-width:720px;margin:0 auto;padding:28px 16px 60px}
+.of{max-width:900px;margin:0 auto;padding:28px 16px 60px}
 .of-brand{display:flex;align-items:center;gap:10px;font-weight:700;color:inherit;text-decoration:none;margin-bottom:18px}
 .of h1{font-size:24px;margin:0 0 4px}
 .of-t{width:100%;border-collapse:collapse;margin:6px 0}
 .of-t th{text-align:left;font-size:12px;font-weight:600;color:var(--muted);padding:0 6px 6px 0}
 .of-t td{padding:3px 6px 3px 0;vertical-align:middle}
 .of-t input{width:100%;background:var(--surface);border:1px solid var(--line);border-radius:0;padding:9px 10px;font-size:15px;color:inherit;box-sizing:border-box}
-.of-t td.x{width:28px}.of-t .x button{background:none;border:0;font-size:20px;line-height:1;cursor:pointer;color:var(--muted);padding:4px}
+.of-t td.x{width:28px}@media (min-width:641px){.of-t td.t{width:30%}.of-t td:nth-child(3){width:19%}}.of-t .x button{background:none;border:0;font-size:20px;line-height:1;cursor:pointer;color:var(--muted);padding:4px}
 .of-who{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:8px}
 /* a lodge's own look (data.districtFormBrand): its badge and colors in place of LodgeNet's */
 .of-head{background:var(--b-dark);border-bottom:4px solid var(--b-main)}
-.of-head-in{max-width:720px;margin:0 auto;padding:18px 16px;display:flex;align-items:center;gap:16px;min-width:0}.of-head-in>div{min-width:0;overflow-wrap:anywhere}
+.of-head-in{max-width:900px;margin:0 auto;padding:18px 16px;display:flex;align-items:center;gap:16px;min-width:0}.of-head-in>div{min-width:0;overflow-wrap:anywhere}
 .of-head img{width:84px;height:84px;border-radius:50%;flex:none}
 .of-head span{display:block;font-family:Montserrat,sans-serif;font-weight:800;font-size:22px;letter-spacing:.04em;text-transform:uppercase;color:var(--b-main);line-height:1.15}
 .of-head small{display:block;color:#fff;opacity:.85;font-size:13px;margin-top:4px;letter-spacing:.06em;text-transform:uppercase}
@@ -40,8 +40,8 @@ html.branded #v-done{border-top:4px solid var(--b-main)}
 :root[data-theme="dark"].branded .of h1,:root[data-theme="dark"].branded .of-t th,:root[data-theme="dark"].branded .btn.line{color:var(--b-main)}
 @media (max-width:560px){.of-head-in{gap:12px;padding:14px 16px}.of-head img{width:60px;height:60px}.of-head span{font-size:16px;letter-spacing:.02em}.of-head small{font-size:11px}}
 .of-msg{padding:10px 12px;border:1px solid var(--line);margin:12px 0}.of-msg.err{border-color:#b3261e;color:#b3261e}
-@media (max-width:560px){.of-t thead{display:none}.of-t tr{display:grid;grid-template-columns:1fr 1fr 28px;gap:4px;padding:8px 0;border-bottom:1px solid var(--line)}
-  .of-t td{padding:0}.of-t td.t{grid-column:1/-1}.of-who{grid-template-columns:1fr}}
+@media (max-width:640px){.of-t thead{display:none}.of-t tr{display:grid;grid-template-columns:1fr 1fr 28px;gap:4px;padding:8px 0;border-bottom:1px solid var(--line)}
+  .of-t td{padding:0}.of-t td.t{grid-column:1/-1}.of-t td:nth-child(4){grid-column:1/3;grid-row:3}.of-t td.x{grid-column:3;grid-row:2}.of-who{grid-template-columns:1fr}}
 </style>
 </head>
 <body>
@@ -58,7 +58,7 @@ html.branded #v-done{border-top:4px solid var(--b-main)}
     <div class="field" style="margin-bottom:12px"><label for="f-body">Your lodge or body</label><select id="f-body" required><option value="">Pick from the list…</option></select></div>
     <p class="of-msg" id="f-last" hidden></p>
     <div id="f-table" hidden><table class="of-t">
-      <thead><tr><th>Office</th><th>Name</th><th>Phone</th><th><span class="sr">Remove</span></th></tr></thead>
+      <thead><tr><th>Office</th><th>Name</th><th>Phone</th><th>Email</th><th><span class="sr">Remove</span></th></tr></thead>
       <tbody id="f-rows"></tbody>
     </table>
     <button type="button" class="btn line sm" id="f-add">Add an office</button></div>
@@ -112,6 +112,7 @@ html.branded #v-done{border-top:4px solid var(--b-main)}
       <td class="t"><input data-i="${i}" data-f="t" value="${esc(x.t)}" placeholder="Office" aria-label="Office"></td>
       <td><input data-i="${i}" data-f="n" value="${esc(x.n)}" placeholder="Name" autocomplete="off" aria-label="${esc(x.t||"Officer")} name"></td>
       <td><input data-i="${i}" data-f="p" value="${esc(x.p)}" placeholder="Phone" inputmode="tel" autocomplete="off" aria-label="${esc(x.t||"Officer")} phone"></td>
+      <td><input data-i="${i}" data-f="e" value="${esc(x.e)}" placeholder="Email" type="email" inputmode="email" autocomplete="off" aria-label="${esc(x.t||"Officer")} email"></td>
       <td class="x"><button type="button" data-rm="${i}" aria-label="Remove ${esc(x.t||"this office")}">×</button></td></tr>`).join("");
     $("#f-rows").querySelectorAll("input").forEach(el=>el.addEventListener("input",()=>{rows[+el.dataset.i][el.dataset.f]=el.value}));
     $("#f-rows").querySelectorAll("[data-rm]").forEach(b=>b.addEventListener("click",()=>{rows.splice(+b.dataset.rm,1);draw()}));
@@ -120,7 +121,7 @@ html.branded #v-done{border-top:4px solid var(--b-main)}
     body=bodies.find(b=>bid(b)===id)||null;const l=$("#f-last");l.hidden=true;
     $("#f-table").hidden=$("#f-rest").hidden=!body;if(!body)return;
     const cur=F.rosters[id];
-    rows=(cur&&cur.length?cur:officesFor(body).map(t=>({t,n:"",p:""}))).map(x=>({t:x.t||"",n:x.n||"",p:x.p||""}));
+    rows=(cur&&cur.length?cur:officesFor(body).map(t=>({t,n:"",p:"",e:""}))).map(x=>({t:x.t||"",n:x.n||"",p:x.p||"",e:x.e||""}));
     const s=F.sent[id];
     if(s){l.hidden=false;l.textContent=`Already sent by ${s.by} on ${new Date(s.at).toLocaleDateString("en-US",{month:"long",day:"numeric",year:"numeric"})}. Change anything below and send again.`}
     else if(cur&&cur.some(x=>x.n)){l.hidden=false;l.textContent=`The lodge already has these ${F.year} officers. Check them, fix anything that's wrong and send.`}
@@ -148,18 +149,20 @@ html.branded #v-done{border-top:4px solid var(--b-main)}
       return bs.length?`<optgroup label="${esc(l)}">${bs.map(b=>`<option value="${esc(bid(b))}">${esc(b.name)}</option>`).join("")}</optgroup>`:""}).join("");
     document.title=`${F.year} officers · ${(F.brand&&F.brand.name)||dir.name}`;
     $("#f-title").textContent=`${F.year} officers`;
-    $("#f-sub").textContent=`${dir.name}. Pick your lodge or body, fill in each officer's name and phone, and send. It goes straight into ${F.lodge}'s ${F.year} officer list and Blue Book.`;
+    $("#f-sub").textContent=`${dir.name}. Pick your lodge or body, fill in each officer's name, phone and email, and send. It goes straight into ${F.lodge}'s ${F.year} officer list and Blue Book.`;
     $("#f-body").addEventListener("change",e=>pick(e.target.value));
     const pre=Q.get("b");if(pre&&bodies.some(b=>bid(b)===pre)){$("#f-body").value=pre}
     pick($("#f-body").value);show("v-form");
   }
-  $("#f-add").addEventListener("click",()=>{rows.push({t:"",n:"",p:""});draw();const all=$("#f-rows").querySelectorAll('input[data-f="t"]');all[all.length-1].focus()});
+  $("#f-add").addEventListener("click",()=>{rows.push({t:"",n:"",p:"",e:""});draw();const all=$("#f-rows").querySelectorAll('input[data-f="t"]');all[all.length-1].focus()});
   $("#v-form").addEventListener("submit",async e=>{
     e.preventDefault();const err=$("#f-err");err.hidden=true;
     const fail=(m,el)=>{err.textContent=m;err.hidden=false;if(el)el.focus()};
     if(!body)return fail("Pick your lodge or body from the list.",$("#f-body"));
     const who=$("#f-who").value.trim();if(!who)return fail("Please put your name in \"Your name\".",$("#f-who"));
-    const list=rows.map(x=>({t:x.t.trim(),n:x.n.trim(),p:phone(x.p)})).filter(x=>x.t||x.n);
+    const bad=rows.find(x=>x.e.trim()&&!/^[^\s@<>"]+@[^\s@<>"]+\.[^\s@<>"]+$/.test(x.e.trim()));
+    if(bad)return fail(`The email for ${bad.t||bad.n||"an officer"} doesn't look right.`);
+    const list=rows.map(x=>({t:x.t.trim(),n:x.n.trim(),p:phone(x.p),e:x.e.trim()})).filter(x=>x.t||x.n);
     if(!list.some(x=>x.n))return fail("Fill in at least one officer's name.");
     const go=$("#f-go");go.disabled=true;go.textContent="Sending…";
     try{
