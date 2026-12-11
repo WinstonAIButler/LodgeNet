@@ -31,6 +31,7 @@
 </head>
 <body>
 <main class="of" id="main">
+  <script src="/assets/districts.js"></script>
   <a class="of-brand" href="/"><img src="/assets/brand/lodgenet-crest.webp" alt="" width="34" height="37"><span>LodgeNet</span></a>
   <p class="hint" id="loading">Opening the form…</p>
   <div class="card" id="v-bad" hidden><h1>This link doesn't work</h1><p class="hint" style="margin:0">It may have been turned off or copied incompletely. Ask the lodge that sent it for a new one.</p></div>
@@ -38,12 +39,14 @@
   <form id="v-form" hidden novalidate>
     <h1 id="f-title"></h1>
     <p class="hint" id="f-sub" style="margin:0 0 14px"></p>
+    <div class="field" style="margin-bottom:12px"><label for="f-body">Your lodge or body</label><select id="f-body" required><option value="">Pick from the list…</option></select></div>
     <p class="of-msg" id="f-last" hidden></p>
-    <table class="of-t">
+    <div id="f-table" hidden><table class="of-t">
       <thead><tr><th>Office</th><th>Name</th><th>Phone</th><th><span class="sr">Remove</span></th></tr></thead>
       <tbody id="f-rows"></tbody>
     </table>
-    <button type="button" class="btn line sm" id="f-add">Add an office</button>
+    <button type="button" class="btn line sm" id="f-add">Add an office</button></div>
+    <div id="f-rest" hidden>
     <h2 style="font-size:16px;margin:24px 0 4px">Who is sending this?</h2>
     <div class="of-who">
       <div class="field"><label for="f-who">Your name</label><input id="f-who" autocomplete="name" required maxlength="80"></div>
@@ -51,28 +54,39 @@
     </div>
     <p class="of-msg err" id="f-err" role="alert" hidden></p>
     <p style="margin-top:18px"><button class="btn" type="submit" id="f-go">Send the officers</button></p>
-    <p class="hint">Sending more than once is fine. The latest list replaces the earlier one.</p>
+    <p class="hint">Sending more than once is fine. The latest list replaces the earlier one.</p></div>
   </form>
 
   <div class="card" id="v-done" hidden role="status">
     <h1>Thank you</h1>
     <p id="d-text" style="margin:0"></p>
-    <p><button type="button" class="btn line sm" id="d-again">Make a correction</button></p>
+    <p class="row-acts"><button type="button" class="btn line sm" id="d-again">Make a correction</button> <button type="button" class="btn line sm" id="d-other">Send another body's officers</button></p>
   </div>
 </main>
 <script>
 (function(){
   const $=s=>document.querySelector(s);
   const esc=s=>String(s==null?"":s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"})[c]);
-  const tok=new URLSearchParams(location.search).get("t")||"";
-  let cfg=null,form=null,rows=[];
+  const Q=new URLSearchParams(location.search),L=Q.get("l")||"",K=Q.get("k")||"";
+  /* the usual offices per order: kept in step with OFFICES in assets/district.js */
+  const OFFICES={
+    blue:["Worshipful Master","Senior Warden","Junior Warden","Treasurer","Secretary","Senior Deacon","Junior Deacon","Chaplain","Senior Steward","Junior Steward","Tiler"],
+    chapter:["Excellent High Priest","King","Scribe","Captain of the Host","Principal Sojourner","Royal Arch Captain","Master of the 3rd Veil","Master of the 2nd Veil","Master of the 1st Veil","Treasurer","Secretary","Chaplain","Sentinel"],
+    council:["Illustrious Master","Deputy Master","Principal Conductor of the Work","Treasurer","Recorder","Chaplain","Captain of the Guard","Conductor of the Council","Steward","Sentinel"],
+    commandery:["Eminent Commander","Generalissimo","Captain General","Senior Warden","Junior Warden","Prelate","Treasurer","Recorder","Warder","Standard Bearer","Sword Bearer","Sentinel"],
+    oes:["Worthy Matron","Worthy Patron","Associate Matron","Associate Patron","Secretary","Treasurer","Conductress","Associate Conductress","Chaplain","Marshal","Organist","Warder","Sentinel"],
+    rainbow:["Worthy Advisor","Worthy Associate Advisor","Charity","Hope","Faith","Recorder","Treasurer","Chaplain","Drill Leader","Mother Advisor","Advisory Board Chair"],
+    demolay:["Master Councilor","Senior Councilor","Junior Councilor","Scribe","Treasurer","Chapter Advisor","Advisory Council Chairman"],
+    amaranth:["Royal Matron","Royal Patron","Associate Matron","Associate Patron","Secretary","Treasurer","Conductress","Associate Conductress"],
+    club:["President","Vice President","Secretary","Treasurer"],scottish:["President","Vice President","Secretary","Treasurer"]};
+  const officesFor=b=>b.k==="york"?OFFICES[/chapter/i.test(b.name)?"chapter":/council/i.test(b.name)?"council":"commandery"]:OFFICES[b.k]||OFFICES.club;
+  const KINDS=[["blue","Blue lodges"],["york","York Rite"],["oes","Eastern Star"],["rainbow","Rainbow Girls"],["demolay","DeMolay"],["amaranth","Amaranth"],["shrine","Shriners"],["scottish","Scottish Rite"],["other","Other"]];
+  const bid=b=>b.id||b.name.toLowerCase().replace(/[^a-z0-9]+/g,"-").replace(/^-|-$/g,"");
+  let F=null,bodies=[],body=null,rows=[];
   const show=id=>["loading","v-bad","v-form","v-done"].forEach(x=>$("#"+x).hidden=x!==id);
-  async function rpc(fn,body){
-    const r=await fetch(cfg.url+"/rest/v1/rpc/"+fn,{method:"POST",headers:{apikey:cfg.key,Authorization:"Bearer "+cfg.key,"Content-Type":"application/json"},body:JSON.stringify(body)});
-    const t=await r.text();let d=null;try{d=t?JSON.parse(t):null}catch(e){}
-    if(!r.ok)throw new Error((d&&(d.message||d.hint))||"Something went wrong. Please try again.");
-    return d;
-  }
+  const api=async(opt)=>{const r=await fetch("/api/officer-form"+(opt?"":"?"+new URLSearchParams({l:L,k:K,d:Q.get("d")||"",y:Q.get("y")||""})),
+    opt?{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(opt)}:{cache:"no-store"});
+    const d=await r.json().catch(()=>({}));if(!r.ok)throw new Error(d.error||"Something went wrong. Please try again.");return d};
   function draw(){
     $("#f-rows").innerHTML=rows.map((x,i)=>`<tr>
       <td class="t"><input data-i="${i}" data-f="t" value="${esc(x.t)}" placeholder="Office" aria-label="Office"></td>
@@ -82,39 +96,51 @@
     $("#f-rows").querySelectorAll("input").forEach(el=>el.addEventListener("input",()=>{rows[+el.dataset.i][el.dataset.f]=el.value}));
     $("#f-rows").querySelectorAll("[data-rm]").forEach(b=>b.addEventListener("click",()=>{rows.splice(+b.dataset.rm,1);draw()}));
   }
-  /* (843) 555-1234 for ten-digit numbers; anything else as typed */
+  function pick(id){
+    body=bodies.find(b=>bid(b)===id)||null;const l=$("#f-last");l.hidden=true;
+    $("#f-table").hidden=$("#f-rest").hidden=!body;if(!body)return;
+    const cur=F.rosters[id];
+    rows=(cur&&cur.length?cur:officesFor(body).map(t=>({t,n:"",p:""}))).map(x=>({t:x.t||"",n:x.n||"",p:x.p||""}));
+    const s=F.sent[id];
+    if(s){l.hidden=false;l.textContent=`Already sent by ${s.by} on ${new Date(s.at).toLocaleDateString("en-US",{month:"long",day:"numeric",year:"numeric"})}. Change anything below and send again.`}
+    else if(cur&&cur.some(x=>x.n)){l.hidden=false;l.textContent=`The lodge already has these ${F.year} officers. Check them, fix anything that's wrong and send.`}
+    draw();
+  }
   const phone=p=>{const d=String(p||"").replace(/\D/g,"").replace(/^1(?=\d{10}$)/,"");return d.length===10?`(${d.slice(0,3)}) ${d.slice(3,6)}-${d.slice(6)}`:String(p||"").trim()};
   async function start(){
-    if(!tok)return show("v-bad");
-    try{const r=await fetch("/api/config",{cache:"no-store"});cfg=await r.json()}catch(e){}
-    if(!cfg||!cfg.url)return show("v-bad");
-    try{form=await rpc("officer_form_get",{tok})}catch(e){form=null}
-    if(!form)return show("v-bad");
-    document.title=`${form.year} officers · ${form.body}`;
-    $("#f-title").textContent=`${form.year} officers`;
-    $("#f-sub").textContent=`${form.body}. Fill in each officer's name and phone, then send it. It goes straight into ${form.lodge}'s ${form.year} officer list and Blue Book.`;
-    if(form.last){const l=$("#f-last");l.hidden=false;l.textContent=`Last sent by ${form.last.by} on ${new Date(form.last.at).toLocaleDateString("en-US",{month:"long",day:"numeric",year:"numeric"})}. The list below is what was sent; change anything and send again.`}
-    rows=(form.roster||[]).map(x=>({t:x.t||"",n:x.n||"",p:x.p||""}));
-    if(!rows.length)rows=[{t:"",n:"",p:""}];
-    draw();show("v-form");
+    if(!L||!K)return show("v-bad");
+    try{F=await api()}catch(e){$("#v-bad p").textContent=e.message;return show("v-bad")}
+    const dir=(window.LodgeNetDistricts||{})[F.district];
+    if(!dir){$("#v-bad p").textContent="This lodge's district isn't set up for the officer form yet.";return show("v-bad")}
+    const seen=new Set();bodies=dir.bodies.concat(F.extra||[]).filter(b=>!seen.has(bid(b))&&seen.add(bid(b)));
+    $("#f-body").innerHTML='<option value="">Pick from the list…</option>'+KINDS.map(([k,l])=>{const bs=bodies.filter(b=>(KINDS.some(x=>x[0]===b.k)?b.k:"other")===k);
+      return bs.length?`<optgroup label="${esc(l)}">${bs.map(b=>`<option value="${esc(bid(b))}">${esc(b.name)}</option>`).join("")}</optgroup>`:""}).join("");
+    document.title=`${F.year} officers · ${dir.name}`;
+    $("#f-title").textContent=`${F.year} officers`;
+    $("#f-sub").textContent=`${dir.name}. Pick your lodge or body, fill in each officer's name and phone, and send. It goes straight into ${F.lodge}'s ${F.year} officer list and Blue Book.`;
+    $("#f-body").addEventListener("change",e=>pick(e.target.value));
+    const pre=Q.get("b");if(pre&&bodies.some(b=>bid(b)===pre)){$("#f-body").value=pre}
+    pick($("#f-body").value);show("v-form");
   }
   $("#f-add").addEventListener("click",()=>{rows.push({t:"",n:"",p:""});draw();const all=$("#f-rows").querySelectorAll('input[data-f="t"]');all[all.length-1].focus()});
   $("#v-form").addEventListener("submit",async e=>{
     e.preventDefault();const err=$("#f-err");err.hidden=true;
-    const who=$("#f-who").value.trim();
-    if(!who){err.textContent="Please put your name in \"Your name\".";err.hidden=false;$("#f-who").focus();return}
+    const fail=(m,el)=>{err.textContent=m;err.hidden=false;if(el)el.focus()};
+    if(!body)return fail("Pick your lodge or body from the list.",$("#f-body"));
+    const who=$("#f-who").value.trim();if(!who)return fail("Please put your name in \"Your name\".",$("#f-who"));
     const list=rows.map(x=>({t:x.t.trim(),n:x.n.trim(),p:phone(x.p)})).filter(x=>x.t||x.n);
-    if(!list.some(x=>x.n)){err.textContent="Fill in at least one officer's name.";err.hidden=false;return}
+    if(!list.some(x=>x.n))return fail("Fill in at least one officer's name.");
     const go=$("#f-go");go.disabled=true;go.textContent="Sending…";
     try{
-      await rpc("officer_form_submit",{tok,rows:list,who,reach:$("#f-reach").value.trim()});
-      rows=list;
-      $("#d-text").textContent=`The ${form.year} officers for ${form.body} are in. ${form.lodge} will see them right away.`;
+      await api({l:L,k:K,y:F.year,district:F.district,body:bid(body),rows:list,who,reach:$("#f-reach").value.trim()});
+      F.rosters[bid(body)]=list;F.sent[bid(body)]={by:who,at:new Date().toISOString()};rows=list;
+      $("#d-text").textContent=`The ${F.year} officers for ${body.name} are in. ${F.lodge} sees them right away.`;
       show("v-done");scrollTo(0,0);
-    }catch(x){err.textContent=x.message;err.hidden=false}
+    }catch(x){fail(x.message)}
     finally{go.disabled=false;go.textContent="Send the officers"}
   });
-  $("#d-again").addEventListener("click",()=>{draw();show("v-form")});
+  $("#d-again").addEventListener("click",()=>{pick(bid(body));show("v-form")});
+  $("#d-other").addEventListener("click",()=>{$("#f-body").value="";pick("");show("v-form");scrollTo(0,0)});
   start();
 })();
 </script>

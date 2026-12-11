@@ -34,7 +34,7 @@
     /* the lodge's own tabs (assets/custom-tabs.js) */
     ...(window.LodgeNetTabs?{customTabs:window.LodgeNetTabs.data()}:{}),
     ...(window.LodgeNetZeffy?{zeffy:window.LodgeNetZeffy.data()}:{}),
-...(window.LodgeNetDistrict?{districtOfficers:window.LodgeNetDistrict.data(),districtInfo:window.LodgeNetDistrict.infoData(),districtBodies:window.LodgeNetDistrict.extraData(),districtFormLog:window.LodgeNetDistrict.formLog()}:{})})};
+...(window.LodgeNetDistrict?{districtOfficers:window.LodgeNetDistrict.data(),districtInfo:window.LodgeNetDistrict.infoData(),districtBodies:window.LodgeNetDistrict.extraData(),districtFormKey:window.LodgeNetDistrict.formKey(),districtFormSent:window.LodgeNetDistrict.formSent()}:{})})};
   const changed=()=>{A.save();kpis(cur)};
   const funds=()=>["General Fund",...D.charities.map(c=>c.name)];
   const fundraisers=()=>A.events.filter(e=>e.k==="fund").sort((a,b)=>a.d<b.d?1:-1);

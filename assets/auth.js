@@ -74,6 +74,12 @@
       /* the site can be published only once the plan is paid for, or comped with a plan code */
       sb,paid:!!row.comped||["active","trialing","past_due"].includes(row.billing_status),data:row.data,updatedAt:row.updated_at,email:s.user.email,
       async save(snap){
+        /* officers sent with the open officer form since this page loaded (api/officer-form.js) come in first,
+           so this save doesn't put the older list back over them */
+        const D=window.LodgeNetDistrict;
+        if(D&&D.adopt){try{const {data:cur}=await sb.from("lodges").select("data").eq("id",row.id).single();
+          if(cur&&D.adopt(cur.data)){snap.districtOfficers=D.data();snap.districtFormSent=D.formSent()}
+          snap.districtFormKey=D.formKey()}catch(e){}}
         const {data,error}=await sb.from("lodges").update({data:snap}).eq("id",row.id).select("updated_at");
         if(error)throw error;
         if(!data||!data.length)throw new Error("this account can't save this lodge");
