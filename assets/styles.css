@@ -1204,7 +1204,7 @@ body.bx-dragging #bld-canvas .bx-txt,body.bx-dragging #bld-canvas iframe{pointer
 .dist-off-t td{padding:3px 4px;border-bottom:1px solid var(--line);vertical-align:middle}
 .dist-off-t input{width:100%;min-width:0;padding:6px 7px;border:1px solid transparent;background:transparent;color:var(--fg);font:inherit}
 .dist-off-t input:hover,.dist-off-t input:focus{border-color:var(--line);background:var(--surface)}
-.dist-off-t td:first-child{width:36%}.dist-off-t td:nth-child(3){width:28%}.dist-off-t td:last-child{width:28px}
+.dist-off-t td:first-child{width:28%}.dist-off-t td:nth-child(3){width:20%}.dist-off-t td:nth-child(4){width:26%}.dist-off-t td a{overflow-wrap:anywhere}.dist-off-t td:last-child{width:28px}
 
 /* Website editor: nested menu items, the picture library, text style */
 .bld-pages li{margin-left:calc(var(--d,0) * 18px)}

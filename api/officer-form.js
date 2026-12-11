@@ -75,7 +75,7 @@ module.exports=async(req,res)=>{
     if(!ID.test(bid))return send(400,{error:"Pick your lodge or body from the list."});
     if(!who)return send(400,{error:"Please put your name at the bottom."});
     if(!Array.isArray(body.rows)||body.rows.length>40)return send(400,{error:"That list doesn't look right."});
-    const rows=body.rows.map(r=>({t:str(r&&r.t,80),n:str(r&&r.n,80),p:str(r&&r.p,40)})).filter(r=>r.t||r.n);
+    const rows=body.rows.map(r=>({t:str(r&&r.t,80),n:str(r&&r.n,80),p:str(r&&r.p,40),e:/^[^\s@<>"]+@[^\s@<>"]+\.[^\s@<>"]+$/.test(str(r&&r.e,120))?str(r&&r.e,120):""})).filter(r=>r.t||r.n);
     if(!rows.some(r=>r.n))return send(400,{error:"Fill in at least one officer's name."});
     /* read fresh and write back just after, so anything else saved meanwhile stays */
     const cur=(await sb("/rest/v1/lodges?select=data&id=eq."+l.id))[0].data||{};
