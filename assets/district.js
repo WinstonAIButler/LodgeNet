@@ -254,6 +254,7 @@
       <div class="row-acts"><div class="dist-yr" role="group" aria-label="Year">${YEARS.map(y=>`<button type="button" data-fy="${y}" aria-pressed="${y===formsYear}">${y}</button>`).join("")}</div></div>
       ${url?`<div class="row-acts"><input readonly value="${esc(url)}" aria-label="Officer form link" style="flex:1;min-width:220px" data-furl>
           <button type="button" class="btn sm" data-fcp>Copy link</button>${shareBtns(formsYear,url)}<a class="btn line sm" href="${esc(url)}" target="_blank" rel="noopener">Open</a></div>
+        ${C().districtFormDomain&&formsYear===defYear()?`<p class="hint" style="margin:0">Also at your own address: <a href="https://${esc(C().districtFormDomain)}" target="_blank" rel="noopener">${esc(C().districtFormDomain)}</a> (it keeps working when you make a new link).</p>`:""}
         <p class="hint" style="margin:0"><button type="button" class="link-btn" data-fnew>Make a new link</button> (the old one stops working)</p>`
       :`<div class="row-acts"><button type="button" class="btn sm" data-fmake>Make the form link</button></div>`}`;
   }
