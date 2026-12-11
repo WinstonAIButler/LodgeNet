@@ -67,6 +67,60 @@
   function saveSoon(){clearTimeout(saveSoon.t);saveSoon.t=setTimeout(()=>{const a=A();if(a.save)a.save()},500)}
   const offOpen={};let offYear=YEAR;
 
+  /* ---------- fill-in forms: a link per body and year for its secretary (officer-form.html, supabase/officer-forms.sql) ----------
+     A sent form saves straight into the lodge's data. A dashboard that was already open would save its older copy over it,
+     so every sending is also kept in officer_submissions and applied here when it isn't in districtFormLog yet. */
+  const LOG=Array.isArray(C().districtFormLog)?C().districtFormLog.slice():[];
+  const FORMS={},SENT={};const fk=(b,y)=>bid(b)+"|"+y;
+  const cloud=()=>{const c=A().CLOUD;return c&&c.sb&&c.lodgeId?c:null};
+  const formUrl=t=>location.origin+"/officer-form?t="+encodeURIComponent(t);
+  let syncing=null,synced=0;
+  function sync(){
+    const c=cloud();if(!c||syncing)return syncing;
+    return syncing=(async()=>{
+      const [f,s]=await Promise.all([
+        c.sb.from("officer_forms").select("token,district,body_id,year").eq("lodge_id",c.lodgeId).is("revoked_at",null),
+        c.sb.from("officer_submissions").select("id,district,body_id,year,roster,sent_by,created_at").eq("lodge_id",c.lodgeId).order("created_at")]);
+      Object.keys(FORMS).forEach(k=>delete FORMS[k]);
+      (f.data||[]).forEach(x=>{FORMS[x.body_id+"|"+x.year]=x.token});
+      let n=0;
+      (s.data||[]).forEach(x=>{SENT[x.body_id+"|"+x.year]={by:x.sent_by,at:x.created_at};
+        if(LOG.includes(x.id))return;
+        ((OFF[x.district]=OFF[x.district]||{})[x.body_id]=OFF[x.district][x.body_id]||{})[x.year]=(x.roster||[]).map(r=>({t:r.t||"",n:r.n||"",p:r.p||""}));
+        LOG.push(x.id);n++});
+      synced=Date.now();
+      if(n&&canEdit()){saveSoon();changedSoon()}
+      if($("#dist-list")&&key)list(merged(key));
+    })().catch(()=>{}).finally(()=>{syncing=null});
+  }
+  window.addEventListener("focus",()=>{if(Date.now()-synced>30000)sync()});
+  async function makeLink(b,y){
+    const c=cloud();if(!c)throw new Error("Sign in to the lodge account to make form links.");
+    const {data,error}=await c.sb.rpc("officer_form_link",{lid:c.lodgeId,dist:key,bid:bid(b),bname:b.name,yr:y,offs:officesFor(b)});
+    if(error)throw error;FORMS[fk(b,y)]=data;return data;
+  }
+  async function turnOff(b,y){
+    const c=cloud(),t=FORMS[fk(b,y)];if(!c||!t)return;
+    const {error}=await c.sb.from("officer_forms").update({revoked_at:new Date().toISOString()}).eq("token",t);
+    if(error)throw error;delete FORMS[fk(b,y)];
+  }
+  const askText=(b,y,url)=>`Please fill in the ${y} officers for ${b.name} for the district Blue Book: ${url}`;
+  const when=d=>new Date(d).toLocaleDateString("en-US",{month:"short",day:"numeric",year:"numeric"});
+  function formBox(b){
+    if(!canEdit()||!cloud())return "";
+    const t=FORMS[fk(b,offYear)],sent=SENT[fk(b,offYear)];
+    const last=sent?`<p class="hint" style="margin:0">Last sent in by ${esc(sent.by)} on ${esc(when(sent.at))}.</p>`:"";
+    if(!t)return `<div class="dist-form"><p class="hint" style="margin:0 0 6px"><b>Fill-in form.</b> Send the body's secretary a link; what they send goes straight into this ${offYear} list and the Blue Book.</p>
+      ${last}<button type="button" class="btn line sm" data-fmake>Make a fill-in link for ${offYear}</button></div>`;
+    const url=formUrl(t),msg=askText(b,offYear,url);
+    return `<div class="dist-form"><p class="hint" style="margin:0 0 6px"><b>Fill-in form for ${offYear}.</b> Anyone with this link can send this body's officers, so send it only to its secretary.</p>
+      <div class="row-acts"><input readonly value="${esc(url)}" aria-label="Fill-in link" style="flex:1;min-width:200px" data-furl>
+        <button type="button" class="btn sm" data-fcopy>Copy link</button>
+        <a class="btn line sm" href="sms:?&body=${encodeURIComponent(msg)}">Text it</a>
+        <a class="btn line sm" href="mailto:?subject=${encodeURIComponent(offYear+" officers for "+b.name)}&body=${encodeURIComponent(msg)}">Email it</a>
+        <button type="button" class="link-btn" data-foff>Turn off</button></div>${last}</div>`;
+  }
+
   function offPanel(d,b,i){
     const r=roster(key,b,offYear),ed=canEdit(),prev=roster(key,b,offYear-1);
     const rows=r||[];
@@ -80,7 +134,7 @@
       ${ed?`<div class="row-acts">
         ${rows.length?'<button type="button" class="btn line sm" data-oadd>Add an office</button>':'<button type="button" class="btn sm" data-ostart>Start with the usual offices</button>'}
         ${prev&&filled(prev).length?`<button type="button" class="btn line sm" data-ocopy>Copy ${offYear-1}'s list</button>`:""}
-      </div>`:""}`;
+      </div>`:""}${formBox(b)}`;
   }
   function wireOff(el,d,b,i){
     const draw=()=>{el.innerHTML=offPanel(d,b,i);wireOff(el,d,b,i);const s=el.closest(".dist-card").querySelector(".dist-offsum");if(s)s.innerHTML=offSum(b)};
@@ -92,6 +146,13 @@
     const on=(sel,f)=>{const x=el.querySelector(sel);if(x)x.addEventListener("click",()=>{f();draw();const f1=el.querySelector('input[data-f="n"]');if(f1&&sel!=="[data-oadd]")f1.focus()})};
     on("[data-oadd]",()=>{const rr=r();rr.push({t:"",n:"",p:""});setRoster(key,b,offYear,rr)});
     on("[data-ostart]",()=>setRoster(key,b,offYear,offYear===YEAR?starter(b):officesFor(b).map(t=>({t,n:"",p:""}))));
+    const fm=el.querySelector("[data-fmake]");if(fm)fm.addEventListener("click",async()=>{fm.disabled=true;fm.textContent="Making the link…";
+      try{await makeLink(b,offYear);draw()}catch(e){fm.disabled=false;fm.textContent="Couldn't make the link: "+(e.message||e)}});
+    const fc=el.querySelector("[data-fcopy]");if(fc)fc.addEventListener("click",()=>{const u=el.querySelector("[data-furl]");u.select();
+      (navigator.clipboard?navigator.clipboard.writeText(u.value):Promise.reject()).catch(()=>document.execCommand("copy")).finally(()=>{fc.textContent="Copied";setTimeout(()=>fc.textContent="Copy link",1500)})});
+    const fo=el.querySelector("[data-foff]");if(fo)fo.addEventListener("click",async()=>{
+      if(!confirm("Turn off this link? Anyone who has it won't be able to send officers any more. You can make a new link after."))return;
+      try{await turnOff(b,offYear);draw()}catch(e){alert("Couldn't turn it off: "+(e.message||e))}});
     on("[data-ocopy]",()=>{if(r().some(x=>x.n)&&!confirm(`Replace the ${offYear} list with ${offYear-1}'s?`))return;
       setRoster(key,b,offYear,(roster(key,b,offYear-1)||[]).map(x=>({...x})))});
   }
@@ -171,6 +232,12 @@
         <div class="dist-map-box"><div id="dist-map" role="region" aria-label="Map of the district"></div></div>
         <div class="dist-list" id="dist-list"></div>
       </div>
+      ${canEdit()&&cloud()?`<details class="card dist-add" id="dist-forms" style="margin-top:14px"><summary><b>Fill-in forms: collect every body's officers</b></summary>
+        <p class="hint" style="margin:8px 0">Pick a year and choose the bodies. Each gets its own link to send its secretary. What they send goes straight into the officer lists here and the Blue Book.</p>
+        <div class="row-acts"><div class="dist-yr" role="group" aria-label="Year">${YEARS.map(y=>`<button type="button" data-fy="${y}" aria-pressed="${y===formsYear}">${y}</button>`).join("")}</div>
+          <select id="dist-fk" aria-label="Which bodies"><option value="all">Every lodge and body</option>${KINDS.filter(([k])=>d.bodies.some(b=>b.k===k)).map(([k,l])=>`<option value="${k}"${k===formsKind?" selected":""}>${esc(l)}</option>`).join("")}</select>
+          <button type="button" class="btn sm" id="dist-fgo">Make the links</button></div>
+        <div id="dist-fout"></div></details>`:""}
       ${canEdit()?`<details class="card dist-add" style="margin-top:14px"><summary><b>Add a lodge or body that's missing</b></summary>
         <form class="inline-form" id="dist-addf" style="margin-top:10px">
           <div class="field grow"><label for="dx-n">Name</label><input id="dx-n" required placeholder="e.g. Omar Pedalers"></div>
@@ -183,6 +250,7 @@
     box.querySelectorAll("[data-f]").forEach(b=>b.addEventListener("click",()=>{filter=b.dataset.f;
       box.querySelectorAll("[data-f]").forEach(x=>x.setAttribute("aria-pressed",x===b));list(d)}));
     $("#dist-q").addEventListener("input",e=>{q=e.target.value.trim().toLowerCase();list(d)});
+    wireForms(d);
     const af=$("#dist-addf");if(af)af.addEventListener("submit",e=>{e.preventDefault();
       addBody({name:$("#dx-n").value,k:$("#dx-k").value,meets:$("#dx-m").value,contact:$("#dx-c").value,phone:$("#dx-p").value});render()});
     if(map){map.remove();map=null}
@@ -192,6 +260,33 @@
       list(d);
     }).catch(()=>{$("#dist-map").innerHTML='<div class="empty" style="height:100%;display:grid;place-items:center">The map could not load. The list still has every address.</div>'});
     list(d);
+  }
+
+  let formsYear=YEAR+1,formsKind="york";
+  function wireForms(d){
+    const box=$("#dist-forms");if(!box)return;
+    box.querySelectorAll("[data-fy]").forEach(x=>x.addEventListener("click",()=>{formsYear=+x.dataset.fy;
+      box.querySelectorAll("[data-fy]").forEach(y=>y.setAttribute("aria-pressed",y===x));$("#dist-fout").innerHTML=""}));
+    $("#dist-fk").addEventListener("change",e=>{formsKind=e.target.value;$("#dist-fout").innerHTML=""});
+    $("#dist-fgo").addEventListener("click",async()=>{
+      const go=$("#dist-fgo"),out=$("#dist-fout"),y=formsYear,bs=d.bodies.filter(b=>formsKind==="all"||b.k===formsKind);
+      go.disabled=true;go.textContent="Making the links…";const rows=[];
+      try{for(const b of bs)rows.push({b,url:formUrl(FORMS[fk(b,y)]||await makeLink(b,y))})}
+      catch(e){out.innerHTML=`<p class="hint" role="alert">Couldn't make the links: ${esc(e.message||e)}</p>`;return}
+      finally{go.disabled=false;go.textContent="Make the links"}
+      const all=rows.map(r=>`${r.b.name}:\n${r.url}`).join("\n\n");
+      out.innerHTML=`<table class="dist-off-t" style="margin-top:10px"><thead><tr><th>Body</th><th>Link</th><th>Sent in</th></tr></thead><tbody>
+        ${rows.map((r,i)=>{const s=SENT[fk(r.b,y)];return `<tr><td>${esc(r.b.name)}</td><td><div class="row-acts" style="flex-wrap:nowrap">
+          <button type="button" class="btn line sm" data-fci="${i}">Copy</button>
+          <a class="btn line sm" href="sms:?&body=${encodeURIComponent(askText(r.b,y,r.url))}">Text</a>
+          <a class="btn line sm" href="mailto:?subject=${encodeURIComponent(y+" officers for "+r.b.name)}&body=${encodeURIComponent(askText(r.b,y,r.url))}">Email</a></div></td>
+          <td>${s?`${esc(s.by)}, ${esc(when(s.at))}`:'<span class="hint">Not yet</span>'}</td></tr>`}).join("")}</tbody></table>
+        <p class="row-acts" style="margin-top:8px"><button type="button" class="btn sm" id="dist-fall">Copy every link</button>
+        <span class="hint">Each link only fills in its own body. Anyone who has one can send that body's list, so send each only to its secretary.</span></p>`;
+      const cp=(txt,btn,lab)=>(navigator.clipboard?navigator.clipboard.writeText(txt):Promise.reject()).then(()=>{btn.textContent="Copied";setTimeout(()=>btn.textContent=lab,1500)},()=>prompt("Copy this:",txt));
+      out.querySelectorAll("[data-fci]").forEach(x=>x.addEventListener("click",()=>{const r=rows[+x.dataset.fci];cp(askText(r.b,y,r.url),x,"Copy")}));
+      $("#dist-fall").addEventListener("click",e=>cp(all,e.target,"Copy every link"));
+    });
   }
 
   function list(d){
@@ -254,7 +349,7 @@
   }
   const byId=id=>{const D=window.LodgeNetDistricts,k=districtKey(),d=merged(k);return d&&d.bodies.find(b=>bid(b)===id)};
   window.LodgeNetDistrict={render,entries,rosters,link,addBody,
-    infoData:()=>INFO,extraData:()=>EXTRA,
+    infoData:()=>INFO,extraData:()=>EXTRA,formLog:()=>LOG,sync,
     /* every body in the lodge's district with where it meets, for the website's "Masonic bodies" menu (assets/site-builder.js) */
     directory(){const D=window.LodgeNetDistricts,k=districtKey(),d=merged(k);if(!d)return [];
       return d.bodies.map(b=>{const f=full(b),h=d.halls[b.hall]||{};return {k:b.k,kind:(KIND[b.k]||KIND.other).label,name:b.name,web:f.web||"",addr:h.addr||f.mail||"",town:(h.addr||"").split(",").slice(-2,-1)[0]||""}})},
@@ -271,4 +366,6 @@
       const n=x=>d.bodies.filter(b=>b.k===x).length;
       return [["District",d.name.replace(/ Masonic District$/,""),d.area],["Blue lodges",n("blue"),"In the district"],
         ["York Rite",n("york"),"Chapters, councils, commanderies"],["Other bodies",d.bodies.length-n("blue")-n("york"),"OES, Rainbow, DeMolay, Shrine and more"]]}};
+  /* bring in any officer forms sent since this lodge's data was saved */
+  setTimeout(sync,0);
 })();

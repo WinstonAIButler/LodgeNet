@@ -1,0 +1,122 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Officer form · LodgeNet</title>
+<meta name="robots" content="noindex, nofollow">
+<meta name="referrer" content="no-referrer">
+<link rel="icon" href="/favicon.ico" sizes="any">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<meta name="theme-color" content="#f9f5ec">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Montserrat:wght@500;600;700;800&family=Public+Sans:wght@400;500;600;700&display=swap">
+<script src="/assets/theme.js"></script>
+<link rel="stylesheet" href="/assets/styles.css">
+<style>
+:root{padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}body{margin:0}[hidden]{display:none!important}
+.of{max-width:720px;margin:0 auto;padding:28px 16px 60px}
+.of-brand{display:flex;align-items:center;gap:10px;font-weight:700;color:inherit;text-decoration:none;margin-bottom:18px}
+.of h1{font-size:24px;margin:0 0 4px}
+.of-t{width:100%;border-collapse:collapse;margin:6px 0}
+.of-t th{text-align:left;font-size:12px;font-weight:600;color:var(--muted);padding:0 6px 6px 0}
+.of-t td{padding:3px 6px 3px 0;vertical-align:middle}
+.of-t input{width:100%;background:var(--surface);border:1px solid var(--line);border-radius:0;padding:9px 10px;font-size:15px;color:inherit;box-sizing:border-box}
+.of-t td.x{width:28px}.of-t .x button{background:none;border:0;font-size:20px;line-height:1;cursor:pointer;color:var(--muted);padding:4px}
+.of-who{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:8px}
+.of-msg{padding:10px 12px;border:1px solid var(--line);margin:12px 0}.of-msg.err{border-color:#b3261e;color:#b3261e}
+@media (max-width:560px){.of-t thead{display:none}.of-t tr{display:grid;grid-template-columns:1fr 1fr 28px;gap:4px;padding:8px 0;border-bottom:1px solid var(--line)}
+  .of-t td{padding:0}.of-t td.t{grid-column:1/-1}.of-who{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<main class="of" id="main">
+  <a class="of-brand" href="/"><img src="/assets/brand/lodgenet-crest.webp" alt="" width="34" height="37"><span>LodgeNet</span></a>
+  <p class="hint" id="loading">Opening the form…</p>
+  <div class="card" id="v-bad" hidden><h1>This link doesn't work</h1><p class="hint" style="margin:0">It may have been turned off or copied incompletely. Ask the lodge that sent it for a new one.</p></div>
+
+  <form id="v-form" hidden novalidate>
+    <h1 id="f-title"></h1>
+    <p class="hint" id="f-sub" style="margin:0 0 14px"></p>
+    <p class="of-msg" id="f-last" hidden></p>
+    <table class="of-t">
+      <thead><tr><th>Office</th><th>Name</th><th>Phone</th><th><span class="sr">Remove</span></th></tr></thead>
+      <tbody id="f-rows"></tbody>
+    </table>
+    <button type="button" class="btn line sm" id="f-add">Add an office</button>
+    <h2 style="font-size:16px;margin:24px 0 4px">Who is sending this?</h2>
+    <div class="of-who">
+      <div class="field"><label for="f-who">Your name</label><input id="f-who" autocomplete="name" required maxlength="80"></div>
+      <div class="field"><label for="f-reach">Your phone or email <span class="hint">(in case of a question)</span></label><input id="f-reach" autocomplete="email" maxlength="120"></div>
+    </div>
+    <p class="of-msg err" id="f-err" role="alert" hidden></p>
+    <p style="margin-top:18px"><button class="btn" type="submit" id="f-go">Send the officers</button></p>
+    <p class="hint">Sending more than once is fine. The latest list replaces the earlier one.</p>
+  </form>
+
+  <div class="card" id="v-done" hidden role="status">
+    <h1>Thank you</h1>
+    <p id="d-text" style="margin:0"></p>
+    <p><button type="button" class="btn line sm" id="d-again">Make a correction</button></p>
+  </div>
+</main>
+<script>
+(function(){
+  const $=s=>document.querySelector(s);
+  const esc=s=>String(s==null?"":s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"})[c]);
+  const tok=new URLSearchParams(location.search).get("t")||"";
+  let cfg=null,form=null,rows=[];
+  const show=id=>["loading","v-bad","v-form","v-done"].forEach(x=>$("#"+x).hidden=x!==id);
+  async function rpc(fn,body){
+    const r=await fetch(cfg.url+"/rest/v1/rpc/"+fn,{method:"POST",headers:{apikey:cfg.key,Authorization:"Bearer "+cfg.key,"Content-Type":"application/json"},body:JSON.stringify(body)});
+    const t=await r.text();let d=null;try{d=t?JSON.parse(t):null}catch(e){}
+    if(!r.ok)throw new Error((d&&(d.message||d.hint))||"Something went wrong. Please try again.");
+    return d;
+  }
+  function draw(){
+    $("#f-rows").innerHTML=rows.map((x,i)=>`<tr>
+      <td class="t"><input data-i="${i}" data-f="t" value="${esc(x.t)}" placeholder="Office" aria-label="Office"></td>
+      <td><input data-i="${i}" data-f="n" value="${esc(x.n)}" placeholder="Name" autocomplete="off" aria-label="${esc(x.t||"Officer")} name"></td>
+      <td><input data-i="${i}" data-f="p" value="${esc(x.p)}" placeholder="Phone" inputmode="tel" autocomplete="off" aria-label="${esc(x.t||"Officer")} phone"></td>
+      <td class="x"><button type="button" data-rm="${i}" aria-label="Remove ${esc(x.t||"this office")}">×</button></td></tr>`).join("");
+    $("#f-rows").querySelectorAll("input").forEach(el=>el.addEventListener("input",()=>{rows[+el.dataset.i][el.dataset.f]=el.value}));
+    $("#f-rows").querySelectorAll("[data-rm]").forEach(b=>b.addEventListener("click",()=>{rows.splice(+b.dataset.rm,1);draw()}));
+  }
+  /* (843) 555-1234 for ten-digit numbers; anything else as typed */
+  const phone=p=>{const d=String(p||"").replace(/\D/g,"").replace(/^1(?=\d{10}$)/,"");return d.length===10?`(${d.slice(0,3)}) ${d.slice(3,6)}-${d.slice(6)}`:String(p||"").trim()};
+  async function start(){
+    if(!tok)return show("v-bad");
+    try{const r=await fetch("/api/config",{cache:"no-store"});cfg=await r.json()}catch(e){}
+    if(!cfg||!cfg.url)return show("v-bad");
+    try{form=await rpc("officer_form_get",{tok})}catch(e){form=null}
+    if(!form)return show("v-bad");
+    document.title=`${form.year} officers · ${form.body}`;
+    $("#f-title").textContent=`${form.year} officers`;
+    $("#f-sub").textContent=`${form.body}. Fill in each officer's name and phone, then send it. It goes straight into ${form.lodge}'s ${form.year} officer list and Blue Book.`;
+    if(form.last){const l=$("#f-last");l.hidden=false;l.textContent=`Last sent by ${form.last.by} on ${new Date(form.last.at).toLocaleDateString("en-US",{month:"long",day:"numeric",year:"numeric"})}. The list below is what was sent; change anything and send again.`}
+    rows=(form.roster||[]).map(x=>({t:x.t||"",n:x.n||"",p:x.p||""}));
+    if(!rows.length)rows=[{t:"",n:"",p:""}];
+    draw();show("v-form");
+  }
+  $("#f-add").addEventListener("click",()=>{rows.push({t:"",n:"",p:""});draw();const all=$("#f-rows").querySelectorAll('input[data-f="t"]');all[all.length-1].focus()});
+  $("#v-form").addEventListener("submit",async e=>{
+    e.preventDefault();const err=$("#f-err");err.hidden=true;
+    const who=$("#f-who").value.trim();
+    if(!who){err.textContent="Please put your name in \"Your name\".";err.hidden=false;$("#f-who").focus();return}
+    const list=rows.map(x=>({t:x.t.trim(),n:x.n.trim(),p:phone(x.p)})).filter(x=>x.t||x.n);
+    if(!list.some(x=>x.n)){err.textContent="Fill in at least one officer's name.";err.hidden=false;return}
+    const go=$("#f-go");go.disabled=true;go.textContent="Sending…";
+    try{
+      await rpc("officer_form_submit",{tok,rows:list,who,reach:$("#f-reach").value.trim()});
+      rows=list;
+      $("#d-text").textContent=`The ${form.year} officers for ${form.body} are in. ${form.lodge} will see them right away.`;
+      show("v-done");scrollTo(0,0);
+    }catch(x){err.textContent=x.message;err.hidden=false}
+    finally{go.disabled=false;go.textContent="Send the officers"}
+  });
+  $("#d-again").addEventListener("click",()=>{draw();show("v-form")});
+  start();
+})();
+</script>
+</body>
+</html>
