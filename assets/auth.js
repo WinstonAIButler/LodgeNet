@@ -79,7 +79,9 @@
         const D=window.LodgeNetDistrict;
         if(D&&D.adopt){try{const {data:cur}=await sb.from("lodges").select("data").eq("id",row.id).single();
           if(cur&&D.adopt(cur.data)){snap.districtOfficers=D.data();snap.districtFormSent=D.formSent()}
-          snap.districtFormKey=D.formKey()}catch(e){}}
+          snap.districtFormKey=D.formKey();
+          /* set by LodgeNet, not on the dashboard: the lodge's own domain for the officer form */
+          if(cur&&cur.data&&cur.data.districtFormDomain)snap.districtFormDomain=cur.data.districtFormDomain}catch(e){}}
         const {data,error}=await sb.from("lodges").update({data:snap}).eq("id",row.id).select("updated_at");
         if(error)throw error;
         if(!data||!data.length)throw new Error("this account can't save this lodge");

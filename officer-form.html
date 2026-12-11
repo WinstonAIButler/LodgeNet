@@ -69,6 +69,8 @@
   const esc=s=>String(s==null?"":s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"})[c]);
   const Q=new URLSearchParams(location.search),L=Q.get("l")||"";
   /* short link: /officers/<code> */
+  /* or the lodge's own domain for the form (thebluebook.club) at / with no code */
+  const H=/(^|\.)lodgenet\.app$|\.vercel\.app$|^localhost$/.test(location.hostname)?"":location.hostname;
   const K=(location.pathname.match(/^\/officers\/([a-z0-9]+)\/?$/i)||[])[1]||Q.get("k")||"";
   /* the usual offices per order: kept in step with OFFICES in assets/district.js */
   const OFFICES={
@@ -86,7 +88,7 @@
   const bid=b=>b.id||b.name.toLowerCase().replace(/[^a-z0-9]+/g,"-").replace(/^-|-$/g,"");
   let F=null,bodies=[],body=null,rows=[];
   const show=id=>["loading","v-bad","v-form","v-done"].forEach(x=>$("#"+x).hidden=x!==id);
-  const api=async(opt)=>{const r=await fetch("/api/officer-form"+(opt?"":"?"+new URLSearchParams({l:L,k:K.toLowerCase(),d:Q.get("d")||"",y:Q.get("y")||""})),
+  const api=async(opt)=>{const r=await fetch("/api/officer-form"+(opt?"":"?"+new URLSearchParams({l:L,k:K.toLowerCase(),h:K?"":H,d:Q.get("d")||"",y:Q.get("y")||""})),
     opt?{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(opt)}:{cache:"no-store"});
     const d=await r.json().catch(()=>({}));if(!r.ok)throw new Error(d.error||"Something went wrong. Please try again.");return d};
   function draw(){
@@ -110,7 +112,7 @@
   }
   const phone=p=>{const d=String(p||"").replace(/\D/g,"").replace(/^1(?=\d{10}$)/,"");return d.length===10?`(${d.slice(0,3)}) ${d.slice(3,6)}-${d.slice(6)}`:String(p||"").trim()};
   async function start(){
-    if(!K)return show("v-bad");
+    if(!K&&!H)return show("v-bad");
     try{F=await api()}catch(e){$("#v-bad p").textContent=e.message;return show("v-bad")}
     const dir=(window.LodgeNetDistricts||{})[F.district];
     if(!dir){$("#v-bad p").textContent="This lodge's district isn't set up for the officer form yet.";return show("v-bad")}
@@ -134,7 +136,7 @@
     if(!list.some(x=>x.n))return fail("Fill in at least one officer's name.");
     const go=$("#f-go");go.disabled=true;go.textContent="Sending…";
     try{
-      await api({l:L,k:K.toLowerCase(),y:F.year,district:F.district,body:bid(body),rows:list,who,reach:$("#f-reach").value.trim()});
+      await api({l:L,k:K.toLowerCase(),h:K?"":H,y:F.year,district:F.district,body:bid(body),rows:list,who,reach:$("#f-reach").value.trim()});
       F.rosters[bid(body)]=list;F.sent[bid(body)]={by:who,at:new Date().toISOString()};rows=list;
       $("#d-text").textContent=`The ${F.year} officers for ${body.name} are in. ${F.lodge} sees them right away.`;
       show("v-done");scrollTo(0,0);
