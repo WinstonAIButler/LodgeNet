@@ -1,0 +1,267 @@
+/* The "Newsletter" layout for a lodge's own tabs (custom-tabs.js): letter-size newsletter issues in the lodge's own look.
+   Each issue has a masthead (month, issue number, title over a colored banner with the lodge's badge) and sections laid
+   out two to a row the way the Waccamaw SRC newsletter is:
+     story    a heading and writing, with a picture beside it (full width) or on its own (half width)
+     brother  "Meet Your Brother": name, lodge, bio, his own words and a portrait
+     dates    important dates and events: a list of dates plus a note (full width)
+     photo    a picture with a caption
+   Any section can start a new page; later pages carry a small header with the lodge's name and badge.
+   The look comes from the lodge's brand (data.districtFormBrand: badge and colors), else its LodgeNet color, and can be
+   changed under Look. Content lives in the tab's own data (t.c.newsletter). Pictures are kept as small JPEGs, like the
+   Blue Book's. Print / Save as PDF opens the issue alone in a window and uses the browser's print. */
+(function(){
+  const PIC_W=1100,PIC_Q=.75,PAGE_W=816,PAGE_H=1056;
+  const FONTS="https://fonts.googleapis.com/css2?family=Oswald:wght@400;500;600;700&family=Source+Serif+4:ital,opsz,wght@0,8..60,400;0,8..60,600;0,8..60,700;1,8..60,400;1,8..60,600&display=swap";
+  const MONTHS=["January","February","March","April","May","June","July","August","September","October","November","December"];
+  const KINDS=[["story","Story"],["brother","Meet Your Brother"],["dates","Dates & events"],["photo","Picture"]];
+  const KN=Object.fromEntries(KINDS);
+  const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,6);
+  const esc=v=>String(v==null?"":v).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+  const hex=v=>/^#[0-9a-f]{6}$/i.test(String(v||""))?v:"";
+  const st={};const S=id=>st[id]||(st[id]={sel:null,open:null,look:false});
+
+  /* writing: blank line = new paragraph, **bold**, *italic*, web addresses become links */
+  function inline(s){
+    return esc(s).replace(/\*\*([^*]+)\*\*/g,"<b>$1</b>").replace(/(^|[^*])\*([^*\n]+)\*/g,"$1<i>$2</i>")
+      .replace(/(https?:\/\/[^\s<]+[^\s<.,;:!?)])/g,'<a href="$1">$1</a>')
+      .replace(/(^|[\s(])((?:www\.)?[a-z0-9-]+\.(?:org|com|net|club|app)(?:\/[^\s<]*)?)(?=[\s.,;:!?)]|$)/gi,(m,a,u)=>`${a}<a href="https://${u}">${u}</a>`);
+  }
+  const prose=s=>String(s||"").trim().split(/\n\s*\n/).map(p=>`<p>${inline(p.trim()).replace(/\n/g,"<br>")}</p>`).join("");
+
+  /* ---------- the lodge's look ---------- */
+  function brand(N){
+    const A=window.LodgeNetApp,CFG=(A&&A.CFG)||{},B=CFG.districtFormBrand||{},L=N.look||{};
+    const name=L.name||B.name||(CFG.form&&CFG.form["f-name"])||CFG.name||"Our Lodge";
+    return {name,logo:L.logo||B.logo||"/assets/brand/lodgenet-crest.webp",
+      main:hex(L.main)||hex(B.color)||hex(CFG.color)||"#8FC3E8",dark:hex(L.dark)||hex(B.dark)||"#0B1320",accent:hex(L.accent)||"#F5B51B"};
+  }
+  const abs=u=>{try{return new URL(u,location.href).href}catch(e){return u}};
+
+  /* ---------- an issue, as pages of HTML (the same for the screen and for printing) ---------- */
+  const CSS=b=>`
+.nl-pg{width:${PAGE_W}px;height:${PAGE_H}px;background:#fff;color:${b.dark};position:relative;overflow:hidden;box-sizing:border-box;padding:34px 48px 44px;font:13.5px/1.45 'Source Serif 4',Georgia,serif;text-align:left}
+.nl-pg *{box-sizing:border-box}
+.nl-top{display:grid;grid-template-columns:1fr auto 1fr;align-items:end;gap:12px;padding-bottom:8px;border-bottom:2px solid ${b.dark};font:600 13px Oswald,'Arial Narrow',sans-serif;letter-spacing:.18em;text-transform:uppercase}
+.nl-top .c{font:700 19px Oswald,'Arial Narrow',sans-serif;letter-spacing:.08em;text-align:center}.nl-top .r{text-align:right}
+.nl-ban{margin-top:10px;background:${b.dark};display:flex;align-items:center;gap:20px;padding:12px 22px;position:relative}
+.nl-ban img{width:92px;height:92px;object-fit:contain;flex:none}
+.nl-ban .t{font:700 42px/1 Oswald,'Arial Narrow',sans-serif;letter-spacing:.04em;color:${b.main};text-transform:uppercase}
+.nl-ban .s{font:italic 400 24px/1.2 'Source Serif 4',Georgia,serif;color:#fff;margin-top:8px}
+.nl-gold{height:5px;background:${b.accent}}
+.nl-hd{display:flex;align-items:center;justify-content:space-between;padding-bottom:8px;border-bottom:2px solid ${b.dark}}
+.nl-hd b{font:700 19px Oswald,'Arial Narrow',sans-serif;letter-spacing:.08em;text-transform:uppercase}.nl-hd img{width:54px;height:54px;object-fit:contain}
+.nl-hd span{font:600 12px Oswald,'Arial Narrow',sans-serif;letter-spacing:.18em;text-transform:uppercase;color:#3C5A78}
+.nl-g{display:grid;grid-template-columns:1fr 1fr;gap:16px 28px;margin-top:18px;align-items:start}
+.nl-full{grid-column:1/-1}.nl-pair{display:grid;grid-template-columns:1fr 1fr;gap:30px;align-items:start}
+.nl-h{font:700 20px/1.15 Oswald,'Arial Narrow',sans-serif;letter-spacing:.04em;text-transform:uppercase;margin:0 0 4px;color:${b.dark}}
+.nl-r{height:3px;width:46px;background:${b.accent};margin:0 0 10px}
+.nl-b p{margin:0 0 7px}.nl-b a{color:#2E7BA6}
+.nl-pic{width:100%;display:block;object-fit:cover;border:1px solid #dde3ea}
+.nl-cap{font:italic 12.5px/1.4 'Source Serif 4',Georgia,serif;color:#3C5A78;margin-top:5px}
+.nl-bro{border-top:3px solid ${b.main};background:#F7F9FB;padding:12px 14px}
+.nl-bro .por{float:right;width:104px;height:128px;object-fit:cover;margin:0 0 8px 14px;border:3px solid #fff;box-shadow:0 0 0 1px #dde3ea}
+.nl-bro .k{font-weight:700}.nl-bro q{font-style:italic;quotes:"\\201C" "\\201D"}
+.nl-dates{border-top:3px solid ${b.main};padding-top:12px}
+.nl-dl{display:grid;grid-template-columns:auto 1fr;gap:4px 16px;margin:2px 0 10px}.nl-dl b{font:600 14px Oswald,'Arial Narrow',sans-serif;letter-spacing:.06em;text-transform:uppercase;white-space:nowrap;color:#2E7BA6}
+.nl-foot{position:absolute;left:52px;right:52px;bottom:18px;display:flex;justify-content:space-between;font:500 10.5px Oswald,'Arial Narrow',sans-serif;letter-spacing:.18em;text-transform:uppercase;color:#7b8a99;border-top:1px solid #dde3ea;padding-top:6px}
+.nl-bar{position:absolute;left:0;right:0;bottom:0;height:8px;background:linear-gradient(90deg,${b.main} 0 75%,${b.accent} 75%)}`;
+
+  const pic=(p,h,cls="nl-pic")=>p&&p.pic?`<img class="${cls}" src="${p.pic}" alt=""${h?` style="height:${h}px"`:""}>`:"";
+  function section(x,b){
+    const H=x.h?`<h3 class="nl-h">${esc(x.h)}</h3><div class="nl-r"></div>`:"";
+    if(x.k==="story"){
+      const text=`<div>${H}<div class="nl-b">${prose(x.body)}</div></div>`;
+      if(!x.pic)return `<div class="${x.wide?"nl-full ":""}nl-sec">${text}</div>`;
+      const ph=`<figure style="margin:0">${pic(x,+x.ph||260)}${x.cap?`<figcaption class="nl-cap">${esc(x.cap)}</figcaption>`:""}</figure>`;
+      return `<div class="nl-full nl-pair nl-sec">${x.side==="left"?ph+text:text+ph}</div>`;
+    }
+    if(x.k==="brother")return `<div class="${x.wide?"nl-full ":""}nl-bro nl-sec">${H}${x.pic?`<img class="por" src="${x.pic}" alt="">`:""}<div class="nl-b">
+      ${x.name?`<p><span class="k">Name:</span> ${esc(x.name)}</p>`:""}${x.lodge?`<p><span class="k">Lodge:</span> ${esc(x.lodge)}</p>`:""}
+      ${x.bio?`<p><span class="k">Bio:</span> ${inline(x.bio)}</p>`:""}${x.words?`<p><span class="k">In his own words:</span> <q>${inline(x.words)}</q></p>`:""}</div></div>`;
+    if(x.k==="dates"){const it=(x.items||[]).filter(i=>i&&(i.d||i.w));
+      return `<div class="nl-full nl-dates nl-sec">${H}${it.length?`<div class="nl-dl">${it.map(i=>`<b>${esc(i.d)}</b><span>${inline(i.w)}</span>`).join("")}</div>`:""}<div class="nl-b">${prose(x.body)}</div></div>`}
+    if(x.k==="photo")return `<figure class="${x.wide?"nl-full ":""}nl-sec" style="margin:0">${pic(x,+x.ph||260)||'<div class="nl-cap">Picture to come</div>'}${x.cap?`<figcaption class="nl-cap">${esc(x.cap)}</figcaption>`:""}</figure>`;
+    return "";
+  }
+  /* sections split into pages wherever one is marked "starts a new page" */
+  function pagesOf(I){const P=[[]];(I.blocks||[]).forEach((x,i)=>{if(x.pb&&P[P.length-1].length)P.push([]);P[P.length-1].push(x)});return P}
+  function issueHTML(I,b,o={}){
+    const logo=o.abs?abs(b.logo):b.logo,P=pagesOf(I),when=esc(I.when||""),no=I.no?`Issue No. ${esc(I.no)}`:"";
+    return P.map((secs,n)=>`<div class="nl-pg">${n===0?`<div class="nl-top"><span>${when}</span><span class="c">${esc(b.name)}</span><span class="r">${no}</span></div>
+      <div class="nl-ban"><img src="${esc(logo)}" alt=""><div><div class="t">${esc(I.title||"Newsletter")}</div>${I.sub?`<div class="s">${esc(I.sub)}</div>`:""}</div></div><div class="nl-gold"></div>`
+      :`<div class="nl-hd"><b>${esc(b.name)}</b><span>${[when,no].filter(Boolean).join(" · ")}</span><img src="${esc(logo)}" alt=""></div>`}
+      <div class="nl-g">${secs.map(x=>section(x,b)).join("")}</div>
+      <div class="nl-foot"><span>${esc(b.name)}</span><span>${esc(I.title||"Newsletter")}${when?" · "+when:""}</span><span>${n+1}${P.length>1?" of "+P.length:""}</span></div><div class="nl-bar"></div></div>`).join("");
+  }
+
+  /* ---------- pictures: shrunk to a small JPEG so the lodge's data stays light ---------- */
+  function shrink(file,max){return new Promise((ok,no)=>{const img=new Image(),url=URL.createObjectURL(file);
+    img.onload=()=>{const k=Math.min(1,max/Math.max(img.width,img.height)),c=document.createElement("canvas");c.width=Math.round(img.width*k);c.height=Math.round(img.height*k);
+      const x=c.getContext("2d");x.fillStyle="#fff";x.fillRect(0,0,c.width,c.height);x.drawImage(img,0,0,c.width,c.height);URL.revokeObjectURL(url);ok(c.toDataURL("image/jpeg",PIC_Q))};
+    img.onerror=()=>{URL.revokeObjectURL(url);no(new Error("That picture couldn't be read."))};img.src=url})}
+  function pngOf(file){return new Promise((ok,no)=>{const r=new FileReader();r.onload=()=>ok(r.result);r.onerror=()=>no(r.error);r.readAsDataURL(file)})}
+
+  /* ---------- a new issue: next month and number, with the sections of the last one emptied ---------- */
+  function nextWhen(w){const m=String(w||"").match(/([A-Za-z]+)\s+(\d{4})/);const now=new Date();
+    if(!m)return MONTHS[now.getMonth()]+" "+now.getFullYear();
+    const i=MONTHS.findIndex(x=>x.toLowerCase()===m[1].toLowerCase());if(i<0)return MONTHS[now.getMonth()]+" "+now.getFullYear();
+    const d=new Date(+m[2],i+1,1);return MONTHS[d.getMonth()]+" "+d.getFullYear()}
+  function blank(k){return {id:"s-"+uid(),k,h:{story:"New story",brother:"Meet Your Brother",dates:"Important Dates & Events",photo:""}[k],body:"",items:k==="dates"?[{d:"",w:""}]:undefined}}
+  function newIssue(N){
+    const last=N.issues[N.issues.length-1];
+    const I={id:"i-"+uid(),when:nextWhen(last&&last.when),no:last?(+last.no||N.issues.length)+1:1,title:last?last.title:"Newsletter",sub:last?last.sub:"",
+      blocks:last?last.blocks.map(x=>({id:"s-"+uid(),k:x.k,h:x.h,pb:x.pb,side:x.side,wide:x.wide,ph:x.ph,body:"",items:x.k==="dates"?[{d:"",w:""}]:undefined})):[blank("story"),blank("story"),blank("brother"),blank("dates")]};
+    N.issues.push(I);return I;
+  }
+
+  /* ---------- the tab ---------- */
+  function mount(box,t,data,o){
+    const N=data,s=S(t.id),canEdit=!!o.canEdit,save=o.save;
+    N.issues=Array.isArray(N.issues)?N.issues:[];N.look=N.look||{};
+    if(!N.issues.some(i=>i.id===s.sel))s.sel=N.issues.length?N.issues[N.issues.length-1].id:null;
+    if(!document.getElementById("nl-fonts")){const l=document.createElement("link");l.id="nl-fonts";l.rel="stylesheet";l.href=FONTS;document.head.appendChild(l)}
+    const $=q=>box.querySelector(q),cur=()=>N.issues.find(i=>i.id===s.sel);
+    const b0=brand(N);
+    box.innerHTML=`<div class="nl" style="--nl-main:${b0.main};--nl-dark:${b0.dark}">
+      <div class="nl-barr">
+        <select class="nl-pick" aria-label="Issue"></select><span class="nl-sp"></span>
+        ${canEdit?'<button type="button" class="btn line sm" data-look aria-expanded="false">Look</button><button type="button" class="btn line sm" data-new>+ New issue</button>':""}
+        <button type="button" class="btn sm" data-print>Print / Save as PDF</button>
+      </div>
+      <p class="hint nl-msg" role="status"></p>
+      ${canEdit?'<div class="nl-look" hidden></div>':""}
+      <div class="nl-main">${canEdit?'<div class="nl-ed"></div>':""}<div class="nl-prev" aria-label="Preview"></div></div></div>`;
+    const msg=m=>{$(".nl-msg").textContent=m||""};
+    let sT=0;const changed=()=>{save();clearTimeout(sT);sT=setTimeout(preview,250)};
+
+    function picker(){
+      const p=$(".nl-pick");
+      p.innerHTML=N.issues.length?N.issues.slice().reverse().map(i=>`<option value="${esc(i.id)}"${i.id===s.sel?" selected":""}>${esc(i.when||"Undated")}${i.no?" · Issue No. "+esc(i.no):""}</option>`).join(""):'<option>No issues yet</option>';
+      p.disabled=!N.issues.length;$("[data-print]").disabled=!N.issues.length;
+    }
+    $(".nl-pick").addEventListener("change",e=>{s.sel=e.target.value;s.open=null;draw()});
+    $("[data-print]").addEventListener("click",()=>printIssue(cur(),brand(N)));
+    if(canEdit){
+      $("[data-new]").addEventListener("click",()=>{const I=newIssue(N);s.sel=I.id;s.open=null;save();draw();msg(`${I.when}, Issue No. ${I.no} started with the same sections as the last issue, emptied for new writing.`)});
+      $("[data-look]").addEventListener("click",e=>{s.look=!s.look;e.target.setAttribute("aria-expanded",String(s.look));look()});
+    }
+
+    /* Look: badge, colors and the name on the masthead */
+    function look(){
+      const P=$(".nl-look");if(!P)return;P.hidden=!s.look;if(!s.look)return;
+      const b=brand(N),L=N.look;
+      P.innerHTML=`<div class="nl-lk"><img src="${esc(b.logo)}" alt="" class="nl-lkimg">
+        <div class="field"><label>Name on the masthead</label><input data-l="name" value="${esc(L.name||"")}" placeholder="${esc(b.name)}"></div>
+        <label class="btn line sm">Change the badge<input type="file" accept="image/*" hidden data-logo></label>
+        ${L.logo?'<button type="button" class="link-btn" data-unlogo>Use the lodge\'s badge</button>':""}
+        ${[["main","Main color"],["dark","Dark color"],["accent","Accent"]].map(([k,n])=>`<div class="field nl-col"><label>${n}</label><input type="color" data-c="${k}" value="${b[k]}"></div>`).join("")}
+        ${L.main||L.dark||L.accent?'<button type="button" class="link-btn" data-uncol>Use the lodge\'s colors</button>':""}</div>
+        <p class="hint">The badge and colors come from the lodge's brand. Change them here for the newsletter only.</p>`;
+      P.querySelectorAll("[data-l]").forEach(el=>el.addEventListener("input",()=>{L[el.dataset.l]=el.value.trim();changed()}));
+      P.querySelectorAll("[data-c]").forEach(el=>el.addEventListener("input",()=>{L[el.dataset.c]=el.value;changed()}));
+      const lg=P.querySelector("[data-logo]");lg.addEventListener("change",async()=>{const f=lg.files[0];if(!f)return;
+        try{L.logo=/png|svg/.test(f.type)&&f.size<400000?await pngOf(f):await shrink(f,600);changed();look()}catch(e){msg(e.message)}});
+      const ul=P.querySelector("[data-unlogo]");if(ul)ul.addEventListener("click",()=>{delete L.logo;changed();look()});
+      const uc=P.querySelector("[data-uncol]");if(uc)uc.addEventListener("click",()=>{delete L.main;delete L.dark;delete L.accent;changed();look()});
+    }
+
+    /* the editor: the issue's masthead, then each section */
+    function editor(){
+      const E=$(".nl-ed");if(!E)return;const I=cur();
+      if(!I){E.innerHTML='<p class="hint">No issues yet. Choose <b>+ New issue</b> to start the first one.</p>';return}
+      E.innerHTML=`<div class="nl-mast">
+          <div class="field"><label>Month</label><input data-i="when" value="${esc(I.when)}" placeholder="April 2026"></div>
+          <div class="field nl-no"><label>Issue No.</label><input data-i="no" inputmode="numeric" value="${esc(I.no)}"></div>
+          <div class="field nl-wide"><label>Title on the banner</label><input data-i="title" value="${esc(I.title)}" placeholder="29th Masonic District"></div>
+          <div class="field nl-wide"><label>Under the title</label><input data-i="sub" value="${esc(I.sub)}" placeholder="Newsletter"></div></div>
+        <ol class="nl-secs">${I.blocks.map((x,i)=>`<li class="nl-si${s.open===x.id?" open":""}" data-s="${esc(x.id)}">
+          <div class="nl-sh"><button type="button" class="nl-st" data-open aria-expanded="${s.open===x.id}"><small>${esc(KN[x.k])}${x.pb&&i?" · new page":""}</small><b>${esc(x.h||x.name||x.cap||"(no heading)")}</b></button>
+          <span class="nl-sb"><button type="button" class="btn line sm" data-mv="-1"${i?"":" disabled"} aria-label="Move up">↑</button><button type="button" class="btn line sm" data-mv="1"${i<I.blocks.length-1?"":" disabled"} aria-label="Move down">↓</button></span></div>
+          ${s.open===x.id?fields(x,i):""}</li>`).join("")}</ol>
+        <div class="nl-adds">${KINDS.map(([k,n])=>`<button type="button" class="btn line sm" data-add="${k}">+ ${n}</button>`).join("")}</div>
+        <button type="button" class="link-btn nl-del" data-delissue>Delete this issue</button>`;
+      E.querySelectorAll("[data-i]").forEach(el=>el.addEventListener("input",()=>{I[el.dataset.i]=el.value;changed();if(el.dataset.i!=="title"&&el.dataset.i!=="sub")picker()}));
+      E.querySelectorAll(".nl-si").forEach(li=>{const x=I.blocks.find(b=>b.id===li.dataset.s),i=I.blocks.indexOf(x);
+        li.querySelector("[data-open]").addEventListener("click",()=>{s.open=s.open===x.id?null:x.id;editor()});
+        li.querySelectorAll("[data-mv]").forEach(btn=>btn.addEventListener("click",()=>{const j=i+ +btn.dataset.mv;[I.blocks[i],I.blocks[j]]=[I.blocks[j],I.blocks[i]];changed();editor()}));
+        li.querySelectorAll("[data-f]").forEach(el=>el.addEventListener(el.type==="checkbox"||el.tagName==="SELECT"?"change":"input",()=>{
+          const f=el.dataset.f;x[f]=el.type==="checkbox"?el.checked:el.value;changed();
+          if(["h","name","cap"].includes(f)){const t2=li.querySelector(".nl-st b");if(t2)t2.textContent=x.h||x.name||x.cap||"(no heading)"}}));
+        li.querySelectorAll("[data-d]").forEach(el=>el.addEventListener("input",()=>{const [r,f]=el.dataset.d.split(":");x.items[+r][f]=el.value;changed()}));
+        const ad=li.querySelector("[data-adddate]");if(ad)ad.addEventListener("click",()=>{(x.items=x.items||[]).push({d:"",w:""});changed();editor()});
+        li.querySelectorAll("[data-deldate]").forEach(btn=>btn.addEventListener("click",()=>{x.items.splice(+btn.dataset.deldate,1);changed();editor()}));
+        const pf=li.querySelector("[data-pic]");if(pf)pf.addEventListener("change",async()=>{const f=pf.files[0];if(!f)return;msg("Adding the picture…");
+          try{x.pic=await shrink(f,x.k==="brother"?700:PIC_W);changed();editor();msg("")}catch(e){msg(e.message)}});
+        const rp=li.querySelector("[data-unpic]");if(rp)rp.addEventListener("click",()=>{delete x.pic;changed();editor()});
+        const del=li.querySelector("[data-delsec]");if(del)del.addEventListener("click",()=>{if(!confirm(`Remove "${x.h||KN[x.k]}" from this issue?`))return;I.blocks.splice(i,1);changed();editor()});
+      });
+      E.querySelectorAll("[data-add]").forEach(btn=>btn.addEventListener("click",()=>{const x=blank(btn.dataset.add);I.blocks.push(x);s.open=x.id;changed();editor()}));
+      E.querySelector("[data-delissue]").addEventListener("click",()=>{if(!confirm(`Delete the ${I.when||""} issue and everything in it? This can't be undone.`))return;
+        N.issues=N.issues.filter(z=>z!==I);s.sel=N.issues.length?N.issues[N.issues.length-1].id:null;save();draw()});
+    }
+    function fields(x,i){
+      const f=(k,n,v,type)=>`<div class="field"><label>${n}</label>${type==="area"?`<textarea data-f="${k}" rows="${k==="body"?7:3}">${esc(v||"")}</textarea>`:`<input data-f="${k}" value="${esc(v||"")}">`}</div>`;
+      const P=`<div class="nl-pf">${x.pic?`<img src="${x.pic}" alt="">`:""}<label class="btn line sm">${x.pic?"Change":"Add"} the ${x.k==="brother"?"portrait":"picture"}<input type="file" accept="image/*" hidden data-pic></label>${x.pic?'<button type="button" class="link-btn" data-unpic>Remove</button>':""}</div>`;
+      const H=["story","dates","photo"].includes(x.k)?`<div class="field"><label>Picture height</label><select data-f="ph">${(()=>{const O=[["200","Short"],["260","Medium"],["320","Tall"],["400","Very tall"]],v0=+x.ph||260,near=O.reduce((m,o)=>Math.abs(+o[0]-v0)<Math.abs(+m[0]-v0)?o:m)[0];
+        return O.map(([v,n])=>`<option value="${v}"${near===v?" selected":""}>${n}</option>`).join("")})()}</select></div>`:"";
+      let body="";
+      if(x.k==="story")body=f("h","Heading",x.h)+f("body","Writing",x.body,"area")+P+(x.pic?`<div class="nl-two"><div class="field"><label>Picture goes</label><select data-f="side"><option value="right"${x.side!=="left"?" selected":""}>On the right</option><option value="left"${x.side==="left"?" selected":""}>On the left</option></select></div>${H.replace('data-f="ph"','data-f="ph"')}</div>`+f("cap","Caption (optional)",x.cap):`<label class="check"><input type="checkbox" data-f="wide"${x.wide?" checked":""}> Full width (without a picture, a story takes half the page)</label>`);
+      if(x.k==="brother")body=f("h","Heading",x.h)+f("name","Name",x.name)+f("lodge","Lodge",x.lodge)+f("bio","Bio",x.bio,"area")+f("words","In his own words",x.words,"area")+P;
+      if(x.k==="dates")body=f("h","Heading",x.h)+`<div class="nl-dates-ed">${(x.items||[]).map((r,j)=>`<div class="nl-dr"><input data-d="${j}:d" value="${esc(r.d)}" placeholder="Tue, Jan 12" aria-label="Date"><input data-d="${j}:w" value="${esc(r.w)}" placeholder="What and where" aria-label="What"><button type="button" class="link-btn" data-deldate="${j}" aria-label="Remove this date">×</button></div>`).join("")}<button type="button" class="btn line sm" data-adddate>+ Add a date</button></div>`+f("body","Note under the dates",x.body,"area");
+      if(x.k==="photo")body=P+H+f("cap","Caption",x.cap)+`<label class="check"><input type="checkbox" data-f="wide"${x.wide?" checked":""}> Full width</label>`;
+      return `<div class="nl-sf">${body}<label class="check"><input type="checkbox" data-f="pb"${x.pb?" checked":""}${i?"":" disabled"}> Start a new page with this section</label>
+        <p class="hint">Blank line = new paragraph. **Two stars** for bold, *one* for italic. Web addresses become links.</p>
+        <button type="button" class="link-btn" data-delsec>Remove this section</button></div>`;
+    }
+
+    /* the preview: real letter pages, scaled to fit, with a note when a page runs long */
+    function preview(){
+      const V=$(".nl-prev"),I=cur(),b=brand(N);
+      box.querySelector(".nl").style.setProperty("--nl-main",b.main);
+      if(!I){V.innerHTML="";return}
+      V.innerHTML=`<style>${CSS(b)}</style><div class="nl-pages">${issueHTML(I,b)}</div>`;
+      const fit=()=>{const w=V.clientWidth||PAGE_W,k=Math.min(1,w/PAGE_W);V.querySelectorAll(".nl-pg").forEach(p=>{p.style.transform=`scale(${k})`;p.style.transformOrigin="top left";p.style.marginBottom=`${(k-1)*PAGE_H+16}px`;p.style.marginRight=`${(k-1)*PAGE_W}px`})};
+      fit();
+      const long=[...V.querySelectorAll(".nl-pg")].map((p,n)=>{const g=p.querySelector(".nl-g");return g&&g.offsetTop+g.scrollHeight>PAGE_H-52?n+1:0}).filter(Boolean);
+      const note=V.querySelector(".nl-long")||V.appendChild(document.createElement("p"));note.className="hint nl-long";
+      note.textContent=long.length?`Page ${long.join(" and ")} runs past the bottom. Shorten the writing, make a picture shorter, or tick "Start a new page" on a section lower down.`:"";
+      V.prepend(note);
+    }
+    function draw(){picker();editor();look();preview()}
+    draw();
+    /* the pages are drawn at full size and scaled to the space they have */
+    if(window.ResizeObserver){let w0=0;new ResizeObserver(()=>{const w=$(".nl-prev").clientWidth;if(Math.abs(w-w0)>4){w0=w;preview()}}).observe($(".nl-prev"))}
+  }
+
+  /* ---------- Print / Save as PDF: the issue alone in a window, letter size, no margins ---------- */
+  function printIssue(I,b){
+    if(!I)return;const w=window.open("","_blank");if(!w){alert("Allow pop-ups for LodgeNet to print the newsletter.");return}
+    w.document.write(`<!doctype html><html><head><meta charset="utf-8"><title>${esc(b.name)} ${esc(I.title||"Newsletter")} ${esc(I.when||"")}</title>
+      <link rel="stylesheet" href="${FONTS}"><style>@page{size:letter;margin:0}html,body{margin:0;background:#e9edf1}
+      .nl-pg{margin:16px auto;box-shadow:0 2px 10px rgba(0,0,0,.15)}@media print{html,body{background:#fff}.nl-pg{margin:0;box-shadow:none;break-after:page}.nl-pg:last-child{break-after:auto}}
+      *{-webkit-print-color-adjust:exact;print-color-adjust:exact}${CSS(b)}</style></head><body>${issueHTML(I,b,{abs:true})}
+      <script>document.fonts.ready.then(()=>Promise.all([...document.images].map(i=>i.complete?0:new Promise(r=>{i.onload=i.onerror=r})))).then(()=>setTimeout(()=>print(),200))<\/script></body></html>`);
+    w.document.close();
+  }
+
+  /* dashboard styles for the editor around the pages */
+  const st2=document.createElement("style");st2.textContent=`
+.nl-barr{display:flex;flex-wrap:wrap;gap:8px;align-items:center}.nl-sp{flex:1}.nl-pick{max-width:280px}
+.nl-msg:empty{display:none}.nl-main{display:grid;grid-template-columns:minmax(280px,380px) minmax(0,1fr);gap:20px;margin-top:12px;align-items:start}
+.nl-main:has(> .nl-prev:only-child){grid-template-columns:minmax(0,1fr)}
+@media(max-width:1000px){.nl-main{grid-template-columns:minmax(0,1fr)}}
+.nl-prev{min-width:0;background:var(--bg2,#eef1f4);padding:12px;border-radius:8px;overflow:hidden}.nl-pages{display:flex;flex-direction:column;align-items:flex-start}
+.nl-prev .nl-pg{box-shadow:0 2px 10px rgba(0,0,0,.12)}.nl-long:empty{display:none}.nl-long{color:#b23a26;margin:0 0 8px}
+.nl-mast{display:grid;grid-template-columns:1fr 90px;gap:0 10px}.nl-mast .nl-wide{grid-column:1/-1}
+.nl-secs{list-style:none;margin:8px 0;padding:0;display:grid;gap:6px}.nl-si{border:1px solid var(--line,#dde3ea);border-radius:8px;background:var(--card,#fff)}
+.nl-si.open{border-color:var(--nl-main)}.nl-sh{display:flex;align-items:center;gap:6px;padding:6px 8px}.nl-st{flex:1;min-width:0;background:none;border:0;text-align:left;cursor:pointer;color:inherit;font:inherit;padding:2px}
+.nl-st small{display:block;font-size:11px;letter-spacing:.08em;text-transform:uppercase;opacity:.7}.nl-st b{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.nl-sb{display:flex;gap:4px}.nl-sf{padding:4px 10px 12px;display:grid;gap:6px}.nl-two{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.nl-pf{display:flex;align-items:center;gap:10px;flex-wrap:wrap}.nl-pf img{width:72px;height:56px;object-fit:cover;border-radius:4px}
+.nl-dr{display:grid;grid-template-columns:120px 1fr auto;gap:6px;margin-bottom:6px}.nl-adds{display:flex;flex-wrap:wrap;gap:6px}.nl-del{margin-top:10px;color:#b23a26}
+.nl-look{border:1px solid var(--line,#dde3ea);border-radius:8px;padding:12px;margin-top:10px}.nl-lk{display:flex;flex-wrap:wrap;gap:12px;align-items:end}.nl-lkimg{width:56px;height:56px;object-fit:contain}
+.nl-col input{width:56px;height:34px;padding:2px}`;
+  document.head.appendChild(st2);
+
+  window.LodgeNetNewsletter={mount,issueHTML,brand,css:CSS};
+})();
