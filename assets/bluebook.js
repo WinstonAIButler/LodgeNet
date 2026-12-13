@@ -188,7 +188,9 @@
       if(p.src)sec(doc,p,"emblem",()=>image(doc,p.src,PW-M-emb,M,emb,emb));
       sec(doc,p,"header",()=>{const z=sizeOf2(p,"header"),a=alignOf(p,"header","center");font(doc,p,"header","times",true,false);
         const tt=fit(doc,pdfText(p.title||"Lodge or body"),TW,z?PH:92,z||24,z||13,1.12);
-        tt.L.forEach(l=>{doc.text(l,ax(a,M,PW-M-(emb?emb+6:0)),y+tt.s,{align:a});y+=tt.s*1.12})});
+        /* centred on the page itself; a long line slides left only as far as it must to clear the emblem */
+        tt.L.forEach(l=>{if(a==="center"&&emb){const w=doc.getTextWidth(l),R=PW-M-emb-6;doc.text(l,Math.max(M+w/2,Math.min(PW/2,R-w/2)),y+tt.s,{align:"center"})}
+          else doc.text(l,ax(a,M,PW-M-(emb?emb+6:0)),y+tt.s,{align:a});y+=tt.s*1.12})});
       y=Math.max(y+6,emb?M+emb+4:0);
       /* two columns: location and correspondence | stated communications */
       const CW=(PW-2*M)/2-4,X2=M+CW+8;
@@ -254,8 +256,10 @@
       const text=(s,X,Y,align,size,bold)=>{doc.setFont("helvetica",bold?"bold":"normal");doc.setFontSize(size);
         const w=doc.getTextWidth(s),x=align==="center"?X-w/2:align==="right"?X-w:X,[px,py]=T(x,Y);doc.text(s,px,py,{angle:90})};
       doc.setTextColor(26,26,26);doc.setDrawColor(26,26,26);
-      const gx=52,gy=50,gw=LW-gx-24,top=gy+28,hh=16,first=new Date(y0,m,1).getDay(),len=new Date(y0,m+1,0).getDate(),weeks=Math.ceil((first+len)/7);
-      const cw=gw/7,ch=(LH-top-hh-12)/weeks;
+      /* centred on the page: the same margin left and right, and above the month name as below the grid */
+      const mx=Math.round(LW*.06),my=Math.round(LH*.08),first=new Date(y0,m,1).getDay(),len=new Date(y0,m+1,0).getDate(),weeks=Math.ceil((first+len)/7);
+      const gx=mx,gw=LW-2*mx,gy=my-12,top=gy+28,hh=16;
+      const cw=gw/7,ch=(LH-my-top-hh)/weeks;
       doc.setFillColor(214,220,230);const[fx,fy]=T(gx,gy+28);doc.rect(fx,fy-gw,hh+0,gw,"F");
       text(MONTHS[m].toUpperCase()+" "+y0,gx+gw/2,gy+21,"center",12,true);
       doc.setLineWidth(.9);line(gx,gy+28,gx+gw,gy+28);
