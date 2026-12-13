@@ -162,7 +162,7 @@
       for(let i=0;i<first;i++)h+='<div class="ev-d ev-x"></div>';
       for(let d=1;d<=len;d++){const it=(all[d]||[]).filter(shown),isT=now.getFullYear()===y&&now.getMonth()===m&&now.getDate()===d;
         h+=`<div class="ev-d${isT?" ev-t":""}${s.day===d?" ev-sel":""}" data-day="${d}" tabindex="0" role="gridcell" aria-label="${DAYL[new Date(y,m,d).getDay()]} ${MONTHS[m]} ${d}, ${it.length} on the calendar"><b>${d}</b>
-          ${it.slice(0,5).map(x=>`<button type="button" class="ev-c" style="--c:${x.color}" data-it="${d}:${(all[d]||[]).indexOf(x)}" title="${esc((x.time?x.time+" ":"")+x.t)}">${esc(x.short||x.t)}</button>`).join("")}
+          ${it.slice(0,5).map(x=>`<button type="button" class="ev-c" style="--c:${x.color}" data-it="${d}:${(all[d]||[]).indexOf(x)}" title="${esc((x.time?x.time+" ":"")+x.t)}">${esc(x.t)}</button>`).join("")}
           ${it.length>5?`<span class="ev-more">+${it.length-5} more</span>`:""}</div>`}
       const tail=(7-(first+len)%7)%7;for(let i=0;i<tail;i++)h+='<div class="ev-d ev-x"></div>';
       return h+"</div>"}
@@ -174,7 +174,7 @@
         h+=`<div class="ev-mini"><button type="button" class="ev-mh" data-gom="${m}">${MONTHS[m]} <span class="hint">${n}</span></button><div class="ev-mg">${DAYS.map(d=>`<i>${d[0]}</i>`).join("")}`;
         for(let i=0;i<first;i++)h+="<span></span>";
         for(let d=1;d<=len;d++){const it=(all[d]||[]).filter(shown),isT=now.getFullYear()===y&&now.getMonth()===m&&now.getDate()===d;
-          h+=`<button type="button" class="ev-md${it.length?" on":""}${isT?" ev-t":""}" data-god="${m}:${d}" title="${esc(it.map(x=>x.short||x.t).join(", "))}"${it.length?` style="--c:${it[0].color}"`:""}>${d}</button>`}
+          h+=`<button type="button" class="ev-md${it.length?" on":""}${isT?" ev-t":""}" data-god="${m}:${d}" title="${esc(it.map(x=>x.t).join(", "))}"${it.length?` style="--c:${it[0].color}"`:""}>${d}</button>`}
         h+="</div></div>"}
       return h+"</div>"}
     /* list view: the whole year, day by day */
@@ -316,10 +316,10 @@
 .ev-main{display:grid;grid-template-columns:minmax(0,1fr) 320px;gap:20px;align-items:start}
 .ev-grid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));border-top:1px solid var(--line);border-left:1px solid var(--line)}
 .ev-dh{font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);padding:6px;border-right:1px solid var(--line);border-bottom:1px solid var(--line)}
-.ev-d{min-height:104px;display:flex;flex-direction:column;gap:2px;padding:4px;border-right:1px solid var(--line);border-bottom:1px solid var(--line);background:var(--surface,#fff);cursor:pointer;min-width:0}
+.ev-d{min-height:112px;display:flex;flex-direction:column;gap:2px;padding:4px;border-right:1px solid var(--line);border-bottom:1px solid var(--line);background:var(--surface,#fff);cursor:pointer;min-width:0}
 .ev-d:hover{background:color-mix(in srgb,var(--gilt,#b8862b) 6%,var(--surface,#fff))}.ev-d b{font-size:12px}.ev-x{background:transparent;cursor:default}.ev-x:hover{background:transparent}
 .ev-t>b,.ev-md.ev-t{color:var(--gilt,#b8862b);font-weight:800}.ev-sel{outline:2px solid var(--gilt,#b8862b);outline-offset:-2px}
-.ev-c{display:block;width:100%;text-align:left;font-size:11px;line-height:1.3;font-family:inherit;color:inherit;padding:1px 5px;border:0;border-left:3px solid var(--c);border-radius:3px;background:color-mix(in srgb,var(--c) 14%,transparent);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;cursor:pointer}
+.ev-c{display:block;width:100%;text-align:left;font-size:11px;line-height:1.3;font-family:inherit;color:inherit;padding:1px 5px;border:0;border-left:3px solid var(--c);border-radius:3px;background:color-mix(in srgb,var(--c) 14%,transparent);white-space:normal;overflow-wrap:anywhere;cursor:pointer}
 .ev-c:hover{background:color-mix(in srgb,var(--c) 26%,transparent)}.ev-more{font-size:11px;color:var(--muted)}
 .ev-year{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:18px}
 .ev-mh{display:flex;justify-content:space-between;width:100%;border:0;background:none;font-weight:700;font-size:14px;font-family:inherit;color:inherit;padding:4px 0;cursor:pointer;text-align:left}.ev-mh:hover{color:var(--gilt,#b8862b)}
