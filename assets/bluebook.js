@@ -98,6 +98,7 @@
     return out;
   }
   async function draw(B,only){
+    pullDistrict(B);
     const J=await jspdf();setSize(B);const doc=new J({unit:"pt",format:[PW,PH],orientation:"portrait"});
     const nos=pageNos(B),list=only?B.pages.filter(p=>only.includes(p.id)):B.pages;
     for(let i=0;i<list.length;i++){
@@ -120,6 +121,22 @@
   const yr=(B,s)=>String(s||"").replace(/\{year\}/g,B.year);
   /* a page linked to the District tab shares its officers there, year by year: the year's list entered on either side is the one printed */
   const DX=()=>window.LodgeNetDistrict&&window.LodgeNetDistrict.getRoster?window.LodgeNetDistrict:null;
+  /* A page tied to a District tab body shares one copy of its details with that tab: location, stated communications,
+     dinner, correspondence and email. A change on either side shows on the other, and on the Event Calendar and the
+     website. The first time, what the page already says is kept (it was checked for the book), except a meeting day the
+     calendar can't read when the district's can. */
+  const SHARED=[["loc","where"],["meets","meets"],["dinner","meal"],["mail","mail"],["email","email"]];
+  const reads=s=>{const E=window.LodgeNetEvents&&window.LodgeNetEvents._test;return !!(E?E.parseMeets(s):parseRule(s))};
+  function seedDistrict(B){const X=DX();if(!X||!X.details)return 0;let n=0;
+    for(const p of B.pages){if(p.k!=="body"||!p.dist||p.dseed)continue;const d=X.details(p.dist);if(!d)continue;const patch={};
+      SHARED.forEach(([a,b])=>{const v=String(p[a]||"").trim();if(!v||v===String(d[b]||"").trim())return;
+        if(a==="meets"&&!(reads(v)&&!reads(d.meets)))return;patch[b]=v});
+      if(Object.keys(patch).length)X.setDetails(p.dist,patch);p.dseed=1;n++}
+    return n}
+  function pullDistrict(B){const X=DX();if(!X||!X.details)return 0;let n=0;
+    for(const p of B.pages){if(p.k!=="body"||!p.dist)continue;const d=X.details(p.dist);if(!d)continue;
+      SHARED.forEach(([a,b])=>{const v=d[b]||"";if((p[a]||"")!==v){if(v||p[a])n++;p[a]=v}})}
+    return n}
   /* an ad page linked to a sponsor prints that sponsor's ad from the Sponsors tab */
   const SPN=()=>window.LodgeNetDash&&window.LodgeNetDash.sponsors?window.LodgeNetDash.sponsors():null;
   const sponsorOf=p=>{const L=SPN();return p.spon&&L?L.find(x=>x.id===p.spon):null};
@@ -625,6 +642,7 @@
     B.pages=Array.isArray(B.pages)?B.pages:[];B.year=+B.year||new Date().getFullYear();
     B.repeat=Array.isArray(B.repeat)?B.repeat:[];B.dates=Array.isArray(B.dates)?B.dates:[];
     if(canEdit&&B.pages.length&&syncSponsors(B))save();
+    if(canEdit&&(seedDistrict(B)+pullDistrict(B)))save();
     if(!B.pages.some(p=>p.id===s.sel))s.sel=B.pages[0]?B.pages[0].id:null;
     const $=q=>box.querySelector(q);
     box.innerHTML=`<div class="bb">
@@ -757,6 +775,7 @@
         const X=DX(),rs=!p.dist&&X&&X.rosters?matchRoster(p):null,old=lastYear(p);
         if(p.dist&&X)p.officers=clone(officersOf(p,B));
         form=`${F("title","Name (one line per printed line)",2)}
+        ${p.dist&&X&&X.details?`<p class="bb-note ok">✓ Location, stated communications, dinner, correspondence and email are shared with ${esc(X.bodyName(p.dist)||"this body")} on the District tab: change them here or there and both stay the same.</p>`:""}
         <div class="bb-row">${F("loc","Location",3)}${F("meets","Stated communications",2,"e.g. 1st Tuesday, 7:00 PM")}</div>
         <div class="bb-row">${F("mail","Correspondence to",3)}<div>${F("dinner","Dinner")}${F("meetsNote","More about meetings",2)}</div></div>
         <div class="bb-row">${F("email","Email")}${F("label","On the calendar as",0,"e.g. 40")}</div>
@@ -875,6 +894,7 @@
       const re=()=>{drawList();drawPage()};
       el.querySelectorAll("[data-f]").forEach(x=>x.addEventListener("input",()=>{const k=x.dataset.f;p[k]=x.tagName==="SELECT"||x.type==="number"?+x.value:x.value;
         if(k==="meets"||k==="label"){const h=el.querySelector(".bb-rule");if(h)h.innerHTML=ruleHint(p)}
+        const sh=SHARED.find(([a])=>a===k),DXX=DX();if(sh&&p.dist&&DXX&&DXX.setDetails&&DXX.setDetails(p.dist,{[sh[1]]:p[k]}))quiet=true;
         changed(["title","sponsor","month","plus","body"].includes(k))}));
       el.querySelectorAll("[data-b]").forEach(x=>x.addEventListener("input",()=>{B[x.dataset.b]=+x.value||0;changed(true)}));
       el.querySelectorAll("[data-c]").forEach(x=>x.addEventListener("change",()=>{p[x.dataset.c]=x.checked;changed()}));
@@ -913,7 +933,7 @@
     /* officers typed on the District tab show up here */
     let quiet=false;
     if(s.off)document.removeEventListener("lodgenet:district",s.off);
-    s.off=()=>{if(quiet){quiet=false;return}if(!box.isConnected)return;head();const p=B.pages.find(x=>x.id===s.sel);
+    s.off=()=>{if(quiet){quiet=false;return}if(!box.isConnected)return;if(pullDistrict(B)&&canEdit)save();head();const p=B.pages.find(x=>x.id===s.sel);
       const a=document.activeElement;if(p&&p.k==="body"&&!(a&&box.contains(a)&&a.matches("input,textarea,select")))drawPage();else preview()};
     document.addEventListener("lodgenet:district",s.off);
     if(s.offS)document.removeEventListener("lodgenet:sponsors",s.offS);

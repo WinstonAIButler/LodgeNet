@@ -37,7 +37,19 @@
   const EXTRA=C().districtBodies&&typeof C().districtBodies==="object"?JSON.parse(JSON.stringify(C().districtBodies)):{};
   const merged=k=>{const D=window.LodgeNetDistricts,d=k&&D&&D[k];return d?{...d,bodies:d.bodies.concat(EXTRA[k]||[])}:null};
   const INFO_KEYS=["meets","meal","mail","email","contact","phone","web"];
-  const full=b=>{const x=(INFO[key||districtKey()]||{})[bid(b)]||{},o={...b};INFO_KEYS.forEach(k=>{if(!o[k]&&x[k])o[k]=x[k]});return o};
+  /* what the lodge typed over the directory on the District tab (or on the body's Blue Book page) wins over both:
+     districtInfo[district][body].ed = {meets, meal, where, mail, email, contact, phone, web, note}. "where" is the
+     location as it should read, hall name and address, one per line. */
+  const ED_KEYS=["meets","meal","where","mail","email","contact","phone","web","note"];
+  const full=b=>{const x=(INFO[key||districtKey()]||{})[bid(b)]||{},o={...b};INFO_KEYS.forEach(k=>{if(!o[k]&&x[k])o[k]=x[k]});
+    const e=x.ed||{};ED_KEYS.forEach(k=>{if(k!=="where"&&e[k]!=null)o[k]=e[k]});return o};
+  const whereOf=(d,b)=>{const e=((INFO[key||districtKey()]||{})[bid(b)]||{}).ed||{};if(e.where!=null)return e.where;const h=d.halls[b.hall]||{};return [h.name,h.addr].filter(Boolean).join("\n")};
+  /* the street address in a location, for directions: its last lines, or the directory's */
+  const addrOf=(d,b)=>{const e=((INFO[key||districtKey()]||{})[bid(b)]||{}).ed||{};if(e.where!=null){const L=e.where.split("\n").map(s=>s.trim()).filter(Boolean);
+    const i=L.findIndex(l=>/^\d/.test(l));return (i>=0?L.slice(i):L.slice(-2)).join(", ")}return (d.halls[b.hall]||{}).addr||""};
+  function setDetails(id,patch){const k=districtKey();if(!k)return false;const x=((INFO[k]=INFO[k]||{})[id]=INFO[k][id]||{}),e=x.ed=x.ed||{};let n=0;
+    ED_KEYS.forEach(f=>{if(!(f in patch))return;const v=String(patch[f]==null?"":patch[f]).replace(/\r/g,"").trim();if(e[f]!==v){e[f]=v;n++}});
+    if(n){saveSoon();changedSoon()}return n>0}
   const bid=b=>b.id||b.name.toLowerCase().replace(/[^a-z0-9]+/g,"-").replace(/^-|-$/g,"");
   const OFFICES={
     blue:["Worshipful Master","Senior Warden","Junior Warden","Treasurer","Secretary","Senior Deacon","Junior Deacon","Chaplain","Senior Steward","Junior Steward","Tiler"],
@@ -158,22 +170,24 @@
     (!q||(b.name+" "+(d.halls[b.hall]||{}).addr+" "+(b.contact||"")).toLowerCase().includes(q)));
 
   function card(d,b0,i){
-    const b=full(b0),h=d.halls[b.hall]||{},k=KIND[b.k];
+    const b=full(b0),h={...(d.halls[b.hall]||{}),addr:addrOf(d,b0)},where=whereOf(d,b0),k=KIND[b.k];
     return `<article class="card dist-card" data-i="${i}" style="--kc:${k.color}">
       <div class="row-sp"><span class="dist-kind">${esc(k.label)}</span>${b.added?`<span class="hint">Added by your lodge${canEdit()?` · <button type="button" class="link-btn" data-xrm="${esc(bid(b))}">Remove</button>`:""}</span>`:b.since?`<span class="hint">Chartered ${b.since}</span>`:""}</div>
       <h4>${esc(b.name)}</h4>
       <dl class="dist-dl">
         <dt>Meets</dt><dd>${esc(b.meets)}${b.meal?` · meal ${esc(b.meal)}`:""}</dd>
-        <dt>Where</dt><dd>${esc(h.addr||"")}${h.approx?' <span class="hint">(pin is approximate)</span>':""}</dd>
+        <dt>Where</dt><dd>${esc(where).replace(/\n/g,"<br>")}${h.approx?' <span class="hint">(pin is approximate)</span>':""}</dd>
         ${b.contact||b.phone?`<dt>Contact</dt><dd>${esc(b.contact||"")}${b.phone?` · <a href="${telHref(b.phone)}">${esc(b.phone)}</a>`:""}</dd>`:""}
         ${b.email?`<dt>Email</dt><dd><a href="mailto:${esc(b.email)}">${esc(b.email)}</a></dd>`:""}
         ${b.mail?`<dt>Mail</dt><dd>${esc(b.mail)}</dd>`:""}
       </dl>
       ${b.note?`<p class="hint" style="margin:0">${esc(b.note)}</p>`:""}
+      <div class="dist-ed" data-ed="${i}" hidden></div>
       <div class="dist-offsum">${offSum(b0)}</div>
       <div class="dist-off" data-off="${i}"${offOpen[bid(b)]?"":" hidden"}></div>
       <div class="row-acts">
         <button class="btn sm" type="button" data-offbtn="${i}" aria-expanded="${!!offOpen[bid(b)]}">Officers</button>
+        ${canEdit()?`<button class="btn line sm" type="button" data-edbtn="${i}" aria-expanded="false">Edit details</button>`:""}
         <button class="btn line sm" type="button" data-show="${i}">Show on map</button>
         ${h.addr?`<a class="btn line sm" href="${dirHref(h.addr)}" target="_blank" rel="noopener">Directions</a>`:""}
         ${b.web?`<a class="btn line sm" href="${esc(b.web)}" target="_blank" rel="noopener">Website</a>`:""}
@@ -282,6 +296,25 @@
       const b=all[+btn.dataset.offbtn],o=el.querySelector(`.dist-off[data-off="${btn.dataset.offbtn}"]`),open=o.hidden;
       offOpen[bid(b)]=open;o.hidden=!open;btn.setAttribute("aria-expanded",open);
       if(open){o.innerHTML=offPanel(d,b);wireOff(o,d,b)}}));
+    /* edit a body's details; the Blue Book, the Event Calendar and the website pick them up at once */
+    el.querySelectorAll("[data-edbtn]").forEach(btn=>btn.addEventListener("click",()=>{
+      const b=all[+btn.dataset.edbtn],o=el.querySelector(`.dist-ed[data-ed="${btn.dataset.edbtn}"]`),open=o.hidden;o.hidden=!open;btn.setAttribute("aria-expanded",open);
+      if(!open){o.innerHTML="";return}
+      const f=full(b),v={...f,where:whereOf(d,b)},F=(n,l,rows,ph)=>`<div class="field"><label>${l}</label>${rows?`<textarea data-de="${n}" rows="${rows}" placeholder="${esc(ph||"")}">${esc(v[n]||"")}</textarea>`:`<input data-de="${n}" value="${esc(v[n]||"")}" placeholder="${esc(ph||"")}">`}</div>`;
+      o.innerHTML=`<form class="dist-edf">${F("where","Location (hall name, then the address, one per line)",3)}
+        <div class="dist-ed2">${F("meets","Meets","","e.g. 2nd Tuesday, 7:30 PM (dark July and August)")}${F("meal","Meal","","e.g. 6:30 PM")}</div>
+        ${F("mail","Correspondence to (mailing address)",3)}
+        <div class="dist-ed2">${F("contact","Contact","","e.g. Secretary John Smith")}${F("phone","Phone")}</div>
+        <div class="dist-ed2">${F("email","Email")}${F("web","Website")}</div>
+        ${F("note","Note",2)}
+        <div class="row-acts"><button class="btn sm">Save</button><button type="button" class="btn line sm" data-decancel>Cancel</button>
+          ${((INFO[key]||{})[bid(b)]||{}).ed?'<button type="button" class="link-btn" data-dereset>Go back to the directory\'s details</button>':""}</div>
+        <p class="hint" style="margin:0">Saved changes show at once on this body's Blue Book page, the Event Calendar and your website.</p></form>`;
+      o.querySelector("form").addEventListener("submit",e=>{e.preventDefault();const p={};o.querySelectorAll("[data-de]").forEach(x=>p[x.dataset.de]=x.value);
+        setDetails(bid(b),p);list(d)});
+      o.querySelector("[data-decancel]").addEventListener("click",()=>{o.hidden=true;o.innerHTML="";btn.setAttribute("aria-expanded","false")});
+      const rs=o.querySelector("[data-dereset]");if(rs)rs.addEventListener("click",()=>{delete INFO[key][bid(b)].ed;saveSoon();changedSoon();list(d)});
+    }));
     el.querySelectorAll("[data-show]").forEach(btn=>btn.addEventListener("click",()=>{
       const b=all[+btn.dataset.show],m=pins[b.hall];if(!m||!map)return;
       map.setView(m.getLatLng(),14);m.openPopup();
@@ -295,9 +328,9 @@
     return d.bodies.filter(b=>!kinds||kinds.includes(b.k)).map(b=>{
       const h=d.halls[b.hall]||{},r=filled(roster(k,b,year));
       if(skipEmpty&&!r.length)return null;
-      const lines=[`Meets: ${b.meets}${b.meal?` (meal ${b.meal})`:""}`,h.addr?`At: ${h.addr}`:"",b.mail?`Mail: ${b.mail}`:"",b.web?`Web: ${b.web}`:""].filter(Boolean);
+      const at=whereOf(d,b).replace(/\n/g,", ");b=full(b);
+      const lines=[`Meets: ${b.meets}${b.meal?` (meal ${b.meal})`:""}`,at?`At: ${at}`:"",b.mail?`Mail: ${b.mail}`:"",b.web?`Web: ${b.web}`:""].filter(Boolean);
       const offs=r.length?r.map(x=>`${x.t||"Officer"}: ${x.n}${x.p?`, ${x.p}`:""}`).join("\n"):"Officers not entered yet.";
-      b=full(b);
       return {id:`dist-${k}-${bid(b)}-${year}`,title:`${b.name}`,body:lines.join("\n")+`\n\n${year} OFFICERS\n`+offs,images:[],sources:[`${d.name} officers, ${year}`],at:new Date().toISOString().slice(0,10),kind:b.k};
     }).filter(Boolean);
   }
@@ -333,7 +366,7 @@
     infoData:()=>INFO,extraData:()=>EXTRA,formKey:()=>FKEY,formSent:()=>SENT,adopt,
     /* every body in the lodge's district with where it meets, for the website's "Masonic bodies" menu (assets/site-builder.js) */
     directory(){const D=window.LodgeNetDistricts,k=districtKey(),d=merged(k);if(!d)return [];
-      return d.bodies.map(b=>{const f=full(b),h=d.halls[b.hall]||{};return {k:b.k,kind:(KIND[b.k]||KIND.other).label,name:b.name,web:f.web||"",addr:h.addr||f.mail||"",town:(h.addr||"").split(",").slice(-2,-1)[0]||""}})},
+      return d.bodies.map(b=>{const f=full(b),ad=addrOf(d,b);return {k:b.k,kind:(KIND[b.k]||KIND.other).label,name:b.name,web:f.web||"",addr:ad||f.mail||"",town:(ad||"").split(",").slice(-2,-1)[0]||""}})},
     bodies(){const D=window.LodgeNetDistricts,k=districtKey(),d=merged(k);const seen=new Set();
       return d?d.bodies.filter(b=>!seen.has(bid(b))&&seen.add(bid(b))).map(b=>({id:bid(b),name:b.name})):[]},
     bodyName:id=>{const b=byId(id);return b?b.name:""},
@@ -343,7 +376,11 @@
     setWeb(id,url){const b=byId(id),k=districtKey();if(!b||!k)return;const x=((INFO[k]=INFO[k]||{})[bid(b)]=INFO[k][bid(b)]||{});
       if(url)x.webQr=url;else delete x.webQr;saveSoon()},
     orgs(){const k=districtKey(),d=merged(k);if(!d)return [];const seen=new Set();
-      return d.bodies.filter(b=>!seen.has(bid(b))&&seen.add(bid(b))).map(b=>{const f=full(b),h=d.halls[b.hall]||{};return {id:bid(b),name:b.name,k:b.k,kind:(KIND[b.k]||KIND.other).label,web:this.web(bid(b)),meets:f.meets||"",where:h.addr||"",hall:h.name||"",contact:f.contact||"",phone:f.phone||"",email:f.email||"",note:f.note||""}})},
+      return d.bodies.filter(b=>!seen.has(bid(b))&&seen.add(bid(b))).map(b=>{const f=full(b),h=d.halls[b.hall]||{},w=whereOf(d,b).split("\n")[0];return {id:bid(b),name:b.name,k:b.k,kind:(KIND[b.k]||KIND.other).label,web:this.web(bid(b)),meets:f.meets||"",where:addrOf(d,b),hall:w&&!/^\d/.test(w)?w:h.name||"",contact:f.contact||"",phone:f.phone||"",email:f.email||"",note:f.note||""}})},
+    /* one body's details as they stand (the lodge's edits over the directory), and changing them, for the Blue Book */
+    details(id){const b=byId(id);if(!b)return null;const k=districtKey(),d=merged(k),f=full(b),e=((INFO[k]||{})[id]||{}).ed||{};
+      return {meets:f.meets||"",meal:f.meal||"",where:whereOf(d,b),mail:f.mail||"",email:f.email||"",contact:f.contact||"",phone:f.phone||"",web:f.web||"",note:f.note||"",edited:Object.keys(e)}},
+    setDetails:(id,p)=>byId(id)?setDetails(id,p):false,
     getRoster:(id,y)=>{const b=byId(id);return b?filled(roster(districtKey(),b,y)):[]},
     putRoster:(id,y,r)=>{const b=byId(id);if(b)setRoster(districtKey(),b,y,r.map(x=>({t:x.t||"",n:x.n||"",p:x.p||"",e:x.e||""})))},
     /* only what the directory and the lodge haven't already got */
