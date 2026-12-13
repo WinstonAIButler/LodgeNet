@@ -32,7 +32,7 @@
     {id:"l3",name:"Patron",amt:50,fund:"Lodge Charity Fund",url:""},{id:"l4",name:"Benefactor",amt:100,fund:"Lodge Charity Fund",url:""}],donors:[]},CFG.donations||{});
   window.LodgeNetDash={snapshot:()=>({treasury:D.treasury,sponsors:D.sponsors,pipeline:D.pipeline,bsearch:D.bsearch,plists:D.plists,ptasks:D.ptasks,announcements:D.announcements,charities:D.charities,donations:D.donations,
     /* the lodge's own tabs (assets/custom-tabs.js) */
-    ...(window.LodgeNetTabs?{customTabs:window.LodgeNetTabs.data()}:{}),
+    ...(window.LodgeNetTabs?{customTabs:window.LodgeNetTabs.data(),navOrder:window.LodgeNetTabs.order()}:{}),
     ...(window.LodgeNetZeffy?{zeffy:window.LodgeNetZeffy.data()}:{}),
 ...(window.LodgeNetDistrict?{districtOfficers:window.LodgeNetDistrict.data(),districtInfo:window.LodgeNetDistrict.infoData(),districtBodies:window.LodgeNetDistrict.extraData(),districtFormKey:window.LodgeNetDistrict.formKey(),districtFormSent:window.LodgeNetDistrict.formSent()}:{})})};
   const changed=()=>{A.save();kpis(cur)};
