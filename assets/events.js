@@ -76,12 +76,16 @@
   const lodgeEvents=()=>{const A=window.LodgeNetApp;return A&&Array.isArray(A.events)?A.events:[]};
   const norm=E=>{E.events=Array.isArray(E.events)?E.events:[];["off","short","skip"].forEach(k=>{E[k]=E[k]&&typeof E[k]==="object"?E[k]:{}});return E};
 
+  /* an organization's meeting day: the directory's, or, when that isn't a regular day ("Call for meeting night"), the one
+     typed on its page in the Blue Book */
+  const pageMeets=id=>{for(const t of bookTabs())for(const p of t.c.bluebook.pages)if(p.k==="body"&&p.dist===id&&p.meets&&parseMeets(p.meets))return p.meets;return ""};
+  const meetsOf=o=>parseMeets(o.meets)?o.meets:pageMeets(o.id)||o.meets;
   /* everything in one month: {day:[item]} sorted by time */
   function monthAll(E,y,m){
     const out={},put=(d,x)=>(out[d]=out[d]||[]).push(x);
-    for(const o of orgs()){if(E.off[o.id])continue;const sk=E.skip[o.id]||[];
-      meetDays(parseMeets(o.meets),y,m).forEach(d=>{if(!sk.includes(iso(y,m,d)))put(d,{t:o.name,short:E.short[o.id]||shortOf(o),kind:o.kind,color:COLORS[o.k]||COLORS.other,
-        time:timeOf(o.meets),where:o.hall||o.where||"",addr:o.where||"",src:"org",id:o.id,o})})}
+    for(const o of orgs()){if(E.off[o.id])continue;const sk=E.skip[o.id]||[],mt=meetsOf(o);
+      meetDays(parseMeets(mt),y,m).forEach(d=>{if(!sk.includes(iso(y,m,d)))put(d,{t:o.name,short:E.short[o.id]||shortOf(o),kind:o.kind,color:COLORS[o.k]||COLORS.other,
+        time:timeOf(mt),where:o.hall||o.where||"",addr:o.where||"",src:"org",id:o.id,o})})}
     if(E.lodge!==false)for(const e of lodgeEvents()){const d=parseISO(e.d);
       if(d&&d.getFullYear()===y&&d.getMonth()===m)put(d.getDate(),{t:e.t||"Lodge event",short:e.t||"",kind:"Our lodge (Calendar)",color:COLORS.lodge,time:e.time||"",where:e.where||"",src:"lodge"})}
     for(const e of E.events){const c=CAT[e.cat]||CAT.other;
@@ -94,12 +98,20 @@
     if(B.events===true||B.events==="cal")return BUILTIN();
     const T=window.LodgeNetTabs&&window.LodgeNetTabs.data?window.LodgeNetTabs.data():[];const tab=T.find(t=>t&&t.id===B.events&&t.layout==="events");
     return tab?norm((tab.c=tab.c||{}).events=tab.c.events||{}):null}
+  /* The linked Blue Book prints exactly what this calendar shows, so it is always up to date with it: every organization
+     on its days (minus ones left off or called off), the lodge's own events, and added events. An organization with its
+     own page in the book prints by that page's "On the calendar as" name unless a short name is set here; a page with
+     "on the calendar" turned off keeps it off. */
+  const linked=B=>!!(B&&B.events&&sourceFor(B));
+  /* [day, label, organization, label fixed by the lodge] — the lodge's own Communications calendar stays out of the
+     book, as it always has (its meetings are already there as the lodge's organization) */
   function bookItems(B,y,m){
-    const E=sourceFor(B);if(!E)return [];
-    const own=new Set((B.pages||[]).filter(p=>p.k==="body"&&p.dist&&p.label&&p.cal!==false).map(p=>p.dist)),out=[];
-    for(const o of orgs()){if(E.off[o.id]||own.has(o.id))continue;const sk=E.skip[o.id]||[];
-      meetDays(parseMeets(o.meets),y,m).forEach(d=>{if(!sk.includes(iso(y,m,d)))out.push([d,E.short[o.id]||shortOf(o)])})}
-    for(const e of E.events){if(e.book===false)continue;eventDays(e,y,m).forEach(d=>out.push([d,e.short||e.title||""]))}
+    const E=sourceFor(B);if(!E)return [];const out=[],pg={};
+    (B.pages||[]).forEach(p=>{if(p.k==="body"&&p.dist)pg[p.dist]=p});
+    const all=monthAll(E,y,m);
+    Object.keys(all).map(Number).sort((a,b)=>a-b).forEach(d=>all[d].forEach(x=>{
+      if(x.src==="org"){const p=pg[x.id];if(p&&p.cal===false)return;const fix=E.short[x.id]||(p&&p.label);out.push([d,fix||shortOf(x.o),x.o,!!fix])}
+      else if(x.src==="added"&&x.e&&x.e.book!==false)out.push([d,x.e.short||x.e.title||"",null,true])}));
     return out.filter(x=>x[1])}
   const bookTabs=()=>{const T=window.LodgeNetTabs&&window.LodgeNetTabs.data?window.LodgeNetTabs.data():[];
     return T.filter(t=>t&&t.layout==="bluebook"&&t.c&&t.c.bluebook&&Array.isArray(t.c.bluebook.pages))};
@@ -343,5 +355,5 @@
 @media(max-width:640px){.ev-d{min-height:64px}.ev-c{font-size:10px;padding:0 3px}}`;
   document.head.appendChild(css);
 
-  window.LodgeNetEvents={mount,render,bookItems,data:()=>BUILTIN(),_test:{monthAll,shortOf,bookItems,parseMeets,meetDays,eventDays,ics}};
+  window.LodgeNetEvents={mount,render,bookItems,linked,data:()=>BUILTIN(),_test:{monthAll,shortOf,bookItems,parseMeets,meetDays,eventDays,ics}};
 })();

@@ -72,11 +72,20 @@
     const out={},put=(d,l)=>{if(!l)return;(out[d]=out[d]||[]).includes(l)||out[d].push(l)};
     /* the Event Calendar's reader knows "(dark July and August)" and "(1st Friday in December)"; this file's own is the fallback */
     const EVT=window.LodgeNetEvents&&window.LodgeNetEvents._test,days=s=>EVT?EVT.meetDays(EVT.parseMeets(s),y,m):ruleDays(parseRule(s),y,m);
-    for(const p of B.pages)if(p.k==="body"&&p.label&&p.cal!==false)days(p.meets).forEach(d=>put(d,p.label));
-    for(const r of B.repeat||[])days(r.rule).forEach(d=>put(d,r.label));
+    /* a book linked to the Event Calendar tab prints what it shows, live (assets/events.js): the district's bodies come
+       from there, so a meeting called off or renamed on that tab changes here too. Pages not tied to a district body,
+       and the extras below, still print as typed. */
+    const EV=window.LodgeNetEvents,live=!!(EV&&EV.linked&&EV.linked(B)),cal=live?EV.bookItems(B,y,m):[],more=[];
+    /* an extra repeating meeting that is one of the calendar's organizations ("OA 20" is Murrells Inlet Court No. 20)
+       isn't printed twice: the organization prints, by this name unless it already has one */
+    const same=(l,o)=>{const n=(String(l).match(/\d+/)||[])[0],no=(String(o.name).match(/No\.\s*(\d+)/)||[])[1];
+      if(n&&no)return n===no;return String(l).split(/[^A-Za-z]+/).some(w=>w.length>=4&&new RegExp("\\b"+w+"\\b","i").test(o.name))};
+    for(const r of B.repeat||[])days(r.rule).forEach(d=>{const hit=live&&cal.find(c=>c[0]===d&&c[2]&&same(r.label,c[2]));
+      if(hit){if(!hit[3])hit[1]=r.label}else more.push([d,r.label])});
+    cal.forEach(([d,l])=>put(d,l));
+    for(const p of B.pages)if(p.k==="body"&&p.label&&p.cal!==false&&!(live&&p.dist))days(p.meets).forEach(d=>put(d,p.label));
+    more.forEach(([d,l])=>put(d,l));
     for(const e of B.dates||[]){const d=new Date(e.date+"T12:00");if(!isNaN(d)&&d.getFullYear()===y&&d.getMonth()===m)put(d.getDate(),e.label)}
-    /* a book linked to an Event calendar tab prints its dates too (assets/events.js) */
-    if(B.events&&window.LodgeNetEvents)window.LodgeNetEvents.bookItems(B,y,m).forEach(([d,l])=>put(d,l));
     return out;
   }
 
@@ -767,7 +776,7 @@
       else if(p.k==="calendar")form=`<div class="bb-row"><div class="field"><label>Month</label><select data-f="month">${MONTHS.map((m,j)=>`<option value="${j}"${+p.month===j?" selected":""}>${m}</option>`).join("")}</select></div>
         <div class="field"><label>Year</label><select data-f="plus"><option value="0"${+p.plus?"":" selected"}>${B.year} (this book's year)</option><option value="1"${+p.plus===1?" selected":""}>${B.year+1} (the January after)</option></select></div></div>
         <p class="hint">Every lodge and body page with a meeting day and an "On the calendar as" name shows up here by itself. Add anything else below: it counts for every calendar page.</p>
-        ${B.events?`<p class="bb-note ok">✓ The dates on the Event Calendar tab print on every calendar page too. Change them there (Organizations on the calendar sets their short names).</p>`:""}
+        ${B.events?`<p class="bb-note ok">✓ Linked to the Event Calendar tab: every organization's meetings, called-off days and added events print from there, always up to date. Change them on that tab (Organizations on the calendar sets the short names). The lists below are for anything that isn't on that tab.</p>`:""}
         ${listEd("repeat","Other meetings that repeat",[["label","On the calendar as","e.g. Beachcombers"],["rule","When","e.g. 3rd Wednesday"]])}
         ${listEd("dates","One-off dates",[["date","Date","","date"],["label","On the calendar as","e.g. Grand Lodge"]])}`;
       else if(p.k==="sponsors")form=`${F("title","Heading")}${F("body","Thank-you line",3)}
