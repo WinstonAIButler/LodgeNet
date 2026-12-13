@@ -30,3 +30,11 @@
   window.LodgeNetTheme={mount,set,get:()=>root.dataset.theme};
   window.addEventListener("storage",e=>{if(e.key===KEY)apply(get())});
 })();
+
+/* the dashboard's top bar height as --topbar, so split screens' left columns stay just under it (styles.css) */
+(function(){
+  const set=()=>{const s=document.querySelector(".app-shell>.side");const h=s&&getComputedStyle(s).position==="sticky"?s.getBoundingClientRect().height:0;
+    document.documentElement.style.setProperty("--topbar",Math.round(h)+"px")};
+  const go=()=>{set();const s=document.querySelector(".app-shell>.side");if(s&&window.ResizeObserver)new ResizeObserver(set).observe(s);addEventListener("resize",set)};
+  if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",go);else go();
+})();
