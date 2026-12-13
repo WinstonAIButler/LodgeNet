@@ -1,5 +1,5 @@
 /* The lodge's own dashboard tabs (lodge.html). Officers add them in Settings → Your own tabs; each one gets a place in the sidebar,
-   one of thirteen layouts, its own name, icon, color, width and audience, and content edited right on the tab.
+   one of fourteen layouts, its own name, icon, color, width and audience, and content edited right on the tab.
    Saved with the rest of the lodge's data as customTabs (dash.js puts it in the snapshot), so every officer sees the same tabs.
    Loaded before dash.js, which asks window.LodgeNetTabs for titles, rendering and the Settings card. */
 (function(){
@@ -17,7 +17,7 @@
   const editing=new Set();
   let saveT=0;const save=()=>{clearTimeout(saveT);saveT=setTimeout(()=>A.save(),400)};
 
-  /* ---------- the thirteen layouts ---------- */
+  /* ---------- the fourteen layouts ---------- */
   const R=(x,y,w,h,f)=>`<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="1.5"${f?' class="f"':""}/>`;
   const L=(x,y,w)=>`<rect x="${x}" y="${y}" width="${w}" height="3" rx="1.5" class="l"/>`;
   const LAYOUTS=[
@@ -32,6 +32,7 @@
     {k:"faq",n:"Questions & answers",d:"Questions that open to show the answer.",pic:R(6,7,52,8,1)+L(10,20,40)+L(10,26,34)+R(6,32,52,8,1)},
     {k:"embed",n:"Embed",d:"A Google Doc, Sheet, Form or Calendar, or a YouTube video.",pic:R(6,7,52,32)+'<path d="M28 17l9 6-9 6z" class="f"/>'},
     {k:"booklet",n:"A5 booklet",d:"Entries with pictures and PDF clippings, laid out as A5 pages.",pic:R(8,5,21,36)+L(11,10,15)+R(11,16,15,10,1)+L(11,30,13)+R(35,5,21,36)+L(38,10,15)+L(38,16,13)+L(38,22,15)+L(38,28,11)},
+    {k:"events",n:"Event calendar",d:"A month calendar with every Masonic body's meeting days in your district and your own events. Can feed the Blue Book's calendar pages.",pic:R(6,5,52,6,1)+R(6,14,12,9)+R(19,14,12,9,1)+R(32,14,12,9)+R(45,14,13,9)+R(6,25,12,9)+R(19,25,12,9)+R(32,25,12,9,1)+R(45,25,13,9)+R(6,36,12,6)+R(19,36,12,6)},
     {k:"newsletter",n:"Newsletter",d:"Letter-size newsletter issues in the lodge's own look: stories, pictures, Meet Your Brother and dates. Print or save as PDF.",pic:R(6,4,52,9,1)+L(9,17,20)+R(36,16,20,13)+L(9,23,22)+L(9,29,18)+R(6,34,24,9)+L(34,35,22)+L(34,40,18)},
     {k:"bluebook",n:"Blue Book",d:"A yearly directory and calendar book, page for page like the printed one, brought up to date each year.",pic:R(10,4,14,38,1)+R(26,4,14,38)+L(29,9,8)+L(29,15,9)+L(29,21,8)+L(29,27,9)+R(42,4,14,38)+'<path d="M45 10h8M45 17h8M45 24h8M45 31h8M49 8v28" class="s"/>'}
   ];
@@ -60,7 +61,8 @@
     embed:()=>({url:"",height:"640"}),
     booklet:()=>({entries:[]}),
     bluebook:()=>({pages:[],repeat:[],dates:[]}),
-    newsletter:()=>({issues:[],look:{}})};
+    newsletter:()=>({issues:[],look:{}}),
+    events:()=>({events:[],off:{},short:{}})};
 
   /* ---------- icons and colors ---------- */
   const ICONS={
@@ -179,6 +181,7 @@
       case "booklet":return '<div data-bk></div>';
       case "bluebook":return '<div data-bb></div>';
       case "newsletter":return '<div data-nl></div>';
+      case "events":return '<div data-ev></div>';
       case "embed":{
         const u=embedUrl(C(t).url);
         return u?`<iframe class="ct-embed" src="${esc(u)}" style="height:${+C(t).height||640}px" loading="lazy" referrerpolicy="no-referrer-when-downgrade" allowfullscreen></iframe><p class="hint"><a href="${esc(safeUrl(C(t).url))}" target="_blank" rel="noopener">Open it in a new window</a></p>`
@@ -199,6 +202,7 @@
     if(L==="booklet")return '<p class="hint">Add, change and reorder entries right here, or after you choose Done editing.</p><div data-bk></div>';
     if(L==="bluebook")return '<p class="hint">Bring the pages up to date right here, or after you choose Done editing.</p><div data-bb></div>';
     if(L==="newsletter")return '<p class="hint">Write and lay out issues right here, or after you choose Done editing.</p><div data-nl></div>';
+    if(L==="events")return '<p class="hint">Add events and choose which bodies show right here, or after you choose Done editing.</p><div data-ev></div>';
     if(L==="embed")return `<div class="field"><label>Address to show</label><input data-k="url" inputmode="url" autocapitalize="off" spellcheck="false" value="${esc(C(t).url||"")}" placeholder="https://docs.google.com/… or https://youtu.be/…"></div>
       <p class="hint">In Google Docs, Sheets or Slides, use Share → anyone with the link can view, then paste the link. In Google Calendar, use Settings → Integrate calendar → Public URL.</p>
       <div class="field"><label>Height</label><select data-k="height">${[["420","Short"],["640","Medium"],["900","Tall"],["1200","Very tall"]].map(([v,n])=>`<option value="${v}"${String(C(t).height||"640")===v?" selected":""}>${n}</option>`).join("")}</select></div>`;
@@ -251,7 +255,10 @@
     else if(bb)bb.innerHTML='<p class="hint">The Blue Book didn\'t load. Refresh the page to try again.</p>';
     const nl=box.querySelector("[data-nl]");
     if(nl&&window.LodgeNetNewsletter)window.LodgeNetNewsletter.mount(nl,t,C(t),{canEdit,save});
-    else if(nl)nl.innerHTML='<p class="hint">The newsletter didn\'t load. Refresh the page to try again.</p>'};
+    else if(nl)nl.innerHTML='<p class="hint">The newsletter didn\'t load. Refresh the page to try again.</p>';
+    const ev=box.querySelector("[data-ev]");
+    if(ev&&window.LodgeNetEvents)window.LodgeNetEvents.mount(ev,t,C(t),{canEdit,save});
+    else if(ev)ev.innerHTML='<p class="hint">The event calendar didn\'t load. Refresh the page to try again.</p>'};
   function wireView(box,t){
     const e=box.querySelector("[data-edit]");if(e)e.addEventListener("click",()=>{editing.add(t.id);render(t.id)});
     mountBooklet(box,t);
@@ -274,7 +281,7 @@
     box.querySelectorAll("[data-icon]").forEach(b=>b.addEventListener("click",()=>{t.icon=b.dataset.icon;changed();drawNav();markCurrent();re()}));
     box.querySelectorAll("[data-color]").forEach(b=>b.addEventListener("click",()=>{t.color=b.dataset.color;changed();re()}));
     box.querySelectorAll("[data-layout]").forEach(b=>b.addEventListener("click",()=>{setLayout(t,b.dataset.layout);changed();re()}));
-    if(t.layout==="booklet"||t.layout==="bluebook"||t.layout==="newsletter"){mountBooklet(box,t);return}
+    if(t.layout==="booklet"||t.layout==="bluebook"||t.layout==="newsletter"||t.layout==="events"){mountBooklet(box,t);return}
     /* list layouts */
     const it=C(t).items||(C(t).items=[]);
     box.querySelectorAll(".ct-item").forEach(row=>{
@@ -345,7 +352,7 @@
 
   /* ---------- adding, ordering and removing ---------- */
   function add(name,layout){
-    const t={id:"tab-"+uid(),name:name||LAY[layout].n,icon:{notes:"doc",columns:"book",cards:"star",checklist:"check",table:"doc",links:"link",directory:"people",schedule:"calendar",faq:"bell",embed:"image",booklet:"book",bluebook:"book",newsletter:"doc"}[layout]||"star",
+    const t={id:"tab-"+uid(),name:name||LAY[layout].n,icon:{notes:"doc",columns:"book",cards:"star",checklist:"check",table:"doc",links:"link",directory:"people",schedule:"calendar",faq:"bell",embed:"image",booklet:"book",bluebook:"book",newsletter:"doc",events:"calendar"}[layout]||"star",
       layout,color:COLORS[tabs.length%COLORS.length],who:"all",width:"normal",intro:"",c:{[layout]:STARTER[layout]()}};
     tabs.push(t);A.save();drawNav();editing.add(t.id);settingsCard();
     location.hash=t.id;
@@ -371,7 +378,7 @@
         <span class="ct-set-n"><b>${esc(t.name)}</b><small>${esc(LAY[t.layout]?LAY[t.layout].n:"")} · ${t.who==="officers"?"Officers only":"Everyone on the roll"}</small></span>
         <span class="ct-rowbtns"><a class="btn line sm" href="#${esc(t.id)}">Open</a>${canEdit?`<button type="button" class="btn line sm" data-ct-edit="${esc(t.id)}">Edit</button><button type="button" class="btn line sm" data-ct-del="${esc(t.id)}" aria-label="Delete">✕</button>`:""}</span></li>`).join("");
     card.innerHTML=`<h4>Your own tabs</h4>
-      <p class="hint">Add tabs of your own to the sidebar: a degree schedule, an officers' checklist, a building fund page, the Grand Lodge forms, anything. Pick one of thirteen layouts and change it whenever you like.</p>
+      <p class="hint">Add tabs of your own to the sidebar: a degree schedule, an officers' checklist, a building fund page, the Grand Lodge forms, anything. Pick one of fourteen layouts and change it whenever you like.</p>
       ${tabs.length?`<ul class="ct-set-list">${list}</ul>`:'<p class="hint"><b>No tabs of your own yet.</b></p>'}
       ${canEdit?`<details class="ct-new"${tabs.length?"":" open"}><summary class="btn sm">Add a tab</summary>
         <div class="field"><label for="ct-new-name">Tab name</label><input id="ct-new-name" maxlength="40" placeholder="e.g. Degree Schedule"></div>
