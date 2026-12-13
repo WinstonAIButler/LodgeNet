@@ -70,8 +70,10 @@
   /* everything on the calendar for one month: {day: [labels]} */
   function monthItems(B,y,m){
     const out={},put=(d,l)=>{if(!l)return;(out[d]=out[d]||[]).includes(l)||out[d].push(l)};
-    for(const p of B.pages)if(p.k==="body"&&p.label&&p.cal!==false)ruleDays(parseRule(p.meets),y,m).forEach(d=>put(d,p.label));
-    for(const r of B.repeat||[])ruleDays(parseRule(r.rule),y,m).forEach(d=>put(d,r.label));
+    /* the Event Calendar's reader knows "(dark July and August)" and "(1st Friday in December)"; this file's own is the fallback */
+    const EVT=window.LodgeNetEvents&&window.LodgeNetEvents._test,days=s=>EVT?EVT.meetDays(EVT.parseMeets(s),y,m):ruleDays(parseRule(s),y,m);
+    for(const p of B.pages)if(p.k==="body"&&p.label&&p.cal!==false)days(p.meets).forEach(d=>put(d,p.label));
+    for(const r of B.repeat||[])days(r.rule).forEach(d=>put(d,r.label));
     for(const e of B.dates||[]){const d=new Date(e.date+"T12:00");if(!isNaN(d)&&d.getFullYear()===y&&d.getMonth()===m)put(d.getDate(),e.label)}
     /* a book linked to an Event calendar tab prints its dates too (assets/events.js) */
     if(B.events&&window.LodgeNetEvents)window.LodgeNetEvents.bookItems(B,y,m).forEach(([d,l])=>put(d,l));
@@ -761,7 +763,7 @@
       else if(p.k==="calendar")form=`<div class="bb-row"><div class="field"><label>Month</label><select data-f="month">${MONTHS.map((m,j)=>`<option value="${j}"${+p.month===j?" selected":""}>${m}</option>`).join("")}</select></div>
         <div class="field"><label>Year</label><select data-f="plus"><option value="0"${+p.plus?"":" selected"}>${B.year} (this book's year)</option><option value="1"${+p.plus===1?" selected":""}>${B.year+1} (the January after)</option></select></div></div>
         <p class="hint">Every lodge and body page with a meeting day and an "On the calendar as" name shows up here by itself. Add anything else below: it counts for every calendar page.</p>
-        ${B.events?`<p class="bb-note ok">✓ The dates on the Event calendar tab print on every calendar page too. Change them there (Bodies on the calendar sets their short names).</p>`:""}
+        ${B.events?`<p class="bb-note ok">✓ The dates on the Event Calendar tab print on every calendar page too. Change them there (Organizations on the calendar sets their short names).</p>`:""}
         ${listEd("repeat","Other meetings that repeat",[["label","On the calendar as","e.g. Beachcombers"],["rule","When","e.g. 3rd Wednesday"]])}
         ${listEd("dates","One-off dates",[["date","Date","","date"],["label","On the calendar as","e.g. Grand Lodge"]])}`;
       else if(p.k==="sponsors")form=`${F("title","Heading")}${F("body","Thank-you line",3)}
