@@ -10,6 +10,10 @@
   const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,6);
   const $=s=>document.querySelector(s);
   let tabs=Array.isArray(CFG.customTabs)?CFG.customTabs.filter(t=>t&&t.id):[];
+  /* the sidebar's order, set under Settings → Sidebar order (navOrder: the tabs' ids, top to bottom). Settings stays last.
+     Tabs not in the list (a new one, or one added to LodgeNet later) keep their usual place after the ordered ones. */
+  let order=Array.isArray(CFG.navOrder)?CFG.navOrder.filter(s=>typeof s==="string"):[];
+  const NATURAL=[...document.querySelectorAll(".side-nav .nav-i")].map(a=>a.dataset.sec).filter(s=>s&&s!=="settings");
   const editing=new Set();
   let saveT=0;const save=()=>{clearTimeout(saveT);saveT=setTimeout(()=>A.save(),400)};
 
@@ -117,6 +121,38 @@
       s.innerHTML=`<div class="panel ct" id="ct-${t.id}"></div>`;setSec.before(s);
     }
     document.querySelectorAll('.sec[data-sec^="tab-"]').forEach(s=>{if(!tabs.some(t=>t.id===s.dataset.sec))s.remove()});
+    applyOrder();
+  }
+  function applyOrder(){
+    const set=document.querySelector('.side-nav .nav-i[data-sec="settings"]');if(!set)return;
+    const rank=id=>{const i=order.indexOf(id);if(i>=0)return i;const n=NATURAL.indexOf(id);if(n>=0)return 1e4+n;const c=tabs.findIndex(t=>t.id===id);return 2e4+(c<0?999:c)};
+    [...document.querySelectorAll(".side-nav .nav-i")].filter(a=>a!==set).sort((a,b)=>rank(a.dataset.sec)-rank(b.dataset.sec)).forEach(a=>set.before(a));
+  }
+  /* Settings → Sidebar order: every tab in the sidebar, moved with the arrows or by dragging */
+  function orderCard(){
+    const grid=document.querySelector('.sec[data-sec="settings"] .set-grid');if(!grid)return;
+    let card=document.getElementById("ct-order");
+    if(!card){card=document.createElement("div");card.className="card ct-set";card.id="ct-order";const t=document.getElementById("ct-settings");if(t)t.after(card);else grid.prepend(card)}
+    const items=[...document.querySelectorAll(".side-nav .nav-i")].filter(a=>a.dataset.sec!=="settings"&&!a.hidden&&a.style.display!=="none");
+    const ids=items.map(a=>a.dataset.sec);
+    card.innerHTML=`<h4>Sidebar order</h4>
+      <p class="hint">${canEdit?"Put the tabs in the order your lodge uses them: drag a row, or use the arrows. Settings always stays at the bottom. Everyone in the lodge sees this order.":"The order your officers chose for the sidebar."}</p>
+      <ol class="ct-set-list ct-ord">${items.map((a,i)=>{const sv=a.querySelector("svg");return `<li data-id="${esc(a.dataset.sec)}"${canEdit?' draggable="true"':""}>
+        ${canEdit?'<span class="ct-grip" aria-hidden="true">⋮⋮</span>':""}<span class="ct-ico ct-oi">${sv?sv.outerHTML:""}</span><span class="ct-set-n"><b>${esc(a.textContent.trim())}</b></span>
+        ${canEdit?`<span class="ct-rowbtns"><button type="button" class="btn line sm" data-o="${i}:-1"${i?"":" disabled"} aria-label="Move ${esc(a.textContent.trim())} up">↑</button><button type="button" class="btn line sm" data-o="${i}:1"${i<items.length-1?"":" disabled"} aria-label="Move ${esc(a.textContent.trim())} down">↓</button></span>`:""}</li>`}).join("")}</ol>
+      ${canEdit&&order.length?'<button type="button" class="link-btn" data-oreset>Back to the standard order</button>':""}`;
+    if(!canEdit)return;
+    const set=list=>{order=list;applyOrder();A.save();orderCard()};
+    card.querySelectorAll("[data-o]").forEach(b=>b.addEventListener("click",()=>{const [i,d]=b.dataset.o.split(":").map(Number),l=ids.slice();[l[i],l[i+d]]=[l[i+d],l[i]];set(l);
+      const again=card.querySelector(`li[data-id="${CSS.escape(l[i+d])}"] [data-o^="${i+d}:${d}"]`);if(again&&!again.disabled)again.focus()}));
+    const r=card.querySelector("[data-oreset]");if(r)r.addEventListener("click",()=>set([]));
+    let drag=null;
+    card.querySelectorAll(".ct-ord li").forEach(li=>{
+      li.addEventListener("dragstart",e=>{drag=li.dataset.id;li.classList.add("dragging");e.dataTransfer.effectAllowed="move";e.dataTransfer.setData("text/plain",drag)});
+      li.addEventListener("dragend",()=>{li.classList.remove("dragging");card.querySelectorAll(".over").forEach(x=>x.classList.remove("over"))});
+      li.addEventListener("dragover",e=>{if(!drag)return;e.preventDefault();card.querySelectorAll(".over").forEach(x=>x.classList.remove("over"));li.classList.add("over")});
+      li.addEventListener("drop",e=>{e.preventDefault();if(!drag||drag===li.dataset.id)return;const l=ids.filter(x=>x!==drag);l.splice(l.indexOf(li.dataset.id)+(ids.indexOf(drag)<ids.indexOf(li.dataset.id)?1:0),0,drag);drag=null;set(l)});
+    });
   }
   const byId=id=>tabs.find(t=>t.id===id);
 
@@ -333,7 +369,7 @@
     if(!card){card=document.createElement("div");card.className="card ct-set";card.id="ct-settings";grid.prepend(card)}
     const list=tabs.map((t,i)=>`<li><span class="ct-ico" style="color:${esc(t.color||COLORS[0])}"><svg viewBox="0 0 20 20" aria-hidden="true">${ICONS[t.icon]||ICONS.star}</svg></span>
         <span class="ct-set-n"><b>${esc(t.name)}</b><small>${esc(LAY[t.layout]?LAY[t.layout].n:"")} · ${t.who==="officers"?"Officers only":"Everyone on the roll"}</small></span>
-        <span class="ct-rowbtns"><a class="btn line sm" href="#${esc(t.id)}">Open</a>${canEdit?`<button type="button" class="btn line sm" data-ct-edit="${esc(t.id)}">Edit</button><button type="button" class="btn line sm" data-ct-up="${esc(t.id)}"${i?"":" disabled"} aria-label="Move up">↑</button><button type="button" class="btn line sm" data-ct-down="${esc(t.id)}"${i<tabs.length-1?"":" disabled"} aria-label="Move down">↓</button><button type="button" class="btn line sm" data-ct-del="${esc(t.id)}" aria-label="Delete">✕</button>`:""}</span></li>`).join("");
+        <span class="ct-rowbtns"><a class="btn line sm" href="#${esc(t.id)}">Open</a>${canEdit?`<button type="button" class="btn line sm" data-ct-edit="${esc(t.id)}">Edit</button><button type="button" class="btn line sm" data-ct-del="${esc(t.id)}" aria-label="Delete">✕</button>`:""}</span></li>`).join("");
     card.innerHTML=`<h4>Your own tabs</h4>
       <p class="hint">Add tabs of your own to the sidebar: a degree schedule, an officers' checklist, a building fund page, the Grand Lodge forms, anything. Pick one of thirteen layouts and change it whenever you like.</p>
       ${tabs.length?`<ul class="ct-set-list">${list}</ul>`:'<p class="hint"><b>No tabs of your own yet.</b></p>'}
@@ -349,6 +385,7 @@
     card.querySelectorAll("[data-ct-up]").forEach(b=>b.addEventListener("click",()=>move(b.dataset.ctUp,-1)));
     card.querySelectorAll("[data-ct-down]").forEach(b=>b.addEventListener("click",()=>move(b.dataset.ctDown,1)));
     card.querySelectorAll("[data-ct-del]").forEach(b=>b.addEventListener("click",()=>remove(b.dataset.ctDel)));
+    orderCard();
   }
 
   /* ---------- styles (kept here so this file stands on its own) ---------- */
@@ -395,6 +432,8 @@
 .ct-set-list li{display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding:8px 10px;border:1px solid var(--line)}
 .ct-set-n{display:grid;flex:1;min-width:160px}.ct-set-n small{color:var(--muted)}
 .ct-set-list .ct-ico{border:0;background:none;cursor:default;width:28px;height:28px}
+.ct-ord li{cursor:default}.ct-ord li[draggable="true"]{cursor:grab}.ct-ord li.dragging{opacity:.45}.ct-ord li.over{box-shadow:0 -3px 0 var(--accent,#2f4a6d)}
+.ct-grip{color:var(--muted);letter-spacing:-2px;font-size:13px;padding:0 4px;user-select:none}.ct-oi svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.5}
 .ct-new{display:grid;gap:12px}.ct-new summary{list-style:none;justify-self:start;width:max-content}.ct-new summary::-webkit-details-marker{display:none}.ct-new[open] summary{margin-bottom:12px}`;
   document.head.appendChild(css);
 
@@ -402,6 +441,6 @@
   window.LodgeNetTabs={
     has:id=>{const t=byId(id);return !!t&&visible(t)},
     title:id=>{const t=byId(id);return t?t.name||"New tab":""},
-    render,settings:settingsCard,data:()=>tabs};
+    render,settings:settingsCard,data:()=>tabs,order:()=>order};
   drawNav();
 })();

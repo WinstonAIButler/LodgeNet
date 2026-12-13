@@ -33,7 +33,10 @@
     const A=window.LodgeNetApp,CFG=(A&&A.CFG)||{},B=CFG.districtFormBrand||{},L=N.look||{};
     const name=L.name||B.name||(CFG.form&&CFG.form["f-name"])||CFG.name||"Our Lodge";
     return {name,logo:L.logo||B.logo||"/assets/brand/lodgenet-crest.webp",
-      main:hex(L.main)||hex(B.color)||hex(CFG.color)||"#8FC3E8",dark:hex(L.dark)||hex(B.dark)||"#0B1320",accent:hex(L.accent)||"#F5B51B"};
+      main:hex(L.main)||hex(B.color)||hex(CFG.color)||"#8FC3E8",dark:hex(L.dark)||hex(B.dark)||"#0B1320",accent:hex(L.accent)||"#F5B51B",
+      /* the ribbon (the banner across the top of page 1): its own background and text colors, the badge on or off,
+         or a picture of the lodge's own to use as the whole ribbon */
+      rbg:hex(L.rbg),rtitle:hex(L.rtitle),rsub:hex(L.rsub),rbadge:L.rbadge!==false,rpic:typeof L.rpic==="string"?L.rpic:""};
   }
   const abs=u=>{try{return new URL(u,location.href).href}catch(e){return u}};
 
@@ -43,11 +46,11 @@
 .nl-pg *{box-sizing:border-box}
 .nl-top{display:grid;grid-template-columns:1fr auto 1fr;align-items:end;gap:12px;padding-bottom:8px;border-bottom:2px solid ${b.dark};font:600 13px Oswald,'Arial Narrow',sans-serif;letter-spacing:.18em;text-transform:uppercase}
 .nl-top .c{font:700 19px Oswald,'Arial Narrow',sans-serif;letter-spacing:.08em;text-align:center}.nl-top .r{text-align:right}
-.nl-ban{margin-top:10px;background:${b.dark};display:flex;align-items:center;gap:20px;padding:12px 22px;position:relative}
+.nl-ban{margin-top:10px;background:${b.rbg||b.dark};display:flex;align-items:center;gap:20px;padding:12px 22px;position:relative}
 .nl-ban img{width:92px;height:92px;object-fit:contain;flex:none}
-.nl-ban .t{font:700 42px/1 Oswald,'Arial Narrow',sans-serif;letter-spacing:.04em;color:${b.main};text-transform:uppercase}
-.nl-ban .s{font:italic 400 24px/1.2 'Source Serif 4',Georgia,serif;color:#fff;margin-top:8px}
-.nl-gold{height:5px;background:${b.accent}}
+.nl-ban .t{font:700 42px/1 Oswald,'Arial Narrow',sans-serif;letter-spacing:.04em;color:${b.rtitle||b.main};text-transform:uppercase}
+.nl-ban .s{font:italic 400 24px/1.2 'Source Serif 4',Georgia,serif;color:${b.rsub||"#fff"};margin-top:8px}
+.nl-gold{height:5px;background:${b.accent}}.nl-rpic{display:block;width:100%;max-height:220px;object-fit:cover;margin-top:10px}
 .nl-hd{display:flex;align-items:center;justify-content:space-between;padding-bottom:8px;border-bottom:2px solid ${b.dark}}
 .nl-hd b{font:700 19px Oswald,'Arial Narrow',sans-serif;letter-spacing:.08em;text-transform:uppercase}.nl-hd img{width:54px;height:54px;object-fit:contain}
 .nl-hd span{font:600 12px Oswald,'Arial Narrow',sans-serif;letter-spacing:.18em;text-transform:uppercase;color:#3C5A78}
@@ -88,7 +91,8 @@
   function issueHTML(I,b,o={}){
     const logo=o.abs?abs(b.logo):b.logo,P=pagesOf(I),when=esc(I.when||""),no=I.no?`Issue No. ${esc(I.no)}`:"";
     return P.map((secs,n)=>`<div class="nl-pg">${n===0?`<div class="nl-top"><span>${when}</span><span class="c">${esc(b.name)}</span><span class="r">${no}</span></div>
-      <div class="nl-ban"><img src="${esc(logo)}" alt=""><div><div class="t">${esc(I.title||"Newsletter")}</div>${I.sub?`<div class="s">${esc(I.sub)}</div>`:""}</div></div><div class="nl-gold"></div>`
+      ${b.rpic?`<img class="nl-rpic" src="${b.rpic}" alt="${esc(I.title||"Newsletter")}">`
+        :`<div class="nl-ban">${b.rbadge?`<img src="${esc(logo)}" alt="">`:""}<div><div class="t">${esc(I.title||"Newsletter")}</div>${I.sub?`<div class="s">${esc(I.sub)}</div>`:""}</div></div>`}<div class="nl-gold"></div>`
       :`<div class="nl-hd"><b>${esc(b.name)}</b><span>${[when,no].filter(Boolean).join(" · ")}</span><img src="${esc(logo)}" alt=""></div>`}
       <div class="nl-g">${secs.map(x=>section(x,b)).join("")}</div>
       <div class="nl-foot"><span>${esc(b.name)}</span><span>${esc(I.title||"Newsletter")}${when?" · "+when:""}</span><span>${n+1}${P.length>1?" of "+P.length:""}</span></div><div class="nl-bar"></div></div>`).join("");
@@ -156,13 +160,27 @@
         ${L.logo?'<button type="button" class="link-btn" data-unlogo>Use the lodge\'s badge</button>':""}
         ${[["main","Main color"],["dark","Dark color"],["accent","Accent"]].map(([k,n])=>`<div class="field nl-col"><label>${n}</label><input type="color" data-c="${k}" value="${b[k]}"></div>`).join("")}
         ${L.main||L.dark||L.accent?'<button type="button" class="link-btn" data-uncol>Use the lodge\'s colors</button>':""}</div>
-        <p class="hint">The badge and colors come from the lodge's brand. Change them here for the newsletter only.</p>`;
+        <p class="hint">The badge and colors come from the lodge's brand. Change them here for the newsletter only.</p>
+        <h4 class="nl-lkh">Ribbon at the top</h4>
+        <div class="nl-lk">
+          ${[["rbg","Background",b.rbg||b.dark],["rtitle","Title color",b.rtitle||b.main],["rsub","Second line",b.rsub||"#ffffff"]].map(([k,n,v])=>`<div class="field nl-col"><label>${n}</label><input type="color" data-c="${k}" value="${v}"${b.rpic?" disabled":""}></div>`).join("")}
+          <label class="check"><input type="checkbox" data-rbadge${b.rbadge?" checked":""}${b.rpic?" disabled":""}> Show the badge</label>
+          ${L.rbg||L.rtitle||L.rsub?'<button type="button" class="link-btn" data-unrib>Standard ribbon colors</button>':""}
+        </div>
+        <div class="nl-lk">${b.rpic?`<img src="${b.rpic}" alt="" class="nl-rthumb">`:""}<label class="btn line sm">${b.rpic?"Change the ribbon picture":"Use your own picture as the ribbon"}<input type="file" accept="image/*" hidden data-rpic></label>
+          ${b.rpic?'<button type="button" class="link-btn" data-unrpic>Back to the standard ribbon</button>':""}</div>
+        <p class="hint">Your own picture fills the whole ribbon: a wide banner works best (about 7 × 1.5 in, e.g. 2100 × 450 pixels).</p>`;
       P.querySelectorAll("[data-l]").forEach(el=>el.addEventListener("input",()=>{L[el.dataset.l]=el.value.trim();changed()}));
       P.querySelectorAll("[data-c]").forEach(el=>el.addEventListener("input",()=>{L[el.dataset.c]=el.value;changed()}));
       const lg=P.querySelector("[data-logo]");lg.addEventListener("change",async()=>{const f=lg.files[0];if(!f)return;
         try{L.logo=/png|svg/.test(f.type)&&f.size<400000?await pngOf(f):await shrink(f,600);changed();look()}catch(e){msg(e.message)}});
       const ul=P.querySelector("[data-unlogo]");if(ul)ul.addEventListener("click",()=>{delete L.logo;changed();look()});
       const uc=P.querySelector("[data-uncol]");if(uc)uc.addEventListener("click",()=>{delete L.main;delete L.dark;delete L.accent;changed();look()});
+      const rb=P.querySelector("[data-rbadge]");rb.addEventListener("change",()=>{L.rbadge=rb.checked;changed()});
+      const ur=P.querySelector("[data-unrib]");if(ur)ur.addEventListener("click",()=>{delete L.rbg;delete L.rtitle;delete L.rsub;changed();look()});
+      const rp=P.querySelector("[data-rpic]");rp.addEventListener("change",async()=>{const f=rp.files[0];if(!f)return;msg("Adding the ribbon picture…");
+        try{L.rpic=await shrink(f,PIC_W*2);changed();look();msg("")}catch(e){msg(e.message)}});
+      const urp=P.querySelector("[data-unrpic]");if(urp)urp.addEventListener("click",()=>{delete L.rpic;changed();look()});
     }
 
     /* the editor: the issue's masthead, then each section */
@@ -260,7 +278,7 @@
 .nl-pf{display:flex;align-items:center;gap:10px;flex-wrap:wrap}.nl-pf img{width:72px;height:56px;object-fit:cover;border-radius:4px}
 .nl-dr{display:grid;grid-template-columns:120px 1fr auto;gap:6px;margin-bottom:6px}.nl-adds{display:flex;flex-wrap:wrap;gap:6px}.nl-del{margin-top:10px;color:#b23a26}
 .nl-look{border:1px solid var(--line,#dde3ea);border-radius:8px;padding:12px;margin-top:10px}.nl-lk{display:flex;flex-wrap:wrap;gap:12px;align-items:end}.nl-lkimg{width:56px;height:56px;object-fit:contain}
-.nl-col input{width:56px;height:34px;padding:2px}`;
+.nl-col input{width:56px;height:34px;padding:2px}.nl-lkh{margin:14px 0 6px}.nl-rthumb{height:44px;max-width:220px;object-fit:cover;border-radius:4px}`;
   document.head.appendChild(st2);
 
   window.LodgeNetNewsletter={mount,issueHTML,brand,css:CSS};
