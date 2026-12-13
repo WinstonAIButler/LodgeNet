@@ -1234,3 +1234,12 @@ body.bx-dragging #bld-canvas .bx-txt,body.bx-dragging #bld-canvas iframe{pointer
 .set-domain .dom-recs{width:100%;font-size:12px;border-collapse:collapse;margin-top:6px}
 .set-domain .dom-recs th,.set-domain .dom-recs td{text-align:left;padding:3px 6px 3px 0;vertical-align:top}
 .set-domain .dom-recs code{word-break:break-all}
+
+/* Split screens scroll on their own (Justin, 2026-12-13): wherever a tab has a column on the left (the Newsletter and
+   Blue Book editors, QR codes, Pipelines, Minutes), that column stays in view under the top bar and scrolls by itself,
+   while the page (the preview, the board) scrolls on the right. --topbar is the top bar's height, kept by theme.js. */
+@media (min-width:1001px){
+  .nl-main>.nl-ed,.bb-main>:first-child,.qr-tab>:first-child,.pl-wrap>:first-child,.min-wrap>:first-child{
+    position:sticky;top:calc(var(--topbar,0px) + 12px);align-self:start;max-height:calc(100vh - var(--topbar,0px) - 24px);max-height:calc(100dvh - var(--topbar,0px) - 24px);
+    overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin;padding-right:6px}
+}
