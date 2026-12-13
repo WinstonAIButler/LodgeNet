@@ -1252,3 +1252,7 @@ body.bx-dragging #bld-canvas .bx-txt,body.bx-dragging #bld-canvas iframe{pointer
 .qr-none{display:grid;place-items:center;text-align:center;font-size:12px;color:var(--muted);border:1px dashed var(--line);background:none}
 @media (max-width:480px){.qr-orglist{grid-template-columns:1fr}}
 .qr-orglist .check{display:flex;align-items:center;gap:8px;justify-content:flex-start;width:auto;margin:0}.qr-orglist .check input{width:auto;margin:0}
+
+/* District tab: Edit details */
+.dist-edf{display:grid;gap:6px;margin-top:10px;padding-top:10px;border-top:1px solid var(--line)}.dist-edf .field{margin:0}.dist-ed2{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+@media(max-width:640px){.dist-ed2{grid-template-columns:1fr}}
