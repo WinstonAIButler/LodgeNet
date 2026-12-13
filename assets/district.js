@@ -343,7 +343,7 @@
     setWeb(id,url){const b=byId(id),k=districtKey();if(!b||!k)return;const x=((INFO[k]=INFO[k]||{})[bid(b)]=INFO[k][bid(b)]||{});
       if(url)x.webQr=url;else delete x.webQr;saveSoon()},
     orgs(){const k=districtKey(),d=merged(k);if(!d)return [];const seen=new Set();
-      return d.bodies.filter(b=>!seen.has(bid(b))&&seen.add(bid(b))).map(b=>{const f=full(b),h=d.halls[b.hall]||{};return {id:bid(b),name:b.name,k:b.k,kind:(KIND[b.k]||KIND.other).label,web:this.web(bid(b)),meets:f.meets||"",where:h.addr||""}})},
+      return d.bodies.filter(b=>!seen.has(bid(b))&&seen.add(bid(b))).map(b=>{const f=full(b),h=d.halls[b.hall]||{};return {id:bid(b),name:b.name,k:b.k,kind:(KIND[b.k]||KIND.other).label,web:this.web(bid(b)),meets:f.meets||"",where:h.addr||"",hall:h.name||"",contact:f.contact||"",phone:f.phone||"",email:f.email||"",note:f.note||""}})},
     getRoster:(id,y)=>{const b=byId(id);return b?filled(roster(districtKey(),b,y)):[]},
     putRoster:(id,y,r)=>{const b=byId(id);if(b)setRoster(districtKey(),b,y,r.map(x=>({t:x.t||"",n:x.n||"",p:x.p||"",e:x.e||""})))},
     /* only what the directory and the lodge haven't already got */

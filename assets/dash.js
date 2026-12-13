@@ -33,6 +33,8 @@
   window.LodgeNetDash={snapshot:()=>({treasury:D.treasury,sponsors:D.sponsors,pipeline:D.pipeline,bsearch:D.bsearch,plists:D.plists,ptasks:D.ptasks,announcements:D.announcements,charities:D.charities,donations:D.donations,
     /* the lodge's own tabs (assets/custom-tabs.js) */
     ...(window.LodgeNetTabs?{customTabs:window.LodgeNetTabs.data(),navOrder:window.LodgeNetTabs.order()}:{}),
+    /* the Event Calendar tab (assets/events.js) */
+    ...(window.LodgeNetEvents?{eventCal:window.LodgeNetEvents.data()}:{}),
     ...(window.LodgeNetZeffy?{zeffy:window.LodgeNetZeffy.data()}:{}),
 ...(window.LodgeNetDistrict?{districtOfficers:window.LodgeNetDistrict.data(),districtInfo:window.LodgeNetDistrict.infoData(),districtBodies:window.LodgeNetDistrict.extraData(),districtFormKey:window.LodgeNetDistrict.formKey(),districtFormSent:window.LodgeNetDistrict.formSent()}:{})})};
   const changed=()=>{A.save();kpis(cur)};
@@ -42,7 +44,7 @@
   const ledgerSum=f=>D.treasury.ledger.filter(f||(()=>true)).reduce((t,x)=>t+(x.kind==="out"?-1:1)*(+x.amt||0),0);
 
   /* ---------- sections ---------- */
-  const TITLES={website:"Website",members:"Members",communications:"Communications",treasury:"Treasury",fundraiser:"Fundraiser",donations:"Donations",qrcodes:"QR codes",
+  const TITLES={website:"Website",members:"Members",communications:"Communications",events:"Event Calendar",treasury:"Treasury",fundraiser:"Fundraiser",donations:"Donations",qrcodes:"QR codes",
     pipelines:"Pipelines",sponsors:"Sponsors",merchandise:"Merchandise",charities:"Charities",district:"District",settings:"Settings"};
   const OLD={site:"website",store:"merchandise",calendar:"communications",minutes:"communications"};
   let cur="website";
@@ -899,7 +901,7 @@
 
   const RENDER={communications:()=>{if(!$("#p-ann").innerHTML)renderAnn()},treasury:renderTreasury,fundraiser:renderFund,donations:renderDon,
     qrcodes:()=>{if(window.LodgeNetSite)window.LodgeNetSite.renderQr()},pipelines:renderPipe,
-    sponsors:renderSpon,charities:renderChar,district:()=>{if(window.LodgeNetDistrict)window.LodgeNetDistrict.render()},settings:renderSet,merchandise:()=>{renderOrders();renderProd()}};
+    sponsors:renderSpon,charities:renderChar,district:()=>{if(window.LodgeNetDistrict)window.LodgeNetDistrict.render()},events:()=>{if(window.LodgeNetEvents)window.LodgeNetEvents.render()},settings:renderSet,merchandise:()=>{renderOrders();renderProd()}};
 
   /* ---------- sidebar: who's signed in, sign out, other lodges ---------- */
   (async()=>{
