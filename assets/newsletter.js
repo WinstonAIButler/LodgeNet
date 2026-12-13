@@ -25,7 +25,7 @@
   const face=n=>FACES[n]?`'${n}',${FACES[n][1]}`:`Oswald,'Arial Narrow',sans-serif`;
   const fontsURL=b=>{const x=[...new Set([b.rtf,b.rsf])].map(n=>FACES[n]&&FACES[n][0]).filter(Boolean);return x.length?FONTS.replace("&display",x.map(s=>"&family="+s).join("")+"&display"):FONTS};
   const MONTHS=["January","February","March","April","May","June","July","August","September","October","November","December"];
-  const KINDS=[["story","Story"],["brother","Meet Your Brother"],["dates","Dates & events"],["photo","Picture"]];
+  const KINDS=[["story","Story"],["brother","Meet Your Brother"],["dates","Dates & events"],["cal","Calendar month"],["photo","Picture"]];
   const KN=Object.fromEntries(KINDS);
   const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,6);
   const esc=v=>String(v==null?"":v).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
@@ -103,11 +103,34 @@ ${ribbonCSS(b)}
 .nl-dates{border-top:3px solid ${b.main};padding-top:12px}
 .nl-dl{display:grid;grid-template-columns:auto 1fr;gap:4px 16px;margin:2px 0 10px}.nl-dl b{font:600 14px Oswald,'Arial Narrow',sans-serif;letter-spacing:.06em;text-transform:uppercase;white-space:var(--nl-dwrap,nowrap);color:#2E7BA6}
 .nl-foot{position:absolute;left:52px;right:52px;bottom:18px;display:flex;justify-content:space-between;font:500 10.5px Oswald,'Arial Narrow',sans-serif;letter-spacing:.18em;text-transform:uppercase;color:#7b8a99;border-top:1px solid #dde3ea;padding-top:6px}
+.nl-calm{font:600 15px Oswald,'Arial Narrow',sans-serif;letter-spacing:.14em;text-transform:uppercase;color:${b.dark};margin:2px 0 8px}
+.nl-cal{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));border-top:1px solid #c9d3dd;border-left:1px solid #c9d3dd}
+.nl-cal>i{font:600 10.5px Oswald,'Arial Narrow',sans-serif;letter-spacing:.14em;text-transform:uppercase;font-style:normal;text-align:center;padding:4px 0;background:${b.main};color:#fff;border-right:1px solid #c9d3dd}
+.nl-cal>div{min-height:64px;padding:3px 4px;border-right:1px solid #c9d3dd;border-bottom:1px solid #c9d3dd;display:flex;flex-direction:column;gap:1px;min-width:0}
+.nl-cal>div>b{font:600 11px Oswald,'Arial Narrow',sans-serif}.nl-cal>div>span{font-size:9.5px;line-height:1.2;border-left:2px solid ${b.main};padding-left:3px;overflow-wrap:anywhere}
 .nl-bar{position:absolute;left:0;right:0;bottom:0;height:8px;background:linear-gradient(90deg,${b.main} 0 75%,${b.accent} 75%)}`;
 
   const pic=(p,h,cls="nl-pic")=>p&&p.pic?`<img class="${cls}" src="${p.pic}" alt=""${h?` style="height:${h}px"`:""}>`:"";
-  function section(x,b){
+  /* Calendar month: drawn from the Event Calendar tab every time the issue is shown or printed, so it is always current.
+     The month after the issue's (or the issue's own); everything on the calendar or only the lodge's own events. */
+  function calItems(I,x){
+    const a=issueStart(I||{}),y=a.getFullYear(),m=a.getMonth()+(x.mon==="this"?0:1),d0=new Date(y,m,1),Y=d0.getFullYear(),M=d0.getMonth(),EV=window.LodgeNetEvents,out={};
+    if(EV&&EV._test&&EV.data){const all=EV._test.monthAll(EV.data(),Y,M);
+      Object.keys(all).forEach(d=>{const L=all[d].filter(i=>x.show!=="ours"||i.src!=="org");if(L.length)out[d]=L.map(i=>({s:i.src==="org"?i.short||i.t:i.t,t:i.t,time:i.time||"",c:i.color}))})}
+    else{const A=window.LodgeNetApp||{};(A.events||[]).forEach(e=>{const d=pISO(e.d);if(d&&d.getFullYear()===Y&&d.getMonth()===M)(out[d.getDate()]=out[d.getDate()]||[]).push({s:e.t,t:e.t,time:e.time||"",c:""})})}
+    return {Y,M,out}}
+  function calHTML(I,x){
+    const {Y,M,out}=calItems(I,x),first=new Date(Y,M,1).getDay(),len=new Date(Y,M+1,0).getDate(),tm=s=>s&&!/not set|to be announced/i.test(s)?s:"";
+    const cap=`<div class="nl-calm">${MONTHS[M]} ${Y}</div>`;
+    if(x.lay==="list"){const ds=Object.keys(out).map(Number).sort((a,b)=>a-b);
+      return cap+(ds.length?`<div class="nl-dl">${ds.map(d=>{const dt=new Date(Y,M,d);return `<b>${DOW[dt.getDay()]}, ${MONTHS[M].slice(0,3)} ${d}</b><span>${out[d].map(i=>esc(i.t)+(tm(i.time)?" · "+esc(tm(i.time)):"")).join("<br>")}</span>`}).join("")}</div>`:'<p class="nl-b">Nothing on the calendar yet.</p>')}
+    let h=`<div class="nl-cal">${DOW.map(d=>`<i>${d}</i>`).join("")}`;for(let i=0;i<first;i++)h+="<div></div>";
+    for(let d=1;d<=len;d++)h+=`<div><b>${d}</b>${(out[d]||[]).map(i=>`<span${i.c?` style="border-color:${i.c}"`:""}>${esc(i.s)}</span>`).join("")}</div>`;
+    for(let i=(first+len)%7;i%7;i++)h+="<div></div>";
+    return cap+h+"</div>"}
+  function section(x,b,I){
     const H=x.h?`<h3 class="nl-h">${esc(x.h)}</h3><div class="nl-r"></div>`:"";
+    if(x.k==="cal")return `<div class="nl-full nl-sec nl-calsec">${H}${calHTML(I,x)}${x.body?`<div class="nl-b">${prose(x.body)}</div>`:""}</div>`;
     if(x.k==="story"){
       const text=`<div>${H}<div class="nl-b">${prose(x.body)}</div></div>`;
       if(!x.pic)return `<div class="${x.wide?"nl-full ":""}nl-sec">${text}</div>`;
@@ -129,7 +152,7 @@ ${ribbonCSS(b)}
     return P.map((secs,n)=>`<div class="nl-pg">${n===0?`<div class="nl-top"><span>${when}</span><span class="c">${esc(b.name)}</span><span class="r">${no}</span></div>
       ${ribbonHTML(I,b,logo)}`
       :`<div class="nl-hd"><b>${esc(b.name)}</b><span>${[when,no].filter(Boolean).join(" · ")}</span><img src="${esc(logo)}" alt=""></div>`}
-      <div class="nl-g">${secs.map(x=>section(x,b)).join("")}</div>
+      <div class="nl-g">${secs.map(x=>section(x,b,I)).join("")}</div>
       <div class="nl-foot"><span>${esc(b.name)}</span><span>${esc(I.title||"Newsletter")}${when?" · "+when:""}</span><span>${n+1}${P.length>1?" of "+P.length:""}</span></div><div class="nl-bar"></div></div>`).join("");
   }
 
@@ -145,11 +168,11 @@ ${ribbonCSS(b)}
     if(!m)return MONTHS[now.getMonth()]+" "+now.getFullYear();
     const i=MONTHS.findIndex(x=>x.toLowerCase()===m[1].toLowerCase());if(i<0)return MONTHS[now.getMonth()]+" "+now.getFullYear();
     const d=new Date(+m[2],i+1,1);return MONTHS[d.getMonth()]+" "+d.getFullYear()}
-  function blank(k){return {id:"s-"+uid(),k,h:{story:"New story",brother:"Meet Your Brother",dates:"Important Dates & Events",photo:""}[k],body:"",items:k==="dates"?[{d:"",w:""}]:undefined}}
+  function blank(k){return {id:"s-"+uid(),k,h:{story:"New story",brother:"Meet Your Brother",dates:"Important Dates & Events",cal:"Calendar of Events",photo:""}[k],body:"",items:k==="dates"?[{d:"",w:""}]:undefined,...(k==="cal"?{mon:"next",show:"all",lay:"grid"}:{})}}
   function newIssue(N){
     const last=N.issues[N.issues.length-1];
     const I={id:"i-"+uid(),when:nextWhen(last&&last.when),no:last?(+last.no||N.issues.length)+1:1,title:last?last.title:"Newsletter",sub:last?last.sub:"",
-      blocks:last?last.blocks.map(x=>({id:"s-"+uid(),k:x.k,h:x.h,pb:x.pb,side:x.side,wide:x.wide,ph:x.ph,dgap:x.dgap,drow:x.drow,dw:x.dw,dal:x.dal,body:"",items:x.k==="dates"?[{d:"",w:""}]:undefined})):[blank("story"),blank("story"),blank("brother"),blank("dates")]};
+      blocks:last?last.blocks.map(x=>({id:"s-"+uid(),k:x.k,h:x.h,pb:x.pb,side:x.side,wide:x.wide,ph:x.ph,dgap:x.dgap,drow:x.drow,dw:x.dw,dal:x.dal,mon:x.mon,show:x.show,lay:x.lay,body:"",items:x.k==="dates"?[{d:"",w:""}]:undefined})):[blank("story"),blank("story"),blank("brother"),blank("dates")]};
     N.issues.push(I);return I;
   }
 
@@ -186,7 +209,7 @@ ${ribbonCSS(b)}
       if(L.length)out.dates={k:"dates",h:"Important Dates & Events",items:L.map(({e,d})=>({d:`${DOW[d.getDay()]}, ${MONTHS[d.getMonth()].slice(0,3)} ${d.getDate()}`,
         w:[e.t,e.time&&!/not set|to be announced/i.test(e.time)?e.time:""].filter(Boolean).join(" · ")}))}}
     /* put them in: replace last time's copy where it was, drop the empty sections a new issue starts with, add the rest */
-    const empty=x=>!x.from&&!x.pic&&!String(x.body||"").trim()&&!(x.items||[]).some(i=>i.d||i.w)&&!x.name&&!x.bio&&!x.words&&x.k!=="photo";
+    const empty=x=>x.k!=="cal"&&!x.from&&!x.pic&&!String(x.body||"").trim()&&!(x.items||[]).some(i=>i.d||i.w)&&!x.name&&!x.bio&&!x.words&&x.k!=="photo";
     I.blocks=I.blocks.filter(x=>!empty(x)||x.k==="brother");let n=0;const top=[];
     for(const [p] of PARTS){if(!o[p])continue;const x=out[p],i=I.blocks.findIndex(z=>z.from===p);
       if(!x){if(i>=0)I.blocks.splice(i,1);continue}
@@ -380,6 +403,11 @@ ${ribbonCSS(b)}
           <div class="field"><label>Date lines up with the details</label><select data-f="dal"><option value="middle"${x.dal!=="top"?" selected":""}>In the middle (even space above and below)</option><option value="top"${x.dal==="top"?" selected":""}>At the top line</option></select></div>
           <div class="field"><label>Date column</label><select data-f="dw">${[["0","As wide as the longest date"],["120","Narrow (long dates wrap)"],["170","Medium"],["220","Wide"],["280","Extra wide"]].map(([v,n])=>`<option value="${v}"${String(num(x.dw,80,360,0))===v?" selected":""}>${n}</option>`).join("")}</select></div>`
         +f("body","Note under the dates",x.body,"area");
+      if(x.k==="cal"){const sel=(k,o)=>`<select data-f="${k}">${o.map(([v,n])=>`<option value="${v}"${(x[k]||o[0][0])===v?" selected":""}>${n}</option>`).join("")}</select>`;
+        body=f("h","Heading",x.h)+`<div class="nl-two"><div class="field"><label>Month</label>${sel("mon",[["next","The month after this issue"],["this","This issue's month"]])}</div>
+          <div class="field"><label>Show</label>${sel("show",[["all","Everything on the Event Calendar"],["ours","Only our lodge's own events"]])}</div></div>
+          <div class="field"><label>Layout</label>${sel("lay",[["grid","A month calendar"],["list","A list of dates"]])}</div>`+f("body","Note under it (optional)",x.body,"area")
+          +'<p class="hint">Filled in from the Event Calendar tab each time the issue is shown or printed, so it stays up to date.</p>'}
       if(x.k==="photo")body=P+H+f("cap","Caption",x.cap)+`<label class="check"><input type="checkbox" data-f="wide"${x.wide?" checked":""}> Full width</label>`;
       return `<div class="nl-sf">${body}<label class="check"><input type="checkbox" data-f="pb"${x.pb?" checked":""}${i?"":" disabled"}> Start a new page with this section</label>
         <p class="hint">Blank line = new paragraph. **Two stars** for bold, *one* for italic. Web addresses become links.</p>
