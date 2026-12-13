@@ -172,6 +172,10 @@
     {k:"JD",ab:"JD",t:"Junior Deacon"},{k:"STW1",ab:"Stwd",t:"Senior Steward"},{k:"STW2",ab:"Stwd",t:"Junior Steward"},
     {k:"TILER",ab:"Tiler",t:"Tiler"},{k:"CHAP",ab:"Chap.",t:"Chaplain"}
   ];
+  /* positions this body doesn't use, removed on the Members page (seatsOff:{EDIT:true}): left out of the officer lists,
+     the minutes and the website. Put back the same way. */
+  const ALL_SEATS=SEATS.slice(),seatsOff=Object.assign({},CFG.seatsOff||{});
+  const fixSeats=()=>{SEATS.length=0;ALL_SEATS.forEach(x=>{if(!seatsOff[x.k])SEATS.push(x)})};fixSeats();
   /* chairs are kept by key, so switching the organization type and back keeps each body's officers */
   const officers=CFG.officers||(ORGX.key==="blue"||ORGX.key==="pha"?{WM:1,SW:2,JW:3,TREAS:4,SEC:5,SD:6,JD:7,STW1:8,STW2:9,TILER:10,CHAP:11}:{});
   const member=id=>members.find(m=>m.id===+id);
@@ -189,8 +193,13 @@
   applySeatNames();
   function renderSeatDefaults(){
     $("#seat-defaults").innerHTML=SEAT_ROWS.map(r=>`<div class="seat-line">${r.map(k=>{const x=SEATS.find(s=>s.k===k);if(!x)return "";
-      return `<div class="seat-row"><label for="sd-${k}" data-slabel="${k}">${esc(SEAT_LABEL[k]||x.t)}</label>${x.custom?`<input class="seat-kind" data-skind="${k}" value="${esc(seatNames[k]||"")}" placeholder="${esc(x.ph||"Type of "+x.base.toLowerCase())}" aria-label="What kind of ${esc(x.base.toLowerCase())}" maxlength="60">`:""}${seatSelect("data-sdef",x,officers[k]).replace("<select ",`<select id="sd-${k}" `)}</div>`}).join("")}</div>`).join("");
+      return `<div class="seat-row"><label for="sd-${k}" data-slabel="${k}">${esc(SEAT_LABEL[k]||x.t)}</label>${x.custom?`<input class="seat-kind" data-skind="${k}" value="${esc(seatNames[k]||"")}" placeholder="${esc(x.ph||"Type of "+x.base.toLowerCase())}" aria-label="What kind of ${esc(x.base.toLowerCase())}" maxlength="60">`:""}${seatSelect("data-sdef",x,officers[k]).replace("<select ",`<select id="sd-${k}" `)}${k!==SEATS[0].k&&k!=="SEC"&&!officers[k]?`<button type="button" class="link-btn seat-off" data-soff="${k}" title="Remove this position" aria-label="Remove the ${esc(SEAT_LABEL[k]||x.t)} position">×</button>`:""}</div>`}).join("")}</div>`).join("")
+      +(Object.keys(seatsOff).some(k=>ALL_SEATS.some(x=>x.k===k))?`<p class="hint seat-offs">Removed: ${ALL_SEATS.filter(x=>seatsOff[x.k]).map(x=>`${esc(SEAT_LABEL[x.k]||x.t)} <button type="button" class="link-btn" data-son="${x.k}">put back</button>`).join(", ")}</p>`:"");
   }
+  $("#seat-defaults").addEventListener("click",e=>{const b=e.target.closest("[data-soff],[data-son]");if(!b)return;
+    if(b.dataset.soff)seatsOff[b.dataset.soff]=true;else delete seatsOff[b.dataset.son];
+    fixSeats();renderSeatDefaults();renderSite();renderMinutes();refreshSeatsElsewhere();
+    queueSave()});
   $("#seat-defaults").addEventListener("input",e=>{const k=e.target.dataset.skind;if(!k)return;
     seatNames[k]=e.target.value;applySeatNames();
     const l=document.querySelector(`[data-slabel="${k}"]`);if(l)l.textContent=SEAT_LABEL[k];
@@ -1150,7 +1159,7 @@
     const form={};document.querySelectorAll("#site-form input[id]:not([type=checkbox]),#site-form select[id],#site-form textarea[id],#pay-form input[id]").forEach(el=>{if(!el.closest("[data-nosnap]"))form[el.id]=el.value});
     return {app:"LodgeNet",version:1,page:STORE_KEY,savedAt:new Date().toISOString(),form,color:siteColor,
       org:ORGX.key,
-      seatNames,
+      seatNames,seatsOff,
       membersFull:members,officers,events,minutes,minuteSections,gmail,nextStated,products,orders,published,siteImages:pics,siteStore:siteStoreOn,...(plan?{plan}:{}),
       /* site-builder.js and site-qr.js own these; without them (the public demo) they pass through untouched */
       ...(window.LodgeNetSite?window.LodgeNetSite.snapshot():{siteLayout:CFG.siteLayout,siteQrs:CFG.siteQrs}),

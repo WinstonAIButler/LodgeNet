@@ -1256,3 +1256,6 @@ body.bx-dragging #bld-canvas .bx-txt,body.bx-dragging #bld-canvas iframe{pointer
 /* District tab: Edit details */
 .dist-edf{display:grid;gap:6px;margin-top:10px;padding-top:10px;border-top:1px solid var(--line)}.dist-edf .field{margin:0}.dist-ed2{display:grid;grid-template-columns:1fr 1fr;gap:8px}
 @media(max-width:640px){.dist-ed2{grid-template-columns:1fr}}
+
+/* Members page: remove an unused officer position */
+.seat-row{position:relative}.seat-off{position:absolute;top:-4px;right:0;font-size:18px;line-height:1;padding:0 4px;color:var(--muted);text-decoration:none}.seat-off:hover{color:#b23a26}.seat-offs{margin:8px 0 0}
