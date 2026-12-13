@@ -26,14 +26,14 @@
   const QR=window.qrcode;
   function matrix(text){const q=QR(0,"M");q.addData(text);q.make();const n=q.getModuleCount();return {n,dark:(r,c)=>q.isDark(r,c)}}
   const qrUrl=q=>ORIGIN+sitePath("qr/"+q.id);
-  function qrSvg(q,withLabel){
-    const m=matrix(qrUrl(q)),pad=4,size=m.n+pad*2,lab=withLabel&&q.label?6:0;let path="";
+  function qrSvg(q,withLabel,text){
+    const m=matrix(text||qrUrl(q)),pad=4,size=m.n+pad*2,lab=withLabel&&q.label?6:0;let path="";
     for(let r=0;r<m.n;r++)for(let c=0;c<m.n;c++)if(m.dark(r,c))path+=`M${c+pad} ${r+pad}h1v1h-1z`;
     return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${size} ${size+lab}" shape-rendering="crispEdges"><rect width="${size}" height="${size+lab}" fill="#fff"/><path d="${path}" fill="#000"/>`
       +(lab?`<text x="${size/2}" y="${size+2.6}" text-anchor="middle" font-family="Arial,Helvetica,sans-serif" font-size="2.6" font-weight="700" fill="#000">${esc(q.label)}</text>`:"")+"</svg>";
   }
-  function qrPng(q){
-    const m=matrix(qrUrl(q)),pad=4,cell=Math.max(8,Math.floor(1000/(m.n+pad*2))),side=(m.n+pad*2)*cell,lab=q.label?Math.round(cell*6):0;
+  function qrPng(q,text){
+    const m=matrix(text||qrUrl(q)),pad=4,cell=Math.max(8,Math.floor(1000/(m.n+pad*2))),side=(m.n+pad*2)*cell,lab=q.label?Math.round(cell*6):0;
     const c=document.createElement("canvas");c.width=side;c.height=side+lab;const x=c.getContext("2d");
     x.fillStyle="#fff";x.fillRect(0,0,c.width,c.height);x.fillStyle="#000";
     for(let r=0;r<m.n;r++)for(let k=0;k<m.n;k++)if(m.dark(r,k))x.fillRect((k+pad)*cell,(r+pad)*cell,cell,cell);
@@ -70,7 +70,38 @@
               <input data-qr-url value="${esc(isUrl?q.to:"")}" placeholder="https://" inputmode="url" aria-label="Link"${isUrl?"":" hidden"}></div>
             <div class="row-acts"><button type="button" class="btn line sm" data-qr-png>Download PNG</button><button type="button" class="btn line sm" data-qr-svg>Download SVG</button>
               <a class="btn line sm" href="${esc(qrUrl(q))}" target="_blank" rel="noopener">Test it</a><button type="button" class="btn line sm" data-qr-del>Delete</button></div>
-          </div></div>`}).join(""):'<p class="empty">No QR codes yet. Make one on the left.</p>'}</div></div>`;
+          </div></div>`}).join(""):'<p class="empty">No QR codes yet. Make one on the left.</p>'}</div></div>${orgsHTML()}`;
+  }
+
+  /* ---------- every Masonic organization in the district: a code straight to its own website ----------
+     The list and the websites come from the District tab (window.LodgeNetDistrict). A website typed here is kept for
+     that body (webQr). "On its Blue Book page" prints the code on the Blue Book page linked to that body. */
+  const DX=()=>window.LodgeNetDistrict&&window.LodgeNetDistrict.orgs?window.LodgeNetDistrict:null;
+  /* Blue Book pages (any Blue Book tab) linked to a District tab body */
+  function bookPages(id){const T=window.LodgeNetTabs&&window.LodgeNetTabs.data?window.LodgeNetTabs.data():[];const out=[];
+    T.forEach(t=>{const bk=t&&t.layout==="bluebook"&&t.c&&t.c.bluebook;if(bk&&Array.isArray(bk.pages))bk.pages.forEach(p=>{if(p.k==="body"&&p.dist===id)out.push(p)})});return out}
+  const orgQ=o=>({id:"org-"+o.id,label:o.name});
+  function orgsHTML(){
+    const X=DX();
+    /* the District tab's script loads after this one: draw the list once it's there */
+    if(!X){if((orgsHTML.n=(orgsHTML.n||0)+1)<40)setTimeout(renderQr,250);return ""}
+    if(!X.has())return "";
+    const L=X.orgs();if(!L.length)return "";
+    const groups=[];L.forEach(o=>{let g=groups.find(x=>x.kind===o.kind);if(!g)groups.push(g={kind:o.kind,list:[]});g.list.push(o)});
+    const linked=L.filter(o=>o.web&&bookPages(o.id).length),onBook=linked.filter(o=>bookPages(o.id).every(p=>p.qr));
+    return `<div class="qr-orgs"><div class="row-sp"><h4>Masonic organizations in the ${esc(X.name())}</h4>
+        ${linked.length?`<button type="button" class="btn line sm" data-org-all>${onBook.length===linked.length?"Take them all off the Blue Book":"Put them all in the Blue Book ("+linked.length+")"}</button>`:""}</div>
+      <p class="hint">A code for every body on the District tab that opens its own website. Download one for a flyer, or tick <b>On its Blue Book page</b> to print it on that body's page in the Blue Book.</p>
+      ${groups.map(g=>`<h5 class="qr-kind">${esc(g.kind)}</h5><div class="qr-orglist">${g.list.map(o=>{
+        const pages=bookPages(o.id),on=pages.length&&pages.every(p=>p.qr);
+        return `<div class="qr-card" data-org="${esc(o.id)}">
+          ${o.web?`<img class="qr-img" src="data:image/svg+xml;charset=utf-8,${encodeURIComponent(qrSvg(orgQ(o),false,o.web))}" alt="QR code for ${esc(o.name)}'s website" width="120" height="120">`:'<div class="qr-img qr-none">No website yet</div>'}
+          <div class="qr-info"><b>${esc(o.name)}</b>
+            <input data-org-web value="${esc(o.web)}" placeholder="Its website, https://" inputmode="url" aria-label="${esc(o.name)} website" autocapitalize="off" spellcheck="false">
+            ${o.web?`<div class="row-acts"><button type="button" class="btn line sm" data-org-png>Download PNG</button><button type="button" class="btn line sm" data-org-svg>Download SVG</button><a class="btn line sm" href="${esc(o.web)}" target="_blank" rel="noopener">Test it</a></div>`:""}
+            ${pages.length?`<label class="check"><input type="checkbox" data-org-book${on?" checked":""}${o.web?"":" disabled"}> On its Blue Book page</label>`
+              :'<span class="hint">Not in the Blue Book yet: link its Blue Book page to it (Blue Book → the page → On the District tab).</span>'}
+          </div></div>`}).join("")}</div>`).join("")}</div>`;
   }
   /* a fundraiser card on the Fundraiser tab can ask for a code */
   function makeQr(to,label){
@@ -102,6 +133,22 @@
     if("qrSvg" in t.dataset)return download("data:image/svg+xml;charset=utf-8,"+encodeURIComponent(qrSvg(q,true)),fileName(q)+".svg");
     if("qrDel" in t.dataset){if(!confirm(`Delete the QR code "${q.label||"QR code"}"? Codes already printed will stop working once you publish.`))return;
       qrs.splice(qrs.indexOf(q),1);renderQr();A.save()}
+  });
+
+  const orgOf=el=>{const c=el.closest("[data-org]"),X=DX();return c&&X?X.orgs().find(o=>o.id===c.dataset.org):null};
+  qbox.addEventListener("change",e=>{
+    const t=e.target,o=orgOf(t);if(!o)return;
+    if(t.matches("[data-org-web]")){const v=t.value.trim()?cleanUrl(t.value):"";if(t.value.trim()&&!v)return alert("Enter a full web address that starts with https://");
+      DX().setWeb(o.id,v);renderQr()}
+    if(t.matches("[data-org-book]")){bookPages(o.id).forEach(p=>{if(t.checked)p.qr=true;else delete p.qr});A.save();renderQr()}
+  });
+  qbox.addEventListener("click",e=>{
+    const t=e.target.closest("button");if(!t)return;
+    if("orgAll" in t.dataset){const X=DX();if(!X)return;const L=X.orgs().filter(o=>o.web&&bookPages(o.id).length),all=L.every(o=>bookPages(o.id).every(p=>p.qr));
+      L.forEach(o=>bookPages(o.id).forEach(p=>{if(all)delete p.qr;else p.qr=true}));A.save();renderQr();return}
+    const o=orgOf(t);if(!o||!o.web)return;
+    if("orgPng" in t.dataset)return download(qrPng(orgQ(o),o.web),slugify(o.name)+"-qr.png");
+    if("orgSvg" in t.dataset)return download("data:image/svg+xml;charset=utf-8,"+encodeURIComponent(qrSvg(orgQ(o),true,o.web)),slugify(o.name)+"-qr.svg");
   });
 
   Object.assign(S,{

@@ -337,6 +337,13 @@
     bodies(){const D=window.LodgeNetDistricts,k=districtKey(),d=merged(k);const seen=new Set();
       return d?d.bodies.filter(b=>!seen.has(bid(b))&&seen.add(bid(b))).map(b=>({id:bid(b),name:b.name})):[]},
     bodyName:id=>{const b=byId(id);return b?b.name:""},
+    /* every body's website, for the QR codes tab and the Blue Book's QR codes: one typed on the QR codes tab first
+       (saved with the district's other notes as webQr), then the directory's or one filled in from the Blue Book */
+    web(id){const b=byId(id),k=districtKey();if(!b)return "";const x=(INFO[k]||{})[bid(b)]||{};return x.webQr||full(b).web||""},
+    setWeb(id,url){const b=byId(id),k=districtKey();if(!b||!k)return;const x=((INFO[k]=INFO[k]||{})[bid(b)]=INFO[k][bid(b)]||{});
+      if(url)x.webQr=url;else delete x.webQr;saveSoon()},
+    orgs(){const k=districtKey(),d=merged(k);if(!d)return [];const seen=new Set();
+      return d.bodies.filter(b=>!seen.has(bid(b))&&seen.add(bid(b))).map(b=>({id:bid(b),name:b.name,k:b.k,kind:(KIND[b.k]||KIND.other).label,web:this.web(bid(b))}))},
     getRoster:(id,y)=>{const b=byId(id);return b?filled(roster(districtKey(),b,y)):[]},
     putRoster:(id,y,r)=>{const b=byId(id);if(b)setRoster(districtKey(),b,y,r.map(x=>({t:x.t||"",n:x.n||"",p:x.p||"",e:x.e||""})))},
     /* only what the directory and the lodge haven't already got */

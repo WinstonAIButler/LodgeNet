@@ -1243,3 +1243,12 @@ body.bx-dragging #bld-canvas .bx-txt,body.bx-dragging #bld-canvas iframe{pointer
     position:sticky;top:calc(var(--topbar,0px) + 12px);align-self:start;max-height:calc(100vh - var(--topbar,0px) - 24px);max-height:calc(100dvh - var(--topbar,0px) - 24px);
     overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin;padding-right:6px}
 }
+
+/* QR codes tab: every Masonic organization in the district (assets/site-qr.js) */
+.qr-orgs{margin-top:28px;padding-top:18px;border-top:2px solid var(--line);display:grid;gap:8px}
+.qr-orgs h4{margin:0}.qr-kind{margin:14px 0 2px;font-size:13px;letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
+.qr-orglist{display:grid;grid-template-columns:repeat(auto-fill,minmax(340px,1fr));gap:16px 28px}
+.qr-orglist .qr-info{display:grid;gap:6px;align-content:start}.qr-orglist input[data-org-web]{width:100%}
+.qr-none{display:grid;place-items:center;text-align:center;font-size:12px;color:var(--muted);border:1px dashed var(--line);background:none}
+@media (max-width:480px){.qr-orglist{grid-template-columns:1fr}}
+.qr-orglist .check{display:flex;align-items:center;gap:8px;justify-content:flex-start;width:auto;margin:0}.qr-orglist .check input{width:auto;margin:0}

@@ -96,6 +96,14 @@
     if(!list.length){doc.setFontSize(11);doc.text("No pages yet.",M,M+12)}
     return doc;
   }
+  /* a body's website (District tab, or typed on the QR codes tab) and its QR code drawn as squares, so it prints sharp */
+  const webOf=p=>{const X=window.LodgeNetDistrict;return p.dist&&X&&X.web?X.web(p.dist):""};
+  function qrPdf(doc,text,x,y,size){
+    if(!window.qrcode)return false;const q=window.qrcode(0,"M");q.addData(text);q.make();
+    const n=q.getModuleCount(),c=size/(n+2);doc.setFillColor(255,255,255);doc.rect(x,y,size,size,"F");doc.setFillColor(0,0,0);
+    for(let r=0;r<n;r++){let s=-1;for(let k=0;k<=n;k++){const d=k<n&&q.isDark(r,k);if(d&&s<0)s=k;if(!d&&s>=0){doc.rect(x+c*(s+1),y+c*(r+1),c*(k-s)+.05,c+.05,"F");s=-1}}}
+    return true;
+  }
   const yr=(B,s)=>String(s||"").replace(/\{year\}/g,B.year);
   /* a page linked to the District tab shares its officers there, year by year: the year's list entered on either side is the one printed */
   const DX=()=>window.LodgeNetDistrict&&window.LodgeNetDistrict.getRoster?window.LodgeNetDistrict:null;
@@ -191,7 +199,11 @@
       const mail=[p.mail,p.email].filter(Boolean).join("\n");
       if(mail)yl=col(M,yl,"Correspondence to:",mail,10)+4;
       const meets=[p.meets,p.dinner?"Dinner: "+p.dinner:"",p.meetsNote].filter(Boolean).join("\n");
-      if(meets)yr2=col(X2,yr2,"Stated Communications:",meets)+4});
+      if(meets)yr2=col(X2,yr2,"Stated Communications:",meets)+4;
+      /* the QR code to the body's own website (QR codes tab → On its Blue Book page) */
+      const qu=p.qr?webOf(p):"";
+      if(qu){const Q=Math.round(Math.min(66,Math.max(46,PW*.17)));const y0=yr2+2;
+        if(qrPdf(doc,qu,X2,y0,Q)){doc.setFont(IF,"normal");doc.setFontSize(7);doc.text("Scan for our website",X2+Q+6,y0+Q/2+2.5);yr2=y0+Q+4}}});
       y=Math.max(yl,yr2)+2;
       const offs=officersOf(p,B).filter(o=>o&&(o.t||o.n||o.p));
       const OF=famOf(p,"officers"),nk=stOf(p,"notes");
@@ -740,6 +752,8 @@
           <span class="ct-rowbtns"><button type="button" class="btn line sm" data-ou="${j}"${j?"":" disabled"} aria-label="Move up">↑</button><button type="button" class="btn line sm" data-ox="${j}" aria-label="Remove officer">✕</button></span></div>`).join("")}</div>
           <span class="ct-adds"><button type="button" class="btn line sm" data-oadd>Add an officer</button>${rs?`<button type="button" class="btn line sm" data-ofill>Fill in from the District tab (${esc(rs.name)}, ${B.year})</button>`:""}</span></div>
         ${old?`<details class="bb-old"><summary class="hint">Officers in ${old.year}</summary><ol>${old.officers.map(x=>`<li>${esc([x.t,x.n,x.p].filter(Boolean).join(" · "))}</li>`).join("")}</ol></details>`:""}
+        ${p.dist?(webOf(p)?`<label class="check"><input type="checkbox" data-bqr${p.qr?" checked":""}> Print a QR code to its website <span class="hint">(${esc(webOf(p).replace(/^https?:\/\//,""))})</span></label>`
+          :'<p class="hint">Add its website on the QR codes tab to print a QR code on this page.</p>'):""}
         ${F("notes","Note at the bottom of the page",2)}${pic(p,"Emblem (top right, optional)")}`;
       }
       else if(p.k==="calendar")form=`<div class="bb-row"><div class="field"><label>Month</label><select data-f="month">${MONTHS.map((m,j)=>`<option value="${j}"${+p.month===j?" selected":""}>${m}</option>`).join("")}</select></div>
@@ -864,6 +878,7 @@
       const dl=el.querySelector("[data-dist]");if(dl)dl.addEventListener("change",()=>{p.dist=dl.value||undefined;const X=DX();
         if(p.dist&&X&&!X.getRoster(p.dist,B.year).length&&(p.officers||[]).some(o=>o.n))X.putRoster(p.dist,B.year,p.officers);
         changed();drawPage()});
+      const bq=el.querySelector("[data-bqr]");if(bq)bq.addEventListener("change",()=>{if(bq.checked)p.qr=true;else delete p.qr;changed()});
       el.querySelectorAll(".bb-off[data-o]").forEach(row=>{const x=p.officers[+row.dataset.o];
         row.querySelectorAll("[data-of]").forEach(inp=>inp.addEventListener("input",()=>{x[inp.dataset.of]=inp.value;offChanged()}))});
       el.querySelectorAll("[data-ou]").forEach(b=>b.addEventListener("click",()=>{const j=+b.dataset.ou;[p.officers[j-1],p.officers[j]]=[p.officers[j],p.officers[j-1]];offChanged();drawPage()}));
