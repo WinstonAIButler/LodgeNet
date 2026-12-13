@@ -56,6 +56,10 @@
       ralign:["left","center","right"].includes(L.ralign)?L.ralign:"left",rpad:num(L.rpad,4,48,12),rstripe:hex(L.rstripe),rsth:num(L.rsth,0,16,5),
       rtop:num(L.rtop,0,30,10)};
   }
+  /* dates & events: space between the date and the details, the date column's width (fixed widths let long dates wrap),
+     and the space between one date and the next */
+  const dlStyle=x=>{const g=num(x.dgap,4,120,16),w=num(x.dw,80,360,0),r=num(x.drow,2,40,4);
+    return `grid-template-columns:${w?w+"px":"auto"} 1fr;gap:${r}px ${g}px`+(w?";--nl-dwrap:normal":"")};
   const num=(v,lo,hi,d)=>{v=v===""||v==null?NaN:+v;return v>=lo&&v<=hi?v:d};
   /* the ribbon (the banner across the top of page 1): its own background, logo, fonts and layout */
   function ribbonCSS(b){
@@ -97,7 +101,7 @@ ${ribbonCSS(b)}
 .nl-bro .por{float:right;width:104px;height:128px;object-fit:cover;margin:0 0 8px 14px;border:3px solid #fff;box-shadow:0 0 0 1px #dde3ea}
 .nl-bro .k{font-weight:700}.nl-bro q{font-style:italic;quotes:"\\201C" "\\201D"}
 .nl-dates{border-top:3px solid ${b.main};padding-top:12px}
-.nl-dl{display:grid;grid-template-columns:auto 1fr;gap:4px 16px;margin:2px 0 10px}.nl-dl b{font:600 14px Oswald,'Arial Narrow',sans-serif;letter-spacing:.06em;text-transform:uppercase;white-space:nowrap;color:#2E7BA6}
+.nl-dl{display:grid;grid-template-columns:auto 1fr;gap:4px 16px;margin:2px 0 10px}.nl-dl b{font:600 14px Oswald,'Arial Narrow',sans-serif;letter-spacing:.06em;text-transform:uppercase;white-space:var(--nl-dwrap,nowrap);color:#2E7BA6}
 .nl-foot{position:absolute;left:52px;right:52px;bottom:18px;display:flex;justify-content:space-between;font:500 10.5px Oswald,'Arial Narrow',sans-serif;letter-spacing:.18em;text-transform:uppercase;color:#7b8a99;border-top:1px solid #dde3ea;padding-top:6px}
 .nl-bar{position:absolute;left:0;right:0;bottom:0;height:8px;background:linear-gradient(90deg,${b.main} 0 75%,${b.accent} 75%)}`;
 
@@ -114,7 +118,7 @@ ${ribbonCSS(b)}
       ${x.name?`<p><span class="k">Name:</span> ${esc(x.name)}</p>`:""}${x.lodge?`<p><span class="k">Lodge:</span> ${esc(x.lodge)}</p>`:""}
       ${x.bio?`<p><span class="k">Bio:</span> ${inline(x.bio)}</p>`:""}${x.words?`<p><span class="k">In his own words:</span> <q>${inline(x.words)}</q></p>`:""}</div></div>`;
     if(x.k==="dates"){const it=(x.items||[]).filter(i=>i&&(i.d||i.w));
-      return `<div class="nl-full nl-dates nl-sec">${H}${it.length?`<div class="nl-dl">${it.map(i=>`<b>${esc(i.d)}</b><span>${inline(i.w)}</span>`).join("")}</div>`:""}<div class="nl-b">${prose(x.body)}</div></div>`}
+      return `<div class="nl-full nl-dates nl-sec">${H}${it.length?`<div class="nl-dl" style="${dlStyle(x)}">${it.map(i=>`<b>${esc(i.d)}</b><span>${inline(i.w)}</span>`).join("")}</div>`:""}<div class="nl-b">${prose(x.body)}</div></div>`}
     if(x.k==="photo")return `<figure class="${x.wide?"nl-full ":""}nl-sec" style="margin:0">${pic(x,+x.ph||260)||'<div class="nl-cap">Picture to come</div>'}${x.cap?`<figcaption class="nl-cap">${esc(x.cap)}</figcaption>`:""}</figure>`;
     return "";
   }
@@ -145,7 +149,7 @@ ${ribbonCSS(b)}
   function newIssue(N){
     const last=N.issues[N.issues.length-1];
     const I={id:"i-"+uid(),when:nextWhen(last&&last.when),no:last?(+last.no||N.issues.length)+1:1,title:last?last.title:"Newsletter",sub:last?last.sub:"",
-      blocks:last?last.blocks.map(x=>({id:"s-"+uid(),k:x.k,h:x.h,pb:x.pb,side:x.side,wide:x.wide,ph:x.ph,body:"",items:x.k==="dates"?[{d:"",w:""}]:undefined})):[blank("story"),blank("story"),blank("brother"),blank("dates")]};
+      blocks:last?last.blocks.map(x=>({id:"s-"+uid(),k:x.k,h:x.h,pb:x.pb,side:x.side,wide:x.wide,ph:x.ph,dgap:x.dgap,drow:x.drow,dw:x.dw,body:"",items:x.k==="dates"?[{d:"",w:""}]:undefined})):[blank("story"),blank("story"),blank("brother"),blank("dates")]};
     N.issues.push(I);return I;
   }
 
@@ -285,7 +289,8 @@ ${ribbonCSS(b)}
         li.querySelector("[data-open]").addEventListener("click",()=>{s.open=s.open===x.id?null:x.id;editor()});
         li.querySelectorAll("[data-mv]").forEach(btn=>btn.addEventListener("click",()=>{const j=i+ +btn.dataset.mv;[I.blocks[i],I.blocks[j]]=[I.blocks[j],I.blocks[i]];changed();editor()}));
         li.querySelectorAll("[data-f]").forEach(el=>el.addEventListener(el.type==="checkbox"||el.tagName==="SELECT"?"change":"input",()=>{
-          const f=el.dataset.f;x[f]=el.type==="checkbox"?el.checked:el.value;changed();
+          const f=el.dataset.f;x[f]=el.type==="checkbox"?el.checked:el.type==="range"?+el.value:el.value;changed();
+          const o=el.type==="range"&&el.parentNode.querySelector("output");if(o)o.textContent=el.value+"px";
           if(["h","name","cap"].includes(f)){const t2=li.querySelector(".nl-st b");if(t2)t2.textContent=x.h||x.name||x.cap||"(no heading)"}}));
         li.querySelectorAll("[data-d]").forEach(el=>el.addEventListener("input",()=>{const [r,f]=el.dataset.d.split(":");x.items[+r][f]=el.value;changed()}));
         const ad=li.querySelector("[data-adddate]");if(ad)ad.addEventListener("click",()=>{(x.items=x.items||[]).push({d:"",w:""});changed();editor()});
@@ -307,7 +312,11 @@ ${ribbonCSS(b)}
       let body="";
       if(x.k==="story")body=f("h","Heading",x.h)+f("body","Writing",x.body,"area")+P+(x.pic?`<div class="nl-two"><div class="field"><label>Picture goes</label><select data-f="side"><option value="right"${x.side!=="left"?" selected":""}>On the right</option><option value="left"${x.side==="left"?" selected":""}>On the left</option></select></div>${H.replace('data-f="ph"','data-f="ph"')}</div>`+f("cap","Caption (optional)",x.cap):`<label class="check"><input type="checkbox" data-f="wide"${x.wide?" checked":""}> Full width (without a picture, a story takes half the page)</label>`);
       if(x.k==="brother")body=f("h","Heading",x.h)+f("name","Name",x.name)+f("lodge","Lodge",x.lodge)+f("bio","Bio",x.bio,"area")+f("words","In his own words",x.words,"area")+P;
-      if(x.k==="dates")body=f("h","Heading",x.h)+`<div class="nl-dates-ed">${(x.items||[]).map((r,j)=>`<div class="nl-dr"><input data-d="${j}:d" value="${esc(r.d)}" placeholder="Tue, Jan 12" aria-label="Date"><input data-d="${j}:w" value="${esc(r.w)}" placeholder="What and where" aria-label="What"><button type="button" class="link-btn" data-deldate="${j}" aria-label="Remove this date">×</button></div>`).join("")}<button type="button" class="btn line sm" data-adddate>+ Add a date</button></div>`+f("body","Note under the dates",x.body,"area");
+      if(x.k==="dates")body=f("h","Heading",x.h)+`<div class="nl-dates-ed">${(x.items||[]).map((r,j)=>`<div class="nl-dr"><input data-d="${j}:d" value="${esc(r.d)}" placeholder="Tue, Jan 12" aria-label="Date"><input data-d="${j}:w" value="${esc(r.w)}" placeholder="What and where" aria-label="What"><button type="button" class="link-btn" data-deldate="${j}" aria-label="Remove this date">×</button></div>`).join("")}<button type="button" class="btn line sm" data-adddate>+ Add a date</button></div>`
+        +`<div class="nl-two"><div class="field nl-rng"><label>Space between date and details <output>${num(x.dgap,4,120,16)}px</output></label><input type="range" data-f="dgap" min="4" max="120" value="${num(x.dgap,4,120,16)}"></div>
+          <div class="field nl-rng"><label>Space between dates <output>${num(x.drow,2,40,4)}px</output></label><input type="range" data-f="drow" min="2" max="40" value="${num(x.drow,2,40,4)}"></div></div>
+          <div class="field"><label>Date column</label><select data-f="dw">${[["0","As wide as the longest date"],["120","Narrow (long dates wrap)"],["170","Medium"],["220","Wide"],["280","Extra wide"]].map(([v,n])=>`<option value="${v}"${String(num(x.dw,80,360,0))===v?" selected":""}>${n}</option>`).join("")}</select></div>`
+        +f("body","Note under the dates",x.body,"area");
       if(x.k==="photo")body=P+H+f("cap","Caption",x.cap)+`<label class="check"><input type="checkbox" data-f="wide"${x.wide?" checked":""}> Full width</label>`;
       return `<div class="nl-sf">${body}<label class="check"><input type="checkbox" data-f="pb"${x.pb?" checked":""}${i?"":" disabled"}> Start a new page with this section</label>
         <p class="hint">Blank line = new paragraph. **Two stars** for bold, *one* for italic. Web addresses become links.</p>
@@ -359,7 +368,7 @@ ${ribbonCSS(b)}
 .nl-st small{display:block;font-size:11px;letter-spacing:.08em;text-transform:uppercase;opacity:.7}.nl-st b{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .nl-sb{display:flex;gap:4px}.nl-sf{padding:4px 10px 12px;display:grid;gap:6px}.nl-two{display:grid;grid-template-columns:1fr 1fr;gap:8px}
 .nl-pf{display:flex;align-items:center;gap:10px;flex-wrap:wrap}.nl-pf img{width:72px;height:56px;object-fit:cover;border-radius:4px}
-.nl-dr{display:grid;grid-template-columns:120px 1fr auto;gap:6px;margin-bottom:6px}.nl-adds{display:flex;flex-wrap:wrap;gap:6px}.nl-del{margin-top:10px;color:#b23a26}
+.nl-dr{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.4fr) auto;gap:6px;margin-bottom:6px}.nl-adds{display:flex;flex-wrap:wrap;gap:6px}.nl-del{margin-top:10px;color:#b23a26}
 .nl-look{border:1px solid var(--line,#dde3ea);border-radius:8px;padding:12px;margin-top:10px}.nl-lk{display:flex;flex-wrap:wrap;gap:12px;align-items:end}.nl-lkimg{width:56px;height:56px;object-fit:contain}
 .nl-col input{width:56px;height:34px;padding:2px}.nl-lkh{margin:14px 0 6px}.nl-rthumb{height:44px;max-width:220px;object-fit:cover;border-radius:4px}
 .nl-rprev{overflow:hidden;margin:0 0 10px;border:1px dashed var(--line,#dde3ea)}.nl-rprev .nl-rpg{height:auto;padding:0 48px 2px;transform-origin:top left}
