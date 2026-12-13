@@ -12,6 +12,18 @@
 (function(){
   const PIC_W=1100,PIC_Q=.75,PAGE_W=816,PAGE_H=1056;
   const FONTS="https://fonts.googleapis.com/css2?family=Oswald:wght@400;500;600;700&family=Source+Serif+4:ital,opsz,wght@0,8..60,400;0,8..60,600;0,8..60,700;1,8..60,400;1,8..60,600&display=swap";
+  /* fonts the ribbon can use: name -> [Google Fonts spec ("" = already loaded or on every computer), fallback] */
+  const FACES={"Oswald":["","'Arial Narrow',sans-serif"],"Source Serif 4":["","Georgia,serif"],
+    "Anton":["Anton","Impact,sans-serif"],"Bebas Neue":["Bebas+Neue","Impact,sans-serif"],"Montserrat":["Montserrat:ital,wght@0,400;0,700;1,400;1,700","Arial,sans-serif"],
+    "Raleway":["Raleway:ital,wght@0,400;0,700;1,400;1,700","Arial,sans-serif"],"Cinzel":["Cinzel:wght@400;700","Georgia,serif"],
+    "Cinzel Decorative":["Cinzel+Decorative:wght@400;700","Georgia,serif"],"Playfair Display":["Playfair+Display:ital,wght@0,400;0,700;1,400;1,700","Georgia,serif"],
+    "EB Garamond":["EB+Garamond:ital,wght@0,400;0,700;1,400;1,700","Georgia,serif"],"Cormorant Garamond":["Cormorant+Garamond:ital,wght@0,400;0,700;1,400;1,700","Georgia,serif"],
+    "Libre Baskerville":["Libre+Baskerville:ital,wght@0,400;0,700;1,400","Georgia,serif"],"Merriweather":["Merriweather:ital,wght@0,400;0,700;1,400;1,700","Georgia,serif"],
+    "Lora":["Lora:ital,wght@0,400;0,700;1,400;1,700","Georgia,serif"],"Roboto Slab":["Roboto+Slab:wght@400;700","Georgia,serif"],
+    "UnifrakturMaguntia":["UnifrakturMaguntia","serif"],"Great Vibes":["Great+Vibes","cursive"],
+    "Georgia":["","serif"],"Arial":["","sans-serif"],"Times New Roman":["","serif"]};
+  const face=n=>FACES[n]?`'${n}',${FACES[n][1]}`:`Oswald,'Arial Narrow',sans-serif`;
+  const fontsURL=b=>{const x=[...new Set([b.rtf,b.rsf])].map(n=>FACES[n]&&FACES[n][0]).filter(Boolean);return x.length?FONTS.replace("&display",x.map(s=>"&family="+s).join("")+"&display"):FONTS};
   const MONTHS=["January","February","March","April","May","June","July","August","September","October","November","December"];
   const KINDS=[["story","Story"],["brother","Meet Your Brother"],["dates","Dates & events"],["photo","Picture"]];
   const KN=Object.fromEntries(KINDS);
@@ -36,7 +48,31 @@
       main:hex(L.main)||hex(B.color)||hex(CFG.color)||"#8FC3E8",dark:hex(L.dark)||hex(B.dark)||"#0B1320",accent:hex(L.accent)||"#F5B51B",
       /* the ribbon (the banner across the top of page 1): its own background and text colors, the badge on or off,
          or a picture of the lodge's own to use as the whole ribbon */
-      rbg:hex(L.rbg),rtitle:hex(L.rtitle),rsub:hex(L.rsub),rbadge:L.rbadge!==false,rpic:typeof L.rpic==="string"?L.rpic:""};
+      rbg:hex(L.rbg),rtitle:hex(L.rtitle),rsub:hex(L.rsub),rbadge:L.rbadge!==false,rpic:typeof L.rpic==="string"?L.rpic:"",
+      rbgk:["solid","fade","behind","only"].includes(L.rbgk)?L.rbgk:(L.rpic?"only":"solid"),rbg2:hex(L.rbg2),rdim:num(L.rdim,0,85,45),
+      rlogo:typeof L.rlogo==="string"?L.rlogo:"",rlsize:num(L.rlsize,40,160,92),rlside:L.rlside==="right"?"right":"left",
+      rtf:FACES[L.rtf]?L.rtf:"Oswald",rts:num(L.rts,20,72,42),rtcaps:L.rtcaps!==false,rtbold:L.rtbold!==false,
+      rsf:FACES[L.rsf]?L.rsf:"Source Serif 4",rss:num(L.rss,10,40,24),rsit:L.rsit!==false,rsbold:!!L.rsbold,
+      ralign:["left","center","right"].includes(L.ralign)?L.ralign:"left",rpad:num(L.rpad,4,48,12),rstripe:hex(L.rstripe),rsth:num(L.rsth,0,16,5),
+      rtop:num(L.rtop,0,30,10)};
+  }
+  const num=(v,lo,hi,d)=>{v=v===""||v==null?NaN:+v;return v>=lo&&v<=hi?v:d};
+  /* the ribbon (the banner across the top of page 1): its own background, logo, fonts and layout */
+  function ribbonCSS(b){
+    const bg=b.rbg||b.dark;
+    const back=b.rbgk==="fade"?`linear-gradient(90deg,${bg},${b.rbg2||b.main})`
+      :b.rbgk==="behind"&&b.rpic?`linear-gradient(rgba(0,0,0,${b.rdim/100}),rgba(0,0,0,${b.rdim/100})),url("${b.rpic}") center/cover,${bg}`:bg;
+    return `.nl-ban{margin-top:${b.rtop}px;background:${back};display:flex;flex-direction:${b.rlside==="right"?"row-reverse":"row"};align-items:center;gap:20px;padding:${b.rpad}px 22px;position:relative;text-align:${b.ralign}}
+.nl-ban>div{flex:1;min-width:0}
+.nl-ban img{width:${b.rlsize}px;height:${b.rlsize}px;object-fit:contain;flex:none}
+.nl-ban .t{font:${b.rtbold?700:400} ${b.rts}px/1.05 ${face(b.rtf)};letter-spacing:${b.rtcaps?".04em":".01em"};color:${b.rtitle||b.main};text-transform:${b.rtcaps?"uppercase":"none"}}
+.nl-ban .s{font:${b.rsit?"italic ":""}${b.rsbold?700:400} ${b.rss}px/1.2 ${face(b.rsf)};color:${b.rsub||"#fff"};margin-top:8px}
+.nl-gold{height:${b.rsth}px;background:${b.rstripe||b.accent}}.nl-rpic{display:block;width:100%;max-height:240px;object-fit:cover;margin-top:${b.rtop}px}`;
+  }
+  function ribbonHTML(I,b,logo){
+    const lg=b.rlogo||logo;
+    return (b.rbgk==="only"&&b.rpic?`<img class="nl-rpic" src="${b.rpic}" alt="${esc(I.title||"Newsletter")}">`
+      :`<div class="nl-ban">${b.rbadge?`<img src="${esc(lg)}" alt="">`:""}<div><div class="t">${esc(I.title||"Newsletter")}</div>${I.sub?`<div class="s">${esc(I.sub)}</div>`:""}</div></div>`)+`<div class="nl-gold"></div>`;
   }
   const abs=u=>{try{return new URL(u,location.href).href}catch(e){return u}};
 
@@ -46,11 +82,7 @@
 .nl-pg *{box-sizing:border-box}
 .nl-top{display:grid;grid-template-columns:1fr auto 1fr;align-items:end;gap:12px;padding-bottom:8px;border-bottom:2px solid ${b.dark};font:600 13px Oswald,'Arial Narrow',sans-serif;letter-spacing:.18em;text-transform:uppercase}
 .nl-top .c{font:700 19px Oswald,'Arial Narrow',sans-serif;letter-spacing:.08em;text-align:center}.nl-top .r{text-align:right}
-.nl-ban{margin-top:10px;background:${b.rbg||b.dark};display:flex;align-items:center;gap:20px;padding:12px 22px;position:relative}
-.nl-ban img{width:92px;height:92px;object-fit:contain;flex:none}
-.nl-ban .t{font:700 42px/1 Oswald,'Arial Narrow',sans-serif;letter-spacing:.04em;color:${b.rtitle||b.main};text-transform:uppercase}
-.nl-ban .s{font:italic 400 24px/1.2 'Source Serif 4',Georgia,serif;color:${b.rsub||"#fff"};margin-top:8px}
-.nl-gold{height:5px;background:${b.accent}}.nl-rpic{display:block;width:100%;max-height:220px;object-fit:cover;margin-top:10px}
+${ribbonCSS(b)}
 .nl-hd{display:flex;align-items:center;justify-content:space-between;padding-bottom:8px;border-bottom:2px solid ${b.dark}}
 .nl-hd b{font:700 19px Oswald,'Arial Narrow',sans-serif;letter-spacing:.08em;text-transform:uppercase}.nl-hd img{width:54px;height:54px;object-fit:contain}
 .nl-hd span{font:600 12px Oswald,'Arial Narrow',sans-serif;letter-spacing:.18em;text-transform:uppercase;color:#3C5A78}
@@ -91,8 +123,7 @@
   function issueHTML(I,b,o={}){
     const logo=o.abs?abs(b.logo):b.logo,P=pagesOf(I),when=esc(I.when||""),no=I.no?`Issue No. ${esc(I.no)}`:"";
     return P.map((secs,n)=>`<div class="nl-pg">${n===0?`<div class="nl-top"><span>${when}</span><span class="c">${esc(b.name)}</span><span class="r">${no}</span></div>
-      ${b.rpic?`<img class="nl-rpic" src="${b.rpic}" alt="${esc(I.title||"Newsletter")}">`
-        :`<div class="nl-ban">${b.rbadge?`<img src="${esc(logo)}" alt="">`:""}<div><div class="t">${esc(I.title||"Newsletter")}</div>${I.sub?`<div class="s">${esc(I.sub)}</div>`:""}</div></div>`}<div class="nl-gold"></div>`
+      ${ribbonHTML(I,b,logo)}`
       :`<div class="nl-hd"><b>${esc(b.name)}</b><span>${[when,no].filter(Boolean).join(" · ")}</span><img src="${esc(logo)}" alt=""></div>`}
       <div class="nl-g">${secs.map(x=>section(x,b)).join("")}</div>
       <div class="nl-foot"><span>${esc(b.name)}</span><span>${esc(I.title||"Newsletter")}${when?" · "+when:""}</span><span>${n+1}${P.length>1?" of "+P.length:""}</span></div><div class="nl-bar"></div></div>`).join("");
@@ -123,7 +154,7 @@
     const N=data,s=S(t.id),canEdit=!!o.canEdit,save=o.save;
     N.issues=Array.isArray(N.issues)?N.issues:[];N.look=N.look||{};
     if(!N.issues.some(i=>i.id===s.sel))s.sel=N.issues.length?N.issues[N.issues.length-1].id:null;
-    if(!document.getElementById("nl-fonts")){const l=document.createElement("link");l.id="nl-fonts";l.rel="stylesheet";l.href=FONTS;document.head.appendChild(l)}
+    if(!document.getElementById("nl-fonts")){const l=document.createElement("link");l.id="nl-fonts";l.rel="stylesheet";l.href=fontsURL(brand(N));document.head.appendChild(l)}
     const $=q=>box.querySelector(q),cur=()=>N.issues.find(i=>i.id===s.sel);
     const b0=brand(N);
     box.innerHTML=`<div class="nl" style="--nl-main:${b0.main};--nl-dark:${b0.dark}">
@@ -150,6 +181,67 @@
       $("[data-look]").addEventListener("click",e=>{s.look=!s.look;e.target.setAttribute("aria-expanded",String(s.look));look()});
     }
 
+    /* the ribbon's own settings: logo, background, title and second-line fonts, layout */
+    function ribbonEditor(b,L){
+      const opts=(k,list,v)=>`<select data-r="${k}">${list.map(([x,n])=>`<option value="${esc(x)}"${x===v?" selected":""}>${esc(n)}</option>`).join("")}</select>`;
+      const fonts=Object.keys(FACES).map(n=>[n,n]);
+      const col=(k,n,v)=>`<div class="field nl-col"><label>${n}</label><input type="color" data-r="${k}" value="${v}"></div>`;
+      const rng=(k,n,lo,hi,v,u)=>`<div class="field nl-rng"><label>${n} <output>${v}${u||""}</output></label><input type="range" data-r="${k}" min="${lo}" max="${hi}" value="${v}"></div>`;
+      const chk=(k,n,v)=>`<label class="check"><input type="checkbox" data-r="${k}"${v?" checked":""}> ${n}</label>`;
+      const pic=b.rbgk==="behind"||b.rbgk==="only";
+      return `<div class="nl-rgrid">
+        <fieldset><legend>Logo</legend>
+          ${chk("rbadge","Show a logo",b.rbadge)}
+          <div class="nl-lk"><img src="${esc(b.rlogo||b.logo)}" alt="" class="nl-lkimg"><label class="btn line sm">Change the ribbon logo<input type="file" accept="image/*" hidden data-rlogo></label>
+          ${b.rlogo?'<button type="button" class="link-btn" data-unrlogo>Use the badge</button>':""}</div>
+          ${rng("rlsize","Size",40,160,b.rlsize,"px")}
+          <div class="field"><label>Side</label>${opts("rlside",[["left","Left of the words"],["right","Right of the words"]],b.rlside)}</div>
+        </fieldset>
+        <fieldset><legend>Background</legend>
+          <div class="field"><label>Style</label>${opts("rbgk",[["solid","One color"],["fade","Two colors, fading"],["behind","Picture behind the words"],["only","Picture only (no words)"]],b.rbgk)}</div>
+          ${b.rbgk!=="only"?col("rbg",b.rbgk==="fade"?"From":"Color",b.rbg||b.dark):""}${b.rbgk==="fade"?col("rbg2","To",b.rbg2||b.main):""}
+          ${pic?`<div class="nl-lk">${b.rpic?`<img src="${b.rpic}" alt="" class="nl-rthumb">`:""}<label class="btn line sm">${b.rpic?"Change the picture":"Choose a picture"}<input type="file" accept="image/*" hidden data-rpic></label></div>
+            ${b.rbgk==="behind"?rng("rdim","Darken the picture",0,85,b.rdim,"%"):'<p class="hint">A wide banner works best, about 2100 × 450 pixels.</p>'}`:""}
+          ${col("rstripe","Stripe under it",b.rstripe||b.accent)}${rng("rsth","Stripe thickness",0,16,b.rsth,"px")}
+        </fieldset>
+        <fieldset><legend>Title</legend>
+          <div class="field"><label>Font</label>${opts("rtf",fonts,b.rtf)}</div>
+          ${rng("rts","Size",20,72,b.rts,"px")}${col("rtitle","Color",b.rtitle||b.main)}
+          ${chk("rtcaps","ALL CAPITALS",b.rtcaps)}${chk("rtbold","Bold",b.rtbold)}
+        </fieldset>
+        <fieldset><legend>Second line</legend>
+          <div class="field"><label>Font</label>${opts("rsf",fonts,b.rsf)}</div>
+          ${rng("rss","Size",10,40,b.rss,"px")}${col("rsub","Color",b.rsub||"#ffffff")}
+          ${chk("rsit","Italic",b.rsit)}${chk("rsbold","Bold",b.rsbold)}
+        </fieldset>
+        <fieldset><legend>Layout</legend>
+          <div class="field"><label>Words</label>${opts("ralign",[["left","Left"],["center","Centered"],["right","Right"]],b.ralign)}</div>
+          ${rng("rpad","Height (space above and below)",4,48,b.rpad,"px")}${rng("rtop","Gap under the top line",0,30,b.rtop,"px")}
+        </fieldset></div>
+        <p class="hint">The title and second line are typed per issue (Title on the banner, Under the title). <button type="button" class="link-btn" data-unrib>Back to the standard ribbon</button></p>`;
+    }
+    const RKEYS=["rbg","rbg2","rbgk","rdim","rtitle","rsub","rbadge","rpic","rlogo","rlsize","rlside","rtf","rts","rtcaps","rtbold","rsf","rss","rsit","rsbold","ralign","rpad","rstripe","rsth","rtop"];
+    function ribbonPreview(P){
+      const R=P.querySelector(".nl-rprev");if(!R)return;const I=cur()||{title:"Newsletter",sub:""},b=brand(N);
+      R.innerHTML=`<style>${CSS(b)}</style><div class="nl-pg nl-rpg">${ribbonHTML(I,b,b.logo)}</div>`;
+      const pg=R.firstElementChild.nextElementSibling,k=Math.min(1,(R.clientWidth||PAGE_W)/PAGE_W);
+      pg.style.transform=`scale(${k})`;R.style.height=Math.ceil(pg.scrollHeight*k)+"px";
+    }
+    function wireRibbon(P,L){
+      ribbonPreview(P);
+      const redraw=new Set(["rbgk","rbadge"]);
+      P.querySelectorAll("[data-r]").forEach(el=>el.addEventListener(el.type==="range"||el.type==="color"?"input":"change",()=>{
+        const k=el.dataset.r;L[k]=el.type==="checkbox"?el.checked:el.type==="range"?+el.value:el.value;
+        const o=el.parentNode.querySelector("output");if(o)o.textContent=el.value+(o.textContent.match(/[a-z%]+$/)||[""])[0];
+        changed();if(redraw.has(k))look();else ribbonPreview(P)}));
+      const rl=P.querySelector("[data-rlogo]");if(rl)rl.addEventListener("change",async()=>{const f=rl.files[0];if(!f)return;
+        try{L.rlogo=/png|svg/.test(f.type)&&f.size<400000?await pngOf(f):await shrink(f,600);changed();look()}catch(e){msg(e.message)}});
+      const url=P.querySelector("[data-unrlogo]");if(url)url.addEventListener("click",()=>{delete L.rlogo;changed();look()});
+      const rp=P.querySelector("[data-rpic]");if(rp)rp.addEventListener("change",async()=>{const f=rp.files[0];if(!f)return;msg("Adding the picture…");
+        try{L.rpic=await shrink(f,PIC_W*2);changed();look();msg("")}catch(e){msg(e.message)}});
+      const ur=P.querySelector("[data-unrib]");if(ur)ur.addEventListener("click",()=>{if(!confirm("Put the ribbon back to the standard look?"))return;RKEYS.forEach(k=>delete L[k]);changed();look()});
+    }
+
     /* Look: badge, colors and the name on the masthead */
     function look(){
       const P=$(".nl-look");if(!P)return;P.hidden=!s.look;if(!s.look)return;
@@ -162,25 +254,15 @@
         ${L.main||L.dark||L.accent?'<button type="button" class="link-btn" data-uncol>Use the lodge\'s colors</button>':""}</div>
         <p class="hint">The badge and colors come from the lodge's brand. Change them here for the newsletter only.</p>
         <h4 class="nl-lkh">Ribbon at the top</h4>
-        <div class="nl-lk">
-          ${[["rbg","Background",b.rbg||b.dark],["rtitle","Title color",b.rtitle||b.main],["rsub","Second line",b.rsub||"#ffffff"]].map(([k,n,v])=>`<div class="field nl-col"><label>${n}</label><input type="color" data-c="${k}" value="${v}"${b.rpic?" disabled":""}></div>`).join("")}
-          <label class="check"><input type="checkbox" data-rbadge${b.rbadge?" checked":""}${b.rpic?" disabled":""}> Show the badge</label>
-          ${L.rbg||L.rtitle||L.rsub?'<button type="button" class="link-btn" data-unrib>Standard ribbon colors</button>':""}
-        </div>
-        <div class="nl-lk">${b.rpic?`<img src="${b.rpic}" alt="" class="nl-rthumb">`:""}<label class="btn line sm">${b.rpic?"Change the ribbon picture":"Use your own picture as the ribbon"}<input type="file" accept="image/*" hidden data-rpic></label>
-          ${b.rpic?'<button type="button" class="link-btn" data-unrpic>Back to the standard ribbon</button>':""}</div>
-        <p class="hint">Your own picture fills the whole ribbon: a wide banner works best (about 7 × 1.5 in, e.g. 2100 × 450 pixels).</p>`;
+        <div class="nl-rprev" aria-label="Ribbon preview"></div>
+        ${ribbonEditor(b,L)}`;
       P.querySelectorAll("[data-l]").forEach(el=>el.addEventListener("input",()=>{L[el.dataset.l]=el.value.trim();changed()}));
       P.querySelectorAll("[data-c]").forEach(el=>el.addEventListener("input",()=>{L[el.dataset.c]=el.value;changed()}));
       const lg=P.querySelector("[data-logo]");lg.addEventListener("change",async()=>{const f=lg.files[0];if(!f)return;
         try{L.logo=/png|svg/.test(f.type)&&f.size<400000?await pngOf(f):await shrink(f,600);changed();look()}catch(e){msg(e.message)}});
       const ul=P.querySelector("[data-unlogo]");if(ul)ul.addEventListener("click",()=>{delete L.logo;changed();look()});
       const uc=P.querySelector("[data-uncol]");if(uc)uc.addEventListener("click",()=>{delete L.main;delete L.dark;delete L.accent;changed();look()});
-      const rb=P.querySelector("[data-rbadge]");rb.addEventListener("change",()=>{L.rbadge=rb.checked;changed()});
-      const ur=P.querySelector("[data-unrib]");if(ur)ur.addEventListener("click",()=>{delete L.rbg;delete L.rtitle;delete L.rsub;changed();look()});
-      const rp=P.querySelector("[data-rpic]");rp.addEventListener("change",async()=>{const f=rp.files[0];if(!f)return;msg("Adding the ribbon picture…");
-        try{L.rpic=await shrink(f,PIC_W*2);changed();look();msg("")}catch(e){msg(e.message)}});
-      const urp=P.querySelector("[data-unrpic]");if(urp)urp.addEventListener("click",()=>{delete L.rpic;changed();look()});
+      wireRibbon(P,L);
     }
 
     /* the editor: the issue's masthead, then each section */
@@ -236,6 +318,7 @@
     function preview(){
       const V=$(".nl-prev"),I=cur(),b=brand(N);
       box.querySelector(".nl").style.setProperty("--nl-main",b.main);
+      const fl=document.getElementById("nl-fonts");if(fl&&fl.href!==fontsURL(b))fl.href=fontsURL(b);
       if(!I){V.innerHTML="";return}
       V.innerHTML=`<style>${CSS(b)}</style><div class="nl-pages">${issueHTML(I,b)}</div>`;
       const fit=()=>{const w=V.clientWidth||PAGE_W,k=Math.min(1,w/PAGE_W);V.querySelectorAll(".nl-pg").forEach(p=>{p.style.transform=`scale(${k})`;p.style.transformOrigin="top left";p.style.marginBottom=`${(k-1)*PAGE_H+16}px`;p.style.marginRight=`${(k-1)*PAGE_W}px`})};
@@ -255,7 +338,7 @@
   function printIssue(I,b){
     if(!I)return;const w=window.open("","_blank");if(!w){alert("Allow pop-ups for LodgeNet to print the newsletter.");return}
     w.document.write(`<!doctype html><html><head><meta charset="utf-8"><title>${esc(b.name)} ${esc(I.title||"Newsletter")} ${esc(I.when||"")}</title>
-      <link rel="stylesheet" href="${FONTS}"><style>@page{size:letter;margin:0}html,body{margin:0;background:#e9edf1}
+      <link rel="stylesheet" href="${fontsURL(b)}"><style>@page{size:letter;margin:0}html,body{margin:0;background:#e9edf1}
       .nl-pg{margin:16px auto;box-shadow:0 2px 10px rgba(0,0,0,.15)}@media print{html,body{background:#fff}.nl-pg{margin:0;box-shadow:none;break-after:page}.nl-pg:last-child{break-after:auto}}
       *{-webkit-print-color-adjust:exact;print-color-adjust:exact}${CSS(b)}</style></head><body>${issueHTML(I,b,{abs:true})}
       <script>document.fonts.ready.then(()=>Promise.all([...document.images].map(i=>i.complete?0:new Promise(r=>{i.onload=i.onerror=r})))).then(()=>setTimeout(()=>print(),200))<\/script></body></html>`);
@@ -278,7 +361,11 @@
 .nl-pf{display:flex;align-items:center;gap:10px;flex-wrap:wrap}.nl-pf img{width:72px;height:56px;object-fit:cover;border-radius:4px}
 .nl-dr{display:grid;grid-template-columns:120px 1fr auto;gap:6px;margin-bottom:6px}.nl-adds{display:flex;flex-wrap:wrap;gap:6px}.nl-del{margin-top:10px;color:#b23a26}
 .nl-look{border:1px solid var(--line,#dde3ea);border-radius:8px;padding:12px;margin-top:10px}.nl-lk{display:flex;flex-wrap:wrap;gap:12px;align-items:end}.nl-lkimg{width:56px;height:56px;object-fit:contain}
-.nl-col input{width:56px;height:34px;padding:2px}.nl-lkh{margin:14px 0 6px}.nl-rthumb{height:44px;max-width:220px;object-fit:cover;border-radius:4px}`;
+.nl-col input{width:56px;height:34px;padding:2px}.nl-lkh{margin:14px 0 6px}.nl-rthumb{height:44px;max-width:220px;object-fit:cover;border-radius:4px}
+.nl-rprev{overflow:hidden;margin:0 0 10px;border:1px dashed var(--line,#dde3ea)}.nl-rprev .nl-rpg{height:auto;padding:0 48px 2px;transform-origin:top left}
+.nl-rgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:10px}.nl-rgrid fieldset{border:1px solid var(--line,#dde3ea);border-radius:8px;padding:8px 12px 12px;margin:0;display:grid;gap:8px;align-content:start}
+.nl-rgrid legend{font-weight:600;padding:0 4px}.nl-rgrid select{width:100%}.nl-rng input{width:100%}.nl-rng output{color:var(--muted,#5b6b7c);font-weight:400}
+.nl-rgrid .nl-col{display:inline-grid;margin-right:8px}`;
   document.head.appendChild(st2);
 
   window.LodgeNetNewsletter={mount,issueHTML,brand,css:CSS};
