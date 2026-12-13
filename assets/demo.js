@@ -654,6 +654,9 @@
     {id:"attend",title:"Attendance",core:true,fields:[["total","Brothers present","num"],["visitors","Visitors","num"],["pms","Past Masters","num"],
       ["vlist","Visiting brethren","list",[["name","Name"],["lodge","Lodge"]]]]},
     {id:"prev",title:"Previous minutes",core:true,fields:[["action","The minutes were","sel",["","read and approved","approved as corrected","approved as distributed","reading dispensed with"]],["notes","Notes","area"]]},
+    /* a written summary of the whole meeting: Claude writes it from the recording (Fill in the minutes), the Secretary can edit
+       it, and it reads at the head of the business in the write-up and the PDF. The Newsletter tab can use it too. */
+    {id:"summary",title:"Summary of the meeting",fields:[["text","Summary","area"]]},
     {id:"corr",title:"Correspondence",fields:[["items","Letters read","list",[["from","From"],["about","About"]]],["notes","Notes","area"]]},
     {id:"pet",title:"Petitions",fields:[["items","Petitions received","list",[["name","Petitioner"],["for","For","sel",FOR],["committee","Investigating committee"]]]]},
     {id:"ballot",title:"Balloting",fields:[["items","Ballots taken","list",[["name","Candidate"],["for","For","sel",FOR],["result","Result","sel",["elected","rejected"]]]]]},
@@ -758,6 +761,7 @@
     if(pa||pn){const earlier=minutes.filter(x=>x.date<m.date).sort((a,b)=>a.date<b.date?1:-1)[0];
       P(pa?`The minutes of the previous ${ORGX.meeting}${earlier?` of ${longDate(earlier.date)}`:""} were ${pa}.${pn?" "+pn:""}`:`The minutes of the previous communication – ${pn}`,{align:"justify"})}
     const on=id=>secOn(MS.find(x=>x.id===id));
+    if(on("summary")){const n=val(m,"summary.text");if(n)H("Summary of the Meeting",n,{align:"justify"})}
     if(on("corr")){const it=list(m,"corr.items"),n=val(m,"corr.notes");
       if(it.length||n)P("Correspondence was read – "+[it.map(r=>[r.from&&`from ${r.from}`,r.about&&`regarding ${r.about}`].filter(Boolean).join(" ")).join("; ")+(it.length?".":""),n].filter(Boolean).join(" "),{align:"justify"})}
     if(on("pet")){const it=list(m,"pet.items");
@@ -961,7 +965,7 @@
   });
   const doc$=$("#min-doc");
   doc$.addEventListener("input",e=>{const t=e.target;
-    if(t.id==="rec-text"){rec.text=t.value;return}
+    if(t.id==="rec-text"){rec.text=t.value;keepRec();return}
     const ai=t.closest(".ai");if(ai)ai.classList.remove("ai"),aiKeys.delete(t.dataset.k||t.dataset.list);
     if(t.dataset.k)current.s[t.dataset.k]=t.value;
     if(t.dataset.list){const rows=current.s[t.dataset.list];if(rows&&rows[+t.dataset.row])rows[+t.dataset.row][t.dataset.sub]=t.value}
@@ -980,7 +984,7 @@
     if(ra){const a=ra.dataset.rec;
       if(a==="start")startRecording();
       if(a==="pause")stopRecording();
-      if(a==="clear"&&(!rec.text||confirm("Clear the transcript?"))){stopRecording();rec.text="";rec.notes="";rec.msg="";renderMinutes()}
+      if(a==="clear"&&(!rec.text||confirm("Clear the transcript?"))){stopRecording();rec.text="";keepRec();rec.notes="";rec.msg="";renderMinutes()}
       if(a==="fill")fillFromRecording();
       return}
     const add=e.target.closest("[data-add]"),del=e.target.closest("[data-del]");
@@ -1002,7 +1006,10 @@
   const MIC='<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path fill="currentColor" d="M12 15a3 3 0 0 0 3-3V6a3 3 0 0 0-6 0v6a3 3 0 0 0 3 3Zm5-3a5 5 0 0 1-10 0H5a7 7 0 0 0 6 6.92V21h2v-2.08A7 7 0 0 0 19 12Z"/></svg>';
   const micBtn=label=>`<button type="button" class="mic" data-mic aria-pressed="false" aria-label="Speak to fill in ${esc(label)}" title="Speak to fill in">${MIC}</button>`;
   const aiKeys=new Set();
-  const rec={open:false,on:false,text:"",notes:"",msg:"",busy:false,sr:null};
+  /* the transcript is kept on this computer (never sent anywhere until Fill in the minutes) so a reload mid-meeting loses nothing */
+  const REC_KEY="lodgenet-rec-"+((window.LODGENET_CLOUD||{}).lodgeId||"demo");
+  const rec={open:false,on:false,text:(()=>{try{return localStorage.getItem(REC_KEY)||""}catch(e){return ""}})(),notes:"",msg:"",busy:false,sr:null};
+  const keepRec=()=>{try{rec.text?localStorage.setItem(REC_KEY,rec.text):localStorage.removeItem(REC_KEY)}catch(e){}};
   let dict=null;
   const addWords=(prev,words,sep)=>prev&&!/\s$/.test(prev)?prev+sep+words:prev+words;
   function micError(ev){
@@ -1024,8 +1031,8 @@
     const btn=!SR?"":rec.on?'<button class="btn line sm" type="button" data-rec="pause">Pause</button>'
       :`<button class="btn sm" type="button" data-rec="start">${rec.text?"Resume listening":"Start listening"}</button>`;
     return `<div class="card rec-panel">
-      <div class="rec-head"><h4>Record the meeting</h4><span class="rec-state${rec.on?" on":""}" id="rec-state">${rec.on?"Listening":SR?"Paused":""}</span></div>
-      <p class="rec-warn"><b>Pause for ritual.</b> Start listening when the lodge turns to business, and pause for the opening and closing, degree work and anything said under obligation. LodgeNet never stores ritual. No audio is kept: only the words below, and they're cleared when you leave the page.</p>
+      <div class="rec-head"><h4>Record the whole meeting</h4><span class="rec-state${rec.on?" on":""}" id="rec-state">${rec.on?"Listening":SR?"Paused":""}</span></div>
+      <p class="rec-warn"><b>Pause for ritual.</b> Start listening when the meeting begins and leave it on until it ends, pausing for the opening and closing, degree work and anything said under obligation. LodgeNet never stores ritual. No audio is kept: only the words below, which stay on this computer until you clear them, so a long meeting isn't lost if the page reloads.</p>
       ${SR?"":'<p class="hint">This browser can\'t turn speech into text. Use Chrome, Edge or Safari, or paste or type your notes below.</p>'}
       <div class="rec-btns">${btn}${rec.text?'<button class="btn line sm" type="button" data-rec="clear">Clear</button>':""}</div>
       <p class="rec-how">${aiState()}</p>
@@ -1042,7 +1049,7 @@
     if(!C||!C.lodgeId)return "In a signed-in lodge account, Claude fills in the short form from this transcript. Here, use the microphones on each box.";
     if(!C.canEdit)return "Only the lodge's officers can have Claude fill in the minutes.";
     if(A.ai===false)return "<b>Claude fill-in isn't switched on for this site yet.</b> You can still record now and fill it in once it is.";
-    return "<b>When you pause, press Fill in the minutes.</b> Claude fills in the empty boxes below and highlights them for you to check.";
+    return "<b>When the meeting ends, press Fill in the minutes.</b> Claude writes a summary of the whole meeting and fills in the empty boxes below, highlighted for you to check. The summary shows in the full write-up and the PDF.";
   }
   function startRecording(){
     if(!SR||rec.on)return;
@@ -1050,7 +1057,7 @@
     const sr=new SR();sr.lang=navigator.language||"en-US";sr.continuous=true;sr.interimResults=true;
     sr.onresult=ev=>{let interim="";
       for(let i=ev.resultIndex;i<ev.results.length;i++){const r=ev.results[i],w=r[0].transcript.trim();if(!w)continue;
-        if(r.isFinal)rec.text=addWords(rec.text,w.charAt(0).toUpperCase()+w.slice(1)+(/[.?!]$/.test(w)?"":"."),"\n");else interim+=w+" "}
+        if(r.isFinal){rec.text=addWords(rec.text,w.charAt(0).toUpperCase()+w.slice(1)+(/[.?!]$/.test(w)?"":"."),"\n");keepRec()}else interim+=w+" "}
       const ta=$("#rec-text");if(ta&&ta.value!==rec.text){ta.value=rec.text;ta.scrollTop=ta.scrollHeight}
       const live=$("#rec-live");if(live)live.textContent=interim};
     sr.onerror=ev=>{if(ev.error==="not-allowed"||ev.error==="service-not-allowed"){micError(ev);stopRecording()}};
@@ -1107,6 +1114,9 @@
           }
           continue;
         }
+        /* the summary is rewritten from the whole recording each time, unless the Secretary has changed it by hand */
+        if(k==="summary.text"&&v&&String(v).trim()&&(!String(current.s[k]||"").trim()||current.s[k]===current.sumAuto)){
+          current.s[k]=current.sumAuto=String(v).trim();n++;aiKeys.add(k);continue}
         if(v==null||String(v).trim()===""||String(current.s[k]||"").trim())continue;
         let val=String(v).trim();
         if(type==="member"){const m=memberByName(val);if(!m)continue;val=String(m.id)}

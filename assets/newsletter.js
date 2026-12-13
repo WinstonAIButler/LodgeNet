@@ -153,6 +153,49 @@ ${ribbonCSS(b)}
     N.issues.push(I);return I;
   }
 
+  /* ---------- From Communications: the Communications tab's write-ups, announcements and calendar, made into sections ----------
+     Each collected section is marked from:"<part>", so collecting again replaces it in place and leaves everything else alone. */
+  const PARTS=[["report","Meeting report"],["edu","Masonic education"],["ann","Announcements"],["sick","Sick & distressed"],["dates","Dates & events"]];
+  const DOW=["Sun","Mon","Tue","Wed","Thu","Fri","Sat"];
+  const pISO=s=>{const m=/^(\d{4})-(\d\d)-(\d\d)/.exec(s||"");return m?new Date(+m[1],+m[2]-1,+m[3]):null};
+  const longD=d=>`${["Sunday","Monday","Tuesday","Wednesday","Thursday","Friday","Saturday"][d.getDay()]}, ${MONTHS[d.getMonth()]} ${d.getDate()}`;
+  function commsData(){const A=window.LodgeNetApp||{},D=window.LodgeNetDash;
+    return {mins:(A.minutes||[]).slice().sort((a,b)=>a.date<b.date?1:-1),events:A.events||[],
+      anns:D&&D.snapshot?(D.snapshot().announcements||[]):[],who:id=>{const m=id&&A.member?A.member(+id):null;return m?m.name:""}}}
+  const issueStart=I=>{const m=/([A-Za-z]+)\s+(\d{4})/.exec(I.when||""),i=m?MONTHS.findIndex(x=>x.toLowerCase()===m[1].toLowerCase()):-1;
+    const n=new Date();return i>=0?new Date(+m[2],i,1):new Date(n.getFullYear(),n.getMonth(),1)};
+  function collect(I,o){
+    const C=commsData(),m=C.mins.find(x=>String(x.id)===String(o.min))||null,v=k=>{const x=m&&m.s&&m.s[k];return Array.isArray(x)?x.filter(r=>r&&Object.values(r).some(Boolean)):String(x||"").trim()},out={};
+    if(o.report&&m){const d=pISO(m.date),sum=v("summary.text"),P=[];
+      if(sum)P.push(sum);else{
+        const tot=v("attend.total"),vis=v("attend.visitors");if(tot)P.push(`${tot} brothers attended${vis&&vis!=="0"?`, including ${vis} visitor${vis==="1"?"":"s"}`:""}.`);
+        ["old.notes","new.notes","mw.notes","ann.notes"].forEach(k=>{const x=v(k);if(x)P.push(x)});
+        const mo=[...(Array.isArray(v("old.motions"))?v("old.motions"):[]),...(Array.isArray(v("new.motions"))?v("new.motions"):[])].filter(r=>r.text&&(!r.result||r.result==="carried"));
+        if(mo.length)P.push(mo.map(r=>`The lodge voted to ${r.text.replace(/\.$/,"")}.`).join(" "));
+        const dg=v("degree.deg"),dc=v("degree.cands");if(dg&&dc)P.push(`The ${dg} degree was conferred on ${dc}. Congratulations, brethren.`);
+        const cw=v("close.wm");if(cw)P.push(`The Worshipful Master ${cw.charAt(0).toLowerCase()+cw.slice(1)}`)}
+      if(P.length)out.report={k:"story",wide:true,h:"From the "+(d?MONTHS[d.getMonth()]:"")+" Stated Communication",body:(d?`*${longD(d)}*\n\n`:"")+P.join("\n\n")}}
+    if(o.edu&&m){const by=C.who(v("edu.by")),tp=v("edu.topic"),n=v("edu.notes");
+      if(by||tp||n)out.edu={k:"story",h:"Masonic Education",body:[(by||tp)&&`${by||"A brother"} presented ${tp?"on "+tp:"the Masonic Education"}.`,n].filter(Boolean).join("\n\n")}}
+    if(o.ann){const since=pISO(o.since)||new Date(0),L=C.anns.filter(a=>a.status==="Posted"&&(!a.d||(pISO(a.d)||new Date())>=since));
+      if(L.length)out.ann={k:"story",wide:L.length>1,h:"Announcements",body:L.map(a=>`**${a.subject||"Notice"}**\n${a.body||""}`.trim()).join("\n\n")}}
+    if(o.sick&&m){const L=v("sick.items");if(Array.isArray(L)&&L.length)out.sick={k:"story",h:"Sick & Distressed",
+      body:"Please keep these brethren and their families in your thoughts:\n\n"+L.map(r=>`**${r.name||""}**${r.note?" – "+r.note:""}`).join("\n")}}
+    if(o.dates){const a=issueStart(I),b=new Date(a.getFullYear(),a.getMonth()+(+o.months||2),1);
+      const L=C.events.map(e=>({e,d:pISO(e.d)})).filter(x=>x.d&&x.d>=a&&x.d<b).sort((x,y)=>x.d-y.d);
+      if(L.length)out.dates={k:"dates",h:"Important Dates & Events",items:L.map(({e,d})=>({d:`${DOW[d.getDay()]}, ${MONTHS[d.getMonth()].slice(0,3)} ${d.getDate()}`,
+        w:[e.t,e.time&&!/not set|to be announced/i.test(e.time)?e.time:""].filter(Boolean).join(" · ")}))}}
+    /* put them in: replace last time's copy where it was, drop the empty sections a new issue starts with, add the rest */
+    const empty=x=>!x.from&&!x.pic&&!String(x.body||"").trim()&&!(x.items||[]).some(i=>i.d||i.w)&&!x.name&&!x.bio&&!x.words&&x.k!=="photo";
+    I.blocks=I.blocks.filter(x=>!empty(x)||x.k==="brother");let n=0;const top=[];
+    for(const [p] of PARTS){if(!o[p])continue;const x=out[p],i=I.blocks.findIndex(z=>z.from===p);
+      if(!x){if(i>=0)I.blocks.splice(i,1);continue}
+      const blk={id:i>=0?I.blocks[i].id:"s-"+uid(),from:p,body:"",...x};n++;
+      if(i>=0)I.blocks[i]={...I.blocks[i],...blk,pic:I.blocks[i].pic};else if(p==="dates")I.blocks.push(blk);else top.push(blk)}
+    I.blocks.unshift(...top);
+    return {n,missing:PARTS.filter(([p])=>o[p]&&!out[p]).map(([,l])=>l)};
+  }
+
   /* ---------- the tab ---------- */
   function mount(box,t,data,o){
     const N=data,s=S(t.id),canEdit=!!o.canEdit,save=o.save;
@@ -164,11 +207,11 @@ ${ribbonCSS(b)}
     box.innerHTML=`<div class="nl" style="--nl-main:${b0.main};--nl-dark:${b0.dark}">
       <div class="nl-barr">
         <select class="nl-pick" aria-label="Issue"></select><span class="nl-sp"></span>
-        ${canEdit?'<button type="button" class="btn line sm" data-look aria-expanded="false">Look</button><button type="button" class="btn line sm" data-new>+ New issue</button>':""}
+        ${canEdit?'<button type="button" class="btn line sm" data-comms aria-expanded="false">From Communications</button><button type="button" class="btn line sm" data-look aria-expanded="false">Look</button><button type="button" class="btn line sm" data-new>+ New issue</button>':""}
         <button type="button" class="btn sm" data-print>Print / Save as PDF</button>
       </div>
       <p class="hint nl-msg" role="status"></p>
-      ${canEdit?'<div class="nl-look" hidden></div>':""}
+      ${canEdit?'<div class="nl-look nl-comms" hidden></div><div class="nl-look" data-lk hidden></div>':""}
       <div class="nl-main">${canEdit?'<div class="nl-ed"></div>':""}<div class="nl-prev" aria-label="Preview"></div></div></div>`;
     const msg=m=>{$(".nl-msg").textContent=m||""};
     let sT=0;const changed=()=>{save();clearTimeout(sT);sT=setTimeout(preview,250)};
@@ -183,6 +226,25 @@ ${ribbonCSS(b)}
     if(canEdit){
       $("[data-new]").addEventListener("click",()=>{const I=newIssue(N);s.sel=I.id;s.open=null;save();draw();msg(`${I.when}, Issue No. ${I.no} started with the same sections as the last issue, emptied for new writing.`)});
       $("[data-look]").addEventListener("click",e=>{s.look=!s.look;e.target.setAttribute("aria-expanded",String(s.look));look()});
+      $("[data-comms]").addEventListener("click",e=>{const P=$(".nl-comms"),open=P.hidden;P.hidden=!open;e.target.setAttribute("aria-expanded",String(open));if(open)commsPanel()});
+    }
+    /* From Communications: pick the write-up and the parts, then build them into this issue */
+    function commsPanel(){
+      const P=$(".nl-comms"),C=commsData(),I=cur();
+      if(!I){P.innerHTML='<p class="hint">Start an issue first (<b>+ New issue</b>), then collect into it.</p>';return}
+      const m0=C.mins[0],prev=C.mins[1];
+      P.innerHTML=`<h4 style="margin:0 0 6px">Build this issue from the Communications tab</h4>
+        <p class="hint" style="margin:0 0 10px">Takes the meeting write-up (its summary when there is one), posted announcements and the calendar, and lays them out as sections of <b>${esc(I.when||"this issue")}</b>. Collecting again updates those sections in place; your own sections are left alone.</p>
+        <div class="nl-cgrid"><div class="field"><label>Meeting write-up</label><select data-cm>${C.mins.length?C.mins.map(x=>{const d=pISO(x.date);return `<option value="${esc(x.id)}">${d?longD(d)+", "+d.getFullYear():esc(x.date)} · ${esc(x.status||"")}${x.s&&x.s["summary.text"]?" · has a summary":""}</option>`}).join(""):'<option value="">No write-ups yet</option>'}</select></div>
+          <div class="field"><label>Announcements posted since</label><input type="date" data-cs value="${esc(prev?prev.date:"")}"></div>
+          <div class="field"><label>Dates for</label><select data-cmo><option value="1">The issue's month</option><option value="2" selected>The issue's month and the next</option><option value="3">Three months</option></select></div></div>
+        <div class="nl-cparts">${PARTS.map(([k,l])=>`<label class="check"><input type="checkbox" data-cp="${k}" checked> ${l}</label>`).join("")}</div>
+        <div class="row-acts" style="margin-top:10px"><button type="button" class="btn sm" data-cgo>Put it in this issue</button></div>`;
+      P.querySelector("[data-cgo]").addEventListener("click",()=>{const o={min:P.querySelector("[data-cm]").value,since:P.querySelector("[data-cs]").value,months:+P.querySelector("[data-cmo]").value};
+        P.querySelectorAll("[data-cp]").forEach(c=>o[c.dataset.cp]=c.checked);
+        const r=collect(I,o);s.open=null;changed();editor();
+        msg(r.n?`Put ${r.n} section${r.n===1?"":"s"} from Communications in this issue: check the writing and move them where you want them.`+(r.missing.length?` Nothing to use for: ${r.missing.join(", ").toLowerCase()}.`:"")
+          :"There was nothing in Communications to use for the parts you picked.")});
     }
 
     /* the ribbon's own settings: logo, background, title and second-line fonts, layout */
@@ -248,7 +310,7 @@ ${ribbonCSS(b)}
 
     /* Look: badge, colors and the name on the masthead */
     function look(){
-      const P=$(".nl-look");if(!P)return;P.hidden=!s.look;if(!s.look)return;
+      const P=$("[data-lk]");if(!P)return;P.hidden=!s.look;if(!s.look)return;
       const b=brand(N),L=N.look;
       P.innerHTML=`<div class="nl-lk"><img src="${esc(b.logo)}" alt="" class="nl-lkimg">
         <div class="field"><label>Name on the masthead</label><input data-l="name" value="${esc(L.name||"")}" placeholder="${esc(b.name)}"></div>
@@ -370,6 +432,8 @@ ${ribbonCSS(b)}
 .nl-sb{display:flex;gap:4px}.nl-sf{padding:4px 10px 12px;display:grid;gap:6px}.nl-two{display:grid;grid-template-columns:1fr 1fr;gap:8px}
 .nl-pf{display:flex;align-items:center;gap:10px;flex-wrap:wrap}.nl-pf img{width:72px;height:56px;object-fit:cover;border-radius:4px}
 .nl-dr{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.4fr) auto;gap:6px;margin-bottom:6px}.nl-adds{display:flex;flex-wrap:wrap;gap:6px}.nl-del{margin-top:10px;color:#b23a26}
+.nl-cgrid{display:grid;grid-template-columns:2fr 1fr 1fr;gap:10px}.nl-cgrid .field{margin:0}.nl-cparts{display:flex;flex-wrap:wrap;gap:6px 16px;margin-top:8px}.nl-cparts .check{display:flex;align-items:center;gap:6px;margin:0}.nl-cparts input{width:auto;margin:0}
+@media(max-width:900px){.nl-cgrid{grid-template-columns:1fr}}
 .nl-look{border:1px solid var(--line,#dde3ea);border-radius:8px;padding:12px;margin-top:10px}.nl-lk{display:flex;flex-wrap:wrap;gap:12px;align-items:end}.nl-lkimg{width:56px;height:56px;object-fit:contain}
 .nl-col input{width:56px;height:34px;padding:2px}.nl-lkh{margin:14px 0 6px}.nl-rthumb{height:44px;max-width:220px;object-fit:cover;border-radius:4px}
 .nl-rprev{overflow:hidden;margin:0 0 10px;border:1px dashed var(--line,#dde3ea)}.nl-rprev .nl-rpg{height:auto;padding:0 48px 2px;transform-origin:top left}

@@ -52,6 +52,7 @@ function schemaFor(fields){
     else if(f.type==="num")s={type:"string",description:f.label+", digits only, or empty"};
     else if(f.type==="money")s={type:"string",description:f.label+", a plain number like 1234.56, or empty"};
     else if(f.type==="member")s={type:"string",description:f.label+", a name from the roll, or empty"};
+    else if(f.key==="summary.text")s={type:"string",description:"A clean summary of the whole meeting's business for the minutes and the lodge newsletter: two to five short paragraphs, past tense, third person, separated by a blank line. Cover what was reported, decided and planned, and coming events mentioned. Leave out ritual, ballot results and anything said in confidence."};
     else s={type:"string",description:f.label};
     properties[prop(f)]=s;
   }
