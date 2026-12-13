@@ -59,7 +59,7 @@
   /* dates & events: space between the date and the details, the date column's width (fixed widths let long dates wrap),
      and the space between one date and the next */
   const dlStyle=x=>{const g=num(x.dgap,4,120,16),w=num(x.dw,80,360,0),r=num(x.drow,2,40,4);
-    return `grid-template-columns:${w?w+"px":"auto"} 1fr;gap:${r}px ${g}px`+(w?";--nl-dwrap:normal":"")};
+    return `grid-template-columns:${w?w+"px":"auto"} 1fr;gap:${r}px ${g}px;align-items:${x.dal==="top"?"baseline":"center"}`+(w?";--nl-dwrap:normal":"")};
   const num=(v,lo,hi,d)=>{v=v===""||v==null?NaN:+v;return v>=lo&&v<=hi?v:d};
   /* the ribbon (the banner across the top of page 1): its own background, logo, fonts and layout */
   function ribbonCSS(b){
@@ -149,7 +149,7 @@ ${ribbonCSS(b)}
   function newIssue(N){
     const last=N.issues[N.issues.length-1];
     const I={id:"i-"+uid(),when:nextWhen(last&&last.when),no:last?(+last.no||N.issues.length)+1:1,title:last?last.title:"Newsletter",sub:last?last.sub:"",
-      blocks:last?last.blocks.map(x=>({id:"s-"+uid(),k:x.k,h:x.h,pb:x.pb,side:x.side,wide:x.wide,ph:x.ph,dgap:x.dgap,drow:x.drow,dw:x.dw,body:"",items:x.k==="dates"?[{d:"",w:""}]:undefined})):[blank("story"),blank("story"),blank("brother"),blank("dates")]};
+      blocks:last?last.blocks.map(x=>({id:"s-"+uid(),k:x.k,h:x.h,pb:x.pb,side:x.side,wide:x.wide,ph:x.ph,dgap:x.dgap,drow:x.drow,dw:x.dw,dal:x.dal,body:"",items:x.k==="dates"?[{d:"",w:""}]:undefined})):[blank("story"),blank("story"),blank("brother"),blank("dates")]};
     N.issues.push(I);return I;
   }
 
@@ -315,6 +315,7 @@ ${ribbonCSS(b)}
       if(x.k==="dates")body=f("h","Heading",x.h)+`<div class="nl-dates-ed">${(x.items||[]).map((r,j)=>`<div class="nl-dr"><input data-d="${j}:d" value="${esc(r.d)}" placeholder="Tue, Jan 12" aria-label="Date"><input data-d="${j}:w" value="${esc(r.w)}" placeholder="What and where" aria-label="What"><button type="button" class="link-btn" data-deldate="${j}" aria-label="Remove this date">×</button></div>`).join("")}<button type="button" class="btn line sm" data-adddate>+ Add a date</button></div>`
         +`<div class="nl-two"><div class="field nl-rng"><label>Space between date and details <output>${num(x.dgap,4,120,16)}px</output></label><input type="range" data-f="dgap" min="4" max="120" value="${num(x.dgap,4,120,16)}"></div>
           <div class="field nl-rng"><label>Space between dates <output>${num(x.drow,2,40,4)}px</output></label><input type="range" data-f="drow" min="2" max="40" value="${num(x.drow,2,40,4)}"></div></div>
+          <div class="field"><label>Date lines up with the details</label><select data-f="dal"><option value="middle"${x.dal!=="top"?" selected":""}>In the middle (even space above and below)</option><option value="top"${x.dal==="top"?" selected":""}>At the top line</option></select></div>
           <div class="field"><label>Date column</label><select data-f="dw">${[["0","As wide as the longest date"],["120","Narrow (long dates wrap)"],["170","Medium"],["220","Wide"],["280","Extra wide"]].map(([v,n])=>`<option value="${v}"${String(num(x.dw,80,360,0))===v?" selected":""}>${n}</option>`).join("")}</select></div>`
         +f("body","Note under the dates",x.body,"area");
       if(x.k==="photo")body=P+H+f("cap","Caption",x.cap)+`<label class="check"><input type="checkbox" data-f="wide"${x.wide?" checked":""}> Full width</label>`;
