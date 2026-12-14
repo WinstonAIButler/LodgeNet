@@ -1282,6 +1282,17 @@ body.bx-dragging #bld-canvas .bx-txt,body.bx-dragging #bld-canvas iframe{pointer
 #set-conn .conn .hint{margin:0}
 
 /* Email tab (assets/email.js) */
+.em-connect{border-top:2px solid var(--blue);margin-bottom:20px}
+.em-connect h4{font-size:18px}
+.em-tiles{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+.em-tile{display:grid;gap:8px;align-content:start;padding:14px;border:1px solid var(--line);background:var(--bg)}
+.em-tile .hint{margin:0}
+.em-tile .btn{justify-self:start}
+.em-tile-h{display:flex;align-items:center;gap:8px}
+.em-tile-h b{flex:1}
+.em-ico{width:22px;height:22px;display:grid;place-items:center;color:var(--fg)}.em-ico svg{width:22px;height:22px}
+.em-tile .btn:disabled{opacity:.45;cursor:not-allowed}
+@media (max-width:900px){.em-tiles{grid-template-columns:1fr}}
 .em-wrap{display:grid;grid-template-columns:minmax(0,1.7fr) minmax(280px,1fr);gap:20px;align-items:start}
 .em-main,.em-side{display:grid;gap:20px;min-width:0}
 .em-compose{border-top:2px solid var(--blue)}
