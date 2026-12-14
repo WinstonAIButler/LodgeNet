@@ -74,21 +74,58 @@
       /* the site can be published only once the plan is paid for, or comped with a plan code */
       sb,paid:!!row.comped||["active","trialing","past_due"].includes(row.billing_status),data:row.data,updatedAt:row.updated_at,email:s.user.email,
       async save(snap){
-        /* officers sent with the open officer form since this page loaded (api/officer-form.js) come in first,
-           so this save doesn't put the older list back over them */
-        const D=window.LodgeNetDistrict;
-        if(D&&D.adopt){try{const {data:cur}=await sb.from("lodges").select("data").eq("id",row.id).single();
-          if(cur&&D.adopt(cur.data)){snap.districtOfficers=D.data();snap.districtFormSent=D.formSent()}
-          snap.districtFormKey=D.formKey();
-          /* set by LodgeNet, not on the dashboard: the lodge's own domain for the officer form */
-          if(cur&&cur.data&&cur.data.districtFormDomain)snap.districtFormDomain=cur.data.districtFormDomain;
-          if(cur&&cur.data&&cur.data.districtFormBrand)snap.districtFormBrand=cur.data.districtFormBrand}catch(e){}}
-        const {data,error}=await sb.from("lodges").update({data:snap}).eq("id",row.id).select("updated_at");
-        if(error)throw error;
-        if(!data||!data.length)throw new Error("this account can't save this lodge");
-        return data[0].updated_at;
+        if(snap===null){const {data,error}=await sb.from("lodges").update({data:null}).eq("id",row.id).select("updated_at");
+          if(error)throw error;if(!data||!data.length)throw new Error("this account can't save this lodge");base=null;return data[0].updated_at}
+        /* someone else may have saved since this page loaded (another officer, another tab, the officer form, or LodgeNet
+           itself). Merge three ways against what this page last had, so only what changed here is written and everything
+           changed elsewhere is kept, instead of this page's older copy going back over it. */
+        for(let tries=0;;tries++){
+          const {data:cur,error:ce}=await sb.from("lodges").select("data,updated_at").eq("id",row.id).single();
+          if(ce)throw ce;
+          /* officers sent with the open officer form since this page loaded (api/officer-form.js) come in first */
+          const D=window.LodgeNetDistrict;
+          if(D&&D.adopt){try{if(D.adopt(cur.data)){snap.districtOfficers=D.data();snap.districtFormSent=D.formSent()}
+            snap.districtFormKey=D.formKey()}catch(e){}}
+          const mine=JSON.parse(JSON.stringify(snap));
+          const kept=[];
+          const out=cur.updated_at===seen||!cur.data?mine:merge3(base,mine,cur.data,"",kept);
+          /* set by LodgeNet, not on the dashboard */
+          if(cur.data&&cur.data.districtFormDomain)out.districtFormDomain=cur.data.districtFormDomain;
+          if(cur.data&&cur.data.districtFormBrand)out.districtFormBrand=cur.data.districtFormBrand;
+          /* write only if nobody saved in between; otherwise go round again with their newer copy */
+          const {data,error}=await sb.from("lodges").update({data:out}).eq("id",row.id).eq("updated_at",cur.updated_at).select("updated_at");
+          if(error)throw error;
+          if(!data||!data.length){if(tries<3)continue;throw new Error("someone else is saving this lodge right now; try again in a moment")}
+          base=mine;seen=data[0].updated_at;
+          if(kept.length)newerNotice(kept);
+          return seen;
+        }
       }};
+    let base=row.data?JSON.parse(JSON.stringify(row.data)):null,seen=row.updated_at;
     return open().then(welcome);
+  }
+  /* three-way merge of a lodge's saved data: base = what this page last loaded or saved, mine = this page now,
+     theirs = the account now. A part only this page changed takes this page's; a part only someone else changed keeps
+     theirs; where both changed, objects merge key by key and anything else (lists, text) takes this page's edit. */
+  const same=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
+  const isObj=v=>v&&typeof v==="object"&&!Array.isArray(v);
+  function merge3(base,mine,theirs,path,kept){
+    if(same(mine,base))return (!same(theirs,base)&&kept.push(path||"data"),theirs);
+    if(same(theirs,base)||same(mine,theirs))return mine;
+    if(!isObj(mine)||!isObj(theirs))return mine;
+    const b=isObj(base)?base:{},out={};
+    new Set([...Object.keys(b),...Object.keys(mine),...Object.keys(theirs)]).forEach(k=>{
+      const v=merge3(b[k],mine[k],theirs[k],path?path+"."+k:k,kept);if(v!==undefined)out[k]=v});
+    return out;
+  }
+  /* kept someone else's newer changes the page isn't showing yet: offer a reload */
+  function newerNotice(paths){
+    if(document.getElementById("ln-newer"))return;
+    const d=document.createElement("div");d.id="ln-newer";d.className="card";d.setAttribute("role","status");
+    d.style.cssText="position:fixed;right:16px;bottom:16px;z-index:300;max-width:360px;box-shadow:0 8px 28px rgba(0,0,0,.2)";
+    d.innerHTML='<b>Someone else updated this lodge.</b><p class="hint" style="margin:0">Your changes are saved and theirs were kept. Reload to see everything.</p><span class="row-acts"><button type="button" class="btn sm">Reload</button><button type="button" class="btn line sm">Later</button></span>';
+    const [r,l]=d.querySelectorAll("button");r.onclick=()=>location.reload();l.onclick=()=>d.remove();
+    document.body.appendChild(d);try{console.info("[LodgeNet] kept newer saved data:",paths)}catch(e){}
   }
   /* straight from /start: say where to begin */
   function welcome(){
