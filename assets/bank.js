@@ -86,27 +86,40 @@
 
   function render(){
     const st=state(),box=$("#p-bank"),t=T();
-    const test=AUTH&&AUTH.plaidEnv==="sandbox"?' <span class="pill warn">Test mode</span>':"";
+    const n=items?items.length:0;
+    const badge=st==="off"?'<span class="pill">Being set up</span>':st==="demo"?'<span class="pill">Sign in to use</span>':
+      n?`<span class="pill ok">${n} connected</span>`:"";
+    const test=st==="on"&&AUTH&&AUTH.plaidEnv==="sandbox"?' <span class="pill warn">Test mode</span>':"";
+    /* how it works: always shown until a bank is connected, so the area makes sense before Plaid is switched on */
+    const steps=`<ol class="bank-steps">
+        <li><b>Connect the lodge's bank</b><span>Sign in through Plaid's secure window. LodgeNet never sees the password.</span></li>
+        <li><b>See balances</b><span>Every account's balance, right here on Treasury.</span></li>
+        <li><b>Import transactions</b><span>Posted deposits and payments go into the ledger. Pick the fund for each one.</span></li></ol>`;
+    const note=st==="off"?"Bank connections are being switched on for LodgeNet. Until then, record entries by hand in the ledger below.":
+      st==="demo"?"Sign in to your lodge to connect its bank account.":st==="member"?"The lodge's officers can connect its bank account here.":"";
     let body="";
-    if(st==="demo")body='<p class="hint">Sign in to your lodge to connect its bank account. Treasury then shows balances and brings in transactions for you.</p>';
-    else if(st==="off")body='<p class="hint">Bank connections aren\'t switched on for LodgeNet yet. Until they are, record entries by hand below.</p>';
-    else if(st==="member")body='<p class="hint">The lodge\'s officers can connect its bank account here.</p>';
+    if(st!=="on")body=`${steps}<div class="row-acts"><button type="button" class="btn sm" disabled>Connect a bank account</button></div><p class="hint">${note}</p>`;
     else{
       if(items===null&&!loading)load();
-      const list=items===null?'<p class="hint">Looking up the lodge\'s banks…</p>':items.length?items.map(it=>`<div class="bank-item">
+      const total=(items||[]).reduce((s,it)=>s+it.accounts.reduce((x,a)=>x+(t.bank.skip[a.id]||a.current==null?0:(/credit|loan/.test(a.type)?-a.current:+a.current)),0),0);
+      const list=items===null?'<p class="hint">Looking up the lodge\'s banks…</p>':n?items.map(it=>`<div class="bank-item">
           <div class="row-sp"><b>${esc(it.institution)}</b><span class="row-acts">${it.relogin?`<button type="button" class="btn sm" data-bank-re="${esc(it.item_id)}"${busy?" disabled":""}>Reconnect</button>`:""}<button type="button" class="btn line sm" data-bank-off="${esc(it.item_id)}"${busy?" disabled":""}>Disconnect</button></span></div>
           ${it.error?`<p class="hint"><span class="pill warn">Needs attention</span> ${esc(it.error)}</p>`:""}
           ${it.accounts.map(a=>`<div class="bank-acct"><label class="check"><input type="checkbox" data-bank-acct="${esc(a.id)}"${t.bank.skip[a.id]?"":" checked"}> ${esc(a.name)}${a.mask?" ••"+esc(a.mask):""}</label>
             <span class="hint">${esc(a.subtype||a.type)}</span><b class="num">${usd(a.current)}</b></div>`).join("")}
-        </div>`).join(""):'<p class="hint">No bank connected yet.</p>';
-      body=`${list}
-        <div class="row-acts"><button type="button" class="btn sm" data-bank-go${busy?" disabled":""}>${busy==="connect"?"Connecting…":items&&items.length?"Connect another bank":"Connect a bank account"}</button>
-          ${items&&items.length?`<button type="button" class="btn line sm" data-bank-sync${busy?" disabled":""}>${busy==="sync"?"Importing…":"Import transactions"}</button>`:""}
+        </div>`).join(""):steps;
+      body=`${n?`<div class="bank-total"><span class="hint">Total in ticked accounts</span><b class="num">${usd(total)}</b></div>`:""}${list}
+        <div class="row-acts"><button type="button" class="btn sm" data-bank-go${busy?" disabled":""}>${busy==="connect"?"Connecting…":n?"Connect another bank":"Connect a bank account"}</button>
+          ${n?`<button type="button" class="btn line sm" data-bank-sync${busy?" disabled":""}>${busy==="sync"?"Importing…":"Import transactions"}</button>`:""}
           ${t.bank.last?`<span class="hint">Last imported ${esc(stamp(t.bank.last))}</span>`:""}</div>
-        <p class="hint">Read-only: LodgeNet sees balances and transactions, and can never move money. Untick an account to leave it out of the ledger.</p>
-        ${items&&items.length&&!t.ledger.some(x=>!x.bank)?'<p class="hint">Tip: add an "Opening balance" entry in the ledger below (Money in, the bank balance on the day before the first imported transaction) so the ledger balance matches the bank.</p>':""}`;
+        ${n?'<p class="hint">Untick an account to leave it out of the ledger.</p>':""}
+        ${n&&!t.ledger.some(x=>!x.bank)?'<p class="hint">Tip: add an "Opening balance" entry in the ledger below (Money in, the bank balance on the day before the first imported transaction) so the ledger balance matches the bank.</p>':""}`;
     }
-    box.innerHTML=`<div class="card bank-card"><h4>Bank accounts${test}</h4>${body}${msg?`<p class="hint" role="status"${msgErr?' style="color:var(--warn)"':""}>${esc(msg)}</p>`:""}</div>`;
+    box.innerHTML=`<div class="card bank-card">
+      <div class="row-sp bank-head"><div><h4>Bank accounts${test}</h4><span class="hint">Connected through Plaid</span></div>${badge}</div>
+      ${body}
+      <p class="hint bank-safe">Read-only: LodgeNet sees balances and transactions and can never move money. Bank logins stay with Plaid.</p>
+      ${msg?`<p class="hint" role="status"${msgErr?' style="color:var(--warn)"':""}>${esc(msg)}</p>`:""}</div>`;
     /* Settings → Bank & payments */
     const sb=$("#set-bank"),go=$("#set-bank-go");
     if(sb){const n=(items||[]).length;
