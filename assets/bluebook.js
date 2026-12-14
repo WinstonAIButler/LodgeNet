@@ -68,6 +68,8 @@
     return out;
   }
   /* everything on the calendar for one month: {day: [labels]} */
+  /* a page's organization prints in the calendar by its full name ("Loris Lodge No. 205"), the page's title on one line */
+  const fullOf=p=>String(p.title||"").split("\n").map(s=>s.trim()).filter(Boolean).join(" ")||p.label||"";
   function monthItems(B,y,m){
     const out={},put=(d,l)=>{if(!l)return;(out[d]=out[d]||[]).includes(l)||out[d].push(l)};
     /* the Event Calendar's reader knows "(dark July and August)" and "(1st Friday in December)"; this file's own is the fallback */
@@ -81,9 +83,9 @@
     const same=(l,o)=>{const n=(String(l).match(/\d+/)||[])[0],no=(String(o.name).match(/No\.\s*(\d+)/)||[])[1];
       if(n&&no)return n===no;return String(l).split(/[^A-Za-z]+/).some(w=>w.length>=4&&new RegExp("\\b"+w+"\\b","i").test(o.name))};
     for(const r of B.repeat||[])days(r.rule).forEach(d=>{const hit=live&&cal.find(c=>c[0]===d&&c[2]&&same(r.label,c[2]));
-      if(hit){if(!hit[3])hit[1]=r.label}else more.push([d,r.label])});
+      if(!hit)more.push([d,r.label])});
     cal.forEach(([d,l])=>put(d,l));
-    for(const p of B.pages)if(p.k==="body"&&p.label&&p.cal!==false&&!(live&&p.dist))days(p.meets).forEach(d=>put(d,p.label));
+    for(const p of B.pages)if(p.k==="body"&&(p.title||p.label)&&p.cal!==false&&!(live&&p.dist))days(p.meets).forEach(d=>put(d,fullOf(p)));
     more.forEach(([d,l])=>put(d,l));
     for(const e of B.dates||[]){const d=new Date(e.date+"T12:00");if(!isNaN(d)&&d.getFullYear()===y&&d.getMonth()===m)put(d.getDate(),e.label)}
     return out;
@@ -294,16 +296,32 @@
       doc.setLineWidth(.8);line(gx,top,gx+gw,top);line(gx,top+hh,gx+gw,top+hh);
       for(let w=0;w<=weeks;w++)line(gx,top+hh+ch*w,gx+gw,top+hh+ch*w);
       for(let i=0;i<=7;i++)line(gx+cw*i,top,gx+cw*i,top+hh+ch*weeks);
+      /* each organization by its full name, wrapped onto more lines rather than cut ("Jordanville Lodge" / "No. 297",
+         never a bare "297"). One type size for the whole month, the largest at which every day's names fit inside their
+         box; only when a pocket-size book's busiest day still can't hold them does a name there lose its trailing
+         description (", Knights Templar", "(Omar Shriners unit)"). The name and its number always print. */
+      const W=cw-6,IND=2,cap=(sz,lead)=>Math.floor((ch-11)/(sz+lead))+1;   /* lines a box holds: the first on the number's baseline */
+      /* the day's number sits top right; the first name starts beside it when it is short enough, else on the line below */
+      const numW=d=>{doc.setFont("helvetica","bold");doc.setFontSize(7.5);const w=doc.getTextWidth(String(d))+4;return w};
+      const brief=s=>/No\.\s*\d/.test(s)?s.replace(/\s*\([^)]*\)\s*$/,"").replace(/(No\.\s*\d+[A-Z]?),.*$/,"$1"):s.replace(/\s*\([^)]*\)\s*$/,"");
+      const wrap=it=>{const L=doc.splitTextToSize(it.replace(/\b(No\.|RAM|OES|KT) (?=\d)/g,"$1\u00a0"),W);
+        const out=[L[0]].concat(L.length>1?doc.splitTextToSize(L.slice(1).join(" "),W-IND):[]);
+        return out.map(s=>s.replace(/\u00a0/g," "))};
+      const fits=(it,lead,sz)=>{if(!it.split(/\s+/).every(x=>doc.getTextWidth(x)<=W-IND))return null;const L=wrap(it);return L.every((l,k)=>doc.getTextWidth(l)<=W-(k?IND:0))?L:null};
+      const cell=(d,sz,lead)=>{doc.setFont("helvetica","normal");doc.setFontSize(sz);let rows=[];for(const it0 of (items[d]||[]).map(pdfText)){let L=fits(it0,lead,sz);if(!L||rows.length+L.length>cap(sz,lead)-1){const b=fits(brief(it0),lead,sz);if(b)L=b}
+          if(!L)return null;rows=rows.concat(L.map((l,k)=>[l,k>0]))}
+        const nw=numW(d);doc.setFont("helvetica","normal");doc.setFontSize(sz);
+        if(!rows.length||doc.getTextWidth(rows[0][0])>W-nw)rows.unshift(["",false]);
+        return rows.length<=cap(sz,lead)?rows:null};
+      let SZ=7.2,LEAD=1.2;
+      size:for(const lead of [1.2,.5])for(let sz=7.2;sz>=3.9;sz-=.2){doc.setFont("helvetica","normal");doc.setFontSize(sz);
+        let ok=true;for(let d=1;d<=len&&ok;d++)if(!cell(d,sz,lead))ok=false;if(ok){SZ=sz;LEAD=lead;break size}SZ=sz;LEAD=lead}
+      doc.setFont("helvetica","normal");doc.setFontSize(SZ);
       for(let d=1;d<=len;d++){
         const c=(first+d-1)%7,w=Math.floor((first+d-1)/7),x=gx+cw*c,y=top+hh+ch*w;
         text(String(d),x+cw-3,y+9,"right",7.5,true);
-        /* a day's items share lines, "40 & 297", as far as the cell is wide */
-        let sz=7.2,L=[];
-        for(;sz>=5;sz-=.4){doc.setFont("helvetica","normal");doc.setFontSize(sz);L=[];
-          for(const it of (items[d]||[]).map(pdfText)){const last=L[L.length-1],j=last&&last+" & "+it;
-            if(j&&doc.getTextWidth(j)<=cw-6)L[L.length-1]=j;else L.push(it)}
-          if(L.length*(sz+1.5)<=ch-10)break}
-        L.forEach((l,j)=>text(doc.splitTextToSize(l,cw-6)[0],x+3,y+10+(j+1)*(sz+1.5),"left",sz));
+        doc.setFont("helvetica","normal");doc.setFontSize(SZ);const rows=cell(d,SZ,LEAD)||[["",false]].concat(...(items[d]||[]).map(pdfText).map(it=>wrap(brief(it)).map((l,k)=>[l,k>0])));
+        rows.slice(0,cap(SZ,LEAD)).forEach(([l,ind],j)=>l&&text(l,x+3+(ind?IND:0),y+9+j*(SZ+LEAD),"left",SZ));
       }
     }
   };

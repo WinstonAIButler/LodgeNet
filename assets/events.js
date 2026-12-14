@@ -66,13 +66,9 @@
 
   /* ---------- where the dates come from ---------- */
   const orgs=()=>{const X=window.LodgeNetDistrict;return X&&X.orgs&&X.has&&X.has()?X.orgs():[]};
-  function shortOf(o){
-    const n=(String(o.name).match(/No\.\s*(\d+)/)||[])[1],nm=String(o.name);
-    if(n){if(o.k==="blue")return n;
-      if(/chapter/i.test(nm)&&o.k==="york")return "RAM "+n;if(/council/i.test(nm))return "R&SM "+n;if(/commandery/i.test(nm))return "KT "+n;
-      if(o.k==="oes")return "OES "+n;if(/court/i.test(nm))return "Amaranth "+n;return n}
-    return nm.replace(/,.*$/,"").replace(/\(.*\)/,"").replace(/\b(Lodge|Club|Chapter|Memorial|Order of|for Girls)\b/gi,"").replace(/\s+/g," ").trim().split(" ")
-      .reduce((w,x)=>w.length<2||w[w.length-1]==="&"||x==="&"?w.concat(x):w,[]).join(" ")}
+  /* Every calendar (this tab, the Blue Book, the newsletter) names each organization in full: "Loris Lodge No. 205",
+     never "205". The name is the District tab's; nothing shortens it. */
+  function shortOf(o){return String(o&&o.name||"").replace(/\s+/g," ").trim()}
   const lodgeEvents=()=>{const A=window.LodgeNetApp;return A&&Array.isArray(A.events)?A.events:[]};
   const norm=E=>{E.events=Array.isArray(E.events)?E.events:[];["off","short","skip"].forEach(k=>{E[k]=E[k]&&typeof E[k]==="object"?E[k]:{}});return E};
 
@@ -84,12 +80,12 @@
   function monthAll(E,y,m){
     const out={},put=(d,x)=>(out[d]=out[d]||[]).push(x);
     for(const o of orgs()){if(E.off[o.id])continue;const sk=E.skip[o.id]||[],mt=meetsOf(o);
-      meetDays(parseMeets(mt),y,m).forEach(d=>{if(!sk.includes(iso(y,m,d)))put(d,{t:o.name,short:E.short[o.id]||shortOf(o),kind:o.kind,color:COLORS[o.k]||COLORS.other,
+      meetDays(parseMeets(mt),y,m).forEach(d=>{if(!sk.includes(iso(y,m,d)))put(d,{t:o.name,short:shortOf(o),kind:o.kind,color:COLORS[o.k]||COLORS.other,
         time:timeOf(mt),where:o.hall||o.where||"",addr:o.where||"",src:"org",id:o.id,o})})}
     if(E.lodge!==false)for(const e of lodgeEvents()){const d=parseISO(e.d);
       if(d&&d.getFullYear()===y&&d.getMonth()===m)put(d.getDate(),{t:e.t||"Lodge event",short:e.t||"",kind:"Our lodge (Calendar)",color:COLORS.lodge,time:e.time||"",where:e.where||"",src:"lodge"})}
     for(const e of E.events){const c=CAT[e.cat]||CAT.other;
-      eventDays(e,y,m).forEach(d=>put(d,{t:e.title||"Event",short:e.short||e.title||"",kind:c.n,color:c.c,time:e.time||"",end:e.end||"",where:e.where||"",src:"added",id:e.id,e}))}
+      eventDays(e,y,m).forEach(d=>put(d,{t:e.title||"Event",short:e.title||"",kind:c.n,color:c.c,time:e.time||"",end:e.end||"",where:e.where||"",src:"added",id:e.id,e}))}
     Object.values(out).forEach(L=>L.sort((a,b)=>minutes(a.time)-minutes(b.time)));
     return out}
 
@@ -100,8 +96,7 @@
     return tab?norm((tab.c=tab.c||{}).events=tab.c.events||{}):null}
   /* The linked Blue Book prints exactly what this calendar shows, so it is always up to date with it: every organization
      on its days (minus ones left off or called off), the lodge's own events, and added events. An organization with its
-     own page in the book prints by that page's "On the calendar as" name unless a short name is set here; a page with
-     "on the calendar" turned off keeps it off. */
+     own page in the book prints by its full name too; a page with "on the calendar" turned off keeps it off. */
   const linked=B=>!!(B&&B.events&&sourceFor(B));
   /* [day, label, organization, label fixed by the lodge] — the lodge's own Communications calendar stays out of the
      book, as it always has (its meetings are already there as the lodge's organization) */
@@ -110,8 +105,8 @@
     (B.pages||[]).forEach(p=>{if(p.k==="body"&&p.dist)pg[p.dist]=p});
     const all=monthAll(E,y,m);
     Object.keys(all).map(Number).sort((a,b)=>a-b).forEach(d=>all[d].forEach(x=>{
-      if(x.src==="org"){const p=pg[x.id];if(p&&p.cal===false)return;const fix=E.short[x.id]||(p&&p.label);out.push([d,fix||shortOf(x.o),x.o,!!fix])}
-      else if(x.src==="added"&&x.e&&x.e.book!==false)out.push([d,x.e.short||x.e.title||"",null,true])}));
+      if(x.src==="org"){const p=pg[x.id];if(p&&p.cal===false)return;out.push([d,shortOf(x.o),x.o,true])}
+      else if(x.src==="added"&&x.e&&x.e.book!==false)out.push([d,x.e.title||"",null,true])}));
     return out.filter(x=>x[1])}
   const bookTabs=()=>{const T=window.LodgeNetTabs&&window.LodgeNetTabs.data?window.LodgeNetTabs.data():[];
     return T.filter(t=>t&&t.layout==="bluebook"&&t.c&&t.c.bluebook&&Array.isArray(t.c.bluebook.pages))};
@@ -256,7 +251,7 @@
         <div class="field"><label>Kind</label><select name="cat">${CATS.map(([k,n])=>`<option value="${k}"${(e.cat||"lodge")===k?" selected":""}>${n}</option>`).join("")}</select></div>
         <div class="field"><label>Where</label><input name="where" maxlength="140" value="${esc(e.where)}"></div>
         <div class="field"><label>Notes</label><textarea name="notes" rows="3" maxlength="1000">${esc(e.notes)}</textarea></div>
-        <label class="check"><input type="checkbox" name="book"${e.book===false?"":" checked"}> On the Blue Book calendar, as <input name="short" maxlength="24" value="${esc(e.short)}" placeholder="short name" class="ev-short"></label>
+        <label class="check"><input type="checkbox" name="book"${e.book===false?"":" checked"}> On the Blue Book calendar</label>
         <div class="ev-acts"><button class="btn sm">${isNew?"Add event":"Save"}</button><button type="button" class="btn line sm" data-cancel>Cancel</button></div></form>`;
       const f=A.querySelector("form");
       f.rep.addEventListener("change",()=>{A.querySelector("[data-until]").hidden=!f.rep.value});
@@ -285,14 +280,12 @@
     /* which organizations show, their Blue Book names, and days called off */
     function names(){
       const el=$(".ev-nl");if(!el)return;const L=orgs();
-      el.innerHTML=L.length?`<p class="hint">Untick an organization to leave it off this calendar and the Blue Book. The short name is what prints in the Blue Book's calendar boxes.</p>
+      el.innerHTML=L.length?`<p class="hint">Untick an organization to leave it off this calendar and the Blue Book. Every calendar prints each one by its full name.</p>
         <label class="check"><input type="checkbox" data-lodge${E.lodge!==false?" checked":""}> Our lodge's own events (the Calendar under Communications)</label>
         <div class="ev-nlist">${L.map(x=>{const r=parseMeets(x.meets),sk=E.skip[x.id]||[];return `<div class="ev-nr"><label class="check"><input type="checkbox" data-on="${esc(x.id)}"${E.off[x.id]?"":" checked"}> <i style="background:${COLORS[x.k]||COLORS.other}"></i>${esc(x.name)}</label>
-          <span class="hint">${esc(x.meets||"No meeting day")}${r?"":" · not a regular day: add it as an event"}${sk.length?`<br>Not meeting: ${sk.map(d=>`${esc(d)} <button type="button" class="link-btn" data-unskip="${esc(x.id)}|${esc(d)}">undo</button>`).join(", ")}`:""}</span>
-          <input data-short="${esc(x.id)}" value="${esc(E.short[x.id]||"")}" placeholder="${esc(shortOf(x))}" maxlength="24" aria-label="${esc(x.name)} in the Blue Book"></div>`}).join("")}</div>`
+          <span class="hint">${esc(x.meets||"No meeting day")}${r?"":" · not a regular day: add it as an event"}${sk.length?`<br>Not meeting: ${sk.map(d=>`${esc(d)} <button type="button" class="link-btn" data-unskip="${esc(x.id)}|${esc(d)}">undo</button>`).join(", ")}`:""}</span></div>`}).join("")}</div>`
         :'<p class="hint">Pick your district on the District tab to fill this calendar with its organizations.</p>';
       el.querySelectorAll("[data-on]").forEach(c=>c.addEventListener("change",()=>{if(c.checked)delete E.off[c.dataset.on];else E.off[c.dataset.on]=true;save();keys();body();side()}));
-      el.querySelectorAll("[data-short]").forEach(c=>c.addEventListener("input",()=>{const v=c.value.trim();if(v)E.short[c.dataset.short]=v;else delete E.short[c.dataset.short];save();body()}));
       el.querySelectorAll("[data-unskip]").forEach(b=>b.addEventListener("click",()=>{const [id,d]=b.dataset.unskip.split("|");E.skip[id]=(E.skip[id]||[]).filter(x=>x!==d);if(!E.skip[id].length)delete E.skip[id];changed()}));
       const lg=el.querySelector("[data-lodge]");if(lg)lg.addEventListener("change",()=>{E.lodge=lg.checked;save();keys();body();side()});
     }
