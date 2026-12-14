@@ -1280,3 +1280,36 @@ body.bx-dragging #bld-canvas .bx-txt,body.bx-dragging #bld-canvas iframe{pointer
 #set-conn{display:grid;gap:14px}
 #set-conn .conn{display:grid;gap:6px}
 #set-conn .conn .hint{margin:0}
+
+/* Email tab (assets/email.js) */
+.em-wrap{display:grid;grid-template-columns:minmax(0,1.7fr) minmax(280px,1fr);gap:20px;align-items:start}
+.em-main,.em-side{display:grid;gap:20px;min-width:0}
+.em-compose{border-top:2px solid var(--blue)}
+.em-compose h4{font-size:18px}
+.em-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.em-grid .field,.em-compose .field{margin:0}
+.em-compose textarea{font-family:var(--body);font-size:15px;line-height:1.5}
+.em-seg{display:inline-flex;border:1px solid var(--line)}
+.em-seg button{border:0;background:none;color:var(--muted);font:600 13px/1 var(--body);padding:9px 12px;cursor:pointer}
+.em-seg button+button{border-left:1px solid var(--line)}
+.em-seg button[aria-pressed="true"]{background:var(--blue);color:var(--blue-ink)}
+.em-ai{display:flex;gap:8px}.em-ai input{flex:1;min-width:0}
+.em-chips{display:flex;flex-wrap:wrap;gap:6px;align-items:center;font-size:13px}
+.em-chip{border:1px solid var(--line);background:var(--surface);color:var(--fg);font:600 12px/1 var(--body);padding:6px 9px;cursor:pointer}
+.em-chip:hover{border-color:var(--blue)}
+.em-pv summary{cursor:pointer;font-weight:600;font-size:14px;margin-bottom:8px}
+.em-prev{border:1px solid var(--line);background:#fff;color:#1d2433}
+.em-prev-h{padding:10px 14px;border-bottom:1px solid #e6e2d8;font-size:13px;line-height:1.7;background:#faf8f3}
+.em-prev-h .hint{display:inline-block;width:56px;color:#6b7280}
+.em-prev-b{padding:16px 18px;font:15px/1.55 Georgia,"Times New Roman",serif;max-height:420px;overflow:auto}
+.em-prev-b p{margin:0 0 12px}
+.em-prev-f{margin-top:18px!important;padding-top:10px;border-top:1px solid #e6e2d8;font:12px/1.5 Arial,sans-serif;color:#6b7280}
+.em-acct{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:8px 0;border-bottom:1px solid var(--line);font-size:14px}
+.em-acct > span{min-width:0;overflow-wrap:anywhere}
+.em-lf{display:grid;gap:10px;margin-top:6px}
+.em-lf .field{margin:0}
+.em-outs{display:grid;gap:4px;max-height:220px;overflow:auto;font-size:13px}
+.em-row{padding:6px 0;border-bottom:1px solid var(--line);font-size:14px}
+.em-row > span:first-child{min-width:0;overflow-wrap:anywhere}
+@media (max-width:1000px){.em-wrap{grid-template-columns:1fr}}
+@media (max-width:640px){.em-grid{grid-template-columns:1fr}.em-ai{flex-direction:column}}
