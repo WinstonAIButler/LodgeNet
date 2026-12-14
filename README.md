@@ -135,3 +135,19 @@ The page calls `api/jarvis.mjs`; the engine is `api/_jarvis-core.mjs`, an identi
 - `JARVIS_STRIPE_KEY`: a restricted Stripe key with Read on Balance, Charges, Subscriptions and Invoices. Without it, Jarvis reads with the same key as billing (`STRIPE_SECRET_KEY`, or the one saved in the owner's hub).
 - `GITHUB_TOKEN`: a fine-grained token with read-only Contents, Pull requests and Deployments on this repo.
 - `JARVIS_MODEL` (optional): default `claude-sonnet-5-5`.
+
+## Email tab
+
+`assets/email.js` (server `api/mail.js`, tables in `supabase/email.sql`). Officers email members, sponsors, sponsor prospects, monthly donors and their own pasted lists. Each email is filled in per person (`{{first_name}}`, `{{name}}`, `{{lodge}}`, `{{business}}`, `{{level}}`, `{{amount}}`). There's a preview, Send a test to me, drafts, a sent log, and Claude can write a draft.
+
+Two ways to send:
+- **The lodge's own Gmail or Outlook** (Connect Gmail / Connect Outlook, OAuth): sends from their real address and keeps a copy in Sent. Daily caps: `MAIL_CAP_GOOGLE` 400, `MAIL_CAP_MICROSOFT` 250.
+- **LodgeNet mail** (Resend), for lists: from the lodge's name at `MAIL_FROM`, with replies going to the lodge. It adds an Unsubscribe link and List-Unsubscribe headers and skips people who unsubscribed. Cap: `MAIL_CAP_LIST` 1000 a lodge a day.
+
+Setup:
+1. Run `supabase/email.sql`.
+2. `MAIL_SECRET`: a long random string. It signs unsubscribe/OAuth links and encrypts mailbox tokens. Don't change it once mailboxes are connected.
+3. Gmail: Google Cloud console → new project → enable the **Gmail API** → OAuth consent screen (External, scopes `openid email profile gmail.send`) → Credentials → OAuth client (Web), redirect URI `https://www.lodgenet.app/api/mail`. Set `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`. Until Google verifies the app, only test users added on the consent screen can connect (up to 100).
+4. Outlook: Microsoft Entra admin center → App registrations → New (accounts in any org directory and personal Microsoft accounts), Web redirect `https://www.lodgenet.app/api/mail` → API permissions: Microsoft Graph delegated `Mail.Send`, `User.Read`, `offline_access`, `openid`, `email` → Certificates & secrets → new client secret. Set `MICROSOFT_CLIENT_ID`, `MICROSOFT_CLIENT_SECRET`.
+5. LodgeNet mail: Resend → add and verify a sending domain (e.g. `mail.lodgenet.app`: DNS records in Vercel) → API key. Set `RESEND_API_KEY`, and set `MAIL_FROM` (e.g. `lodges@mail.lodgenet.app`).
+Each part switches on by itself once its variables are set. Until then the tab still works for writing lists and drafts.

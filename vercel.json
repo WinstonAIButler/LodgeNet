@@ -3,7 +3,12 @@
   "redirects": [
     {
       "source": "/",
-      "has": [{"type": "host", "value": "thebluebook.club"}],
+      "has": [
+        {
+          "type": "host",
+          "value": "thebluebook.club"
+        }
+      ],
       "destination": "/officer-form",
       "permanent": false
     },
@@ -88,6 +93,9 @@
     },
     "api/domains.js": {
       "maxDuration": 120
+    },
+    "api/mail.js": {
+      "maxDuration": 60
     }
   },
   "crons": [

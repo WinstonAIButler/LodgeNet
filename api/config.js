@@ -13,5 +13,7 @@ module.exports=(req,res)=>{
   /* ai: api/minutes.js can have Claude fill in the minutes from a recorded meeting */
   /* plaid: api/plaid.js can connect bank accounts to Treasury */
   const plaid=!!(e.PLAID_CLIENT_ID&&e.PLAID_SECRET&&billing);
-  res.end(JSON.stringify(url&&key?{url,key,billing,ai:!!require("./_anthropic")(),plaid,plaidEnv:plaid?(/^prod/i.test(e.PLAID_ENV||"")?"production":"sandbox"):undefined}:{}));
+  /* mail: api/mail.js can send from Gmail, Outlook or LodgeNet mail (the Email tab asks api/mail.js for the details) */
+  const mail=!!(billing&&((e.GOOGLE_CLIENT_ID&&e.GOOGLE_CLIENT_SECRET)||(e.MICROSOFT_CLIENT_ID&&e.MICROSOFT_CLIENT_SECRET)||(e.RESEND_API_KEY&&e.MAIL_FROM)));
+  res.end(JSON.stringify(url&&key?{url,key,billing,ai:!!require("./_anthropic")(),plaid,mail,plaidEnv:plaid?(/^prod/i.test(e.PLAID_ENV||"")?"production":"sandbox"):undefined}:{}));
 };

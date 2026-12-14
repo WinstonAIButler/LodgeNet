@@ -40,6 +40,7 @@
           <a class="nav-i" href="#website" data-sec="website"><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="7.5"/><path d="M2.5 10h15M10 2.5c2.2 2.3 2.2 12.7 0 15M10 2.5c-2.2 2.3-2.2 12.7 0 15"/></svg><span>Website</span></a>
           <a class="nav-i" href="#members" data-sec="members"><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="7.5" cy="7" r="3"/><path d="M2 17c.6-3 2.8-4.5 5.5-4.5S12.4 14 13 17"/><circle cx="14" cy="6.5" r="2.3"/><path d="M14.5 11.5c1.9.3 3.1 1.7 3.5 4"/></svg><span>Members</span></a>
           <a class="nav-i" href="#communications" data-sec="communications"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3 4.5h14v9H8l-4 3v-3H3z"/><path d="M6.5 8h7M6.5 10.5h4.5"/></svg><span>Communications</span></a>
+          <a class="nav-i" href="#email" data-sec="email"><svg viewBox="0 0 20 20" aria-hidden="true"><rect x="2.5" y="4.5" width="15" height="11" rx="1.5"/><path d="M3 5.5l7 5.5 7-5.5"/></svg><span>Email</span></a>
           <a class="nav-i" href="#events" data-sec="events"><svg viewBox="0 0 20 20" aria-hidden="true"><rect x="2.5" y="4" width="15" height="13" rx="1.5"/><path d="M2.5 8h15M6.5 2.5v3M13.5 2.5v3M6 11h2M9 11h2M12 11h2M6 14h2M9 14h2"/></svg><span>Event Calendar</span></a>
           <a class="nav-i" href="#treasury" data-sec="treasury"><svg viewBox="0 0 20 20" aria-hidden="true"><rect x="2.5" y="5" width="15" height="11" rx="1.5"/><path d="M2.5 8.5h15M13 12.5h2"/><path d="M5 5V3.5h10V5"/></svg><span>Treasury</span></a>
           <a class="nav-i" href="#fundraiser" data-sec="fundraiser"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 16.5s-6.5-3.8-6.5-8.3A3.4 3.4 0 0 1 10 6.3a3.4 3.4 0 0 1 6.5 1.9c0 4.5-6.5 8.3-6.5 8.3z"/></svg><span>Fundraiser</span></a>
@@ -272,6 +273,7 @@
 
     <section class="sec" data-sec="treasury" hidden><div class="panel" id="p-bank"></div><div class="panel" id="p-treas"></div></section>
     <section class="sec" data-sec="fundraiser" hidden><div class="panel" id="p-fund"></div></section>
+    <section class="sec" data-sec="email" hidden><div class="panel" id="p-email"></div></section>
     <section class="sec" data-sec="donations" hidden><div class="panel" id="p-don" style="display:grid;gap:16px"></div></section>
     <section class="sec" data-sec="qrcodes" hidden>
       <div class="panel" id="qr-box">
@@ -450,6 +452,6 @@
   window.LODGE=Object.assign(blank,SEEDS[m[1]]||{},{slug:m[1],fromAccount:true});
 })();
 </script>
-<script src="/assets/auth.js" data-app="/assets/vendor/qrcode.min.js /assets/org.js /assets/site-render.js /assets/zeffy.js /assets/demo.js /assets/site-builder.js /assets/site-qr.js /assets/booklet.js /assets/bluebook.js /assets/events.js /assets/newsletter.js /assets/custom-tabs.js /assets/districts.js /assets/district.js /assets/domains.js /assets/dash.js /assets/bank.js"></script>
+<script src="/assets/auth.js" data-app="/assets/vendor/qrcode.min.js /assets/org.js /assets/site-render.js /assets/zeffy.js /assets/demo.js /assets/site-builder.js /assets/site-qr.js /assets/booklet.js /assets/bluebook.js /assets/events.js /assets/newsletter.js /assets/custom-tabs.js /assets/districts.js /assets/district.js /assets/domains.js /assets/dash.js /assets/bank.js /assets/email.js"></script>
 </body>
 </html>
