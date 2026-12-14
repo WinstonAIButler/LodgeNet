@@ -116,7 +116,7 @@ ${ribbonCSS(b)}
   function calItems(I,x){
     const a=issueStart(I||{}),y=a.getFullYear(),m=a.getMonth()+(x.mon==="this"?0:1),d0=new Date(y,m,1),Y=d0.getFullYear(),M=d0.getMonth(),EV=window.LodgeNetEvents,out={};
     if(EV&&EV._test&&EV.data){const all=EV._test.monthAll(EV.data(),Y,M);
-      Object.keys(all).forEach(d=>{const L=all[d].filter(i=>x.show!=="ours"||i.src!=="org");if(L.length)out[d]=L.map(i=>({s:i.src==="org"?i.short||i.t:i.t,t:i.t,time:i.time||"",c:i.color}))})}
+      Object.keys(all).forEach(d=>{const L=all[d].filter(i=>x.show!=="ours"||i.src!=="org");if(L.length)out[d]=L.map(i=>({s:i.t,t:i.t,time:i.time||"",c:i.color}))})}
     else{const A=window.LodgeNetApp||{};(A.events||[]).forEach(e=>{const d=pISO(e.d);if(d&&d.getFullYear()===Y&&d.getMonth()===M)(out[d.getDate()]=out[d.getDate()]||[]).push({s:e.t,t:e.t,time:e.time||"",c:""})})}
     return {Y,M,out}}
   function calHTML(I,x){
