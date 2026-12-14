@@ -14,7 +14,7 @@
       let cfg=null;
       try{const r=await fetch("/api/config",{cache:"no-store"});if(r.ok)cfg=await r.json()}catch(e){}
       if(!cfg||!cfg.url||!cfg.key)return null;
-      window.LodgeNetAuth.billing=!!cfg.billing;window.LodgeNetAuth.ai=!!cfg.ai;window.LodgeNetAuth.cfg=cfg;
+      window.LodgeNetAuth.billing=!!cfg.billing;window.LodgeNetAuth.ai=!!cfg.ai;window.LodgeNetAuth.cfg=cfg;window.LodgeNetAuth.plaid=!!cfg.plaid;window.LodgeNetAuth.plaidEnv=cfg.plaidEnv||"";
       if(!window.supabase)await loadScript("/assets/vendor/supabase.umd.min.js");
       /* the LodgeNet owner's dashboard (<html data-auth="owner">) keeps its own sign-in, apart from the lodge portal's,
          so signing in on one never signs you in, or switches accounts, on the other */

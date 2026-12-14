@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Connecting your bank · LodgeNet</title>
+<meta name="robots" content="noindex">
+<link rel="icon" href="/favicon.ico" sizes="any">
+<meta name="theme-color" content="#f9f5ec">
+<link rel="stylesheet" href="/assets/styles.css">
+</head>
+<body>
+<main style="max-width:520px;margin:15vh auto;padding:0 20px;text-align:center">
+  <h1 style="font-family:var(--display)">Connecting your bank…</h1>
+  <p class="hint" id="msg">Finishing the connection with Plaid. This takes a moment.</p>
+  <p><a class="btn line sm" id="back" href="/login">Back to LodgeNet</a></p>
+</main>
+<script>
+/* Plaid's OAuth return page (PLAID_REDIRECT_URI = https://www.lodgenet.app/plaid-oauth, registered in Plaid's dashboard).
+   Banks like Chase sign the officer in on their own site, then send them here with ?oauth_state_id=…. Plaid Link is
+   reopened with the same link token (saved by assets/bank.js in sessionStorage) to finish; the result goes back into
+   sessionStorage and the officer returns to their lodge's Treasury tab, where bank.js exchanges the token.
+   Pattern from plaid/quickstart (MIT, Plaid Inc.). */
+(function(){
+  const KEY="lodgenet.plaid",msg=document.getElementById("msg"),back=document.getElementById("back");
+  let o=null;try{o=JSON.parse(sessionStorage.getItem(KEY)||"null")}catch(e){}
+  const home=o&&/^\/lodges\/[^/?#]+/.test(o.back||"")?o.back:"/login";
+  back.href=home;
+  const fail=t=>{msg.textContent=t;try{sessionStorage.removeItem(KEY)}catch(e){}};
+  if(!o||!o.link_token||!/oauth_state_id=/.test(location.search))return fail("This page finishes a bank connection, but there isn't one in progress. Go back to Treasury and press Connect a bank account.");
+  const s=document.createElement("script");
+  s.src="https://cdn.plaid.com/link/v2/stable/link-initialize.js";
+  s.onerror=()=>fail("Couldn't load Plaid. Check your connection or ad blocker, then try Connect again from Treasury.");
+  s.onload=()=>{
+    const h=window.Plaid.create({token:o.link_token,receivedRedirectUri:location.href,
+      onSuccess:(public_token,meta)=>{
+        sessionStorage.setItem(KEY,JSON.stringify({done:true,lodge:o.lodge,item:o.item||"",public_token,institution:meta&&meta.institution&&meta.institution.name||""}));
+        location.replace(home)},
+      onExit:err=>{fail(err?(err.display_message||err.error_message||"Plaid closed before the bank was connected."):"The bank wasn't connected. Go back to Treasury to try again.")}});
+    h.open();
+  };
+  document.head.appendChild(s);
+})();
+</script>
+</body>
+</html>

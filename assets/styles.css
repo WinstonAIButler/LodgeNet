@@ -1259,3 +1259,13 @@ body.bx-dragging #bld-canvas .bx-txt,body.bx-dragging #bld-canvas iframe{pointer
 
 /* Members page: remove an unused officer position */
 .seat-row{position:relative}.seat-off{position:absolute;top:-4px;right:0;font-size:18px;line-height:1;padding:0 4px;color:var(--muted);text-decoration:none}.seat-off:hover{color:#b23a26}.seat-offs{margin:8px 0 0}
+/* Treasury → Bank accounts and Settings → Bank & payments (assets/bank.js) */
+#p-bank{padding-bottom:0}
+.bank-card{display:grid;gap:10px;max-width:760px}
+.bank-card h4{display:flex;gap:10px;align-items:center;margin:0}
+.bank-item{display:grid;gap:4px;padding:8px 0;border-bottom:1px solid var(--line)}
+.bank-acct{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:12px;align-items:center;font-size:14px}
+.bank-acct .check{margin:2px 0}
+#set-conn{display:grid;gap:14px}
+#set-conn .conn{display:grid;gap:6px}
+#set-conn .conn .hint{margin:0}

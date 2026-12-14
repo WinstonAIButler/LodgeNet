@@ -96,6 +96,14 @@ Setup: create a Supabase project (or add the Supabase integration in Vercel, whi
 
 Domain: the live site is `https://www.lodgenet.app` (`lodgenet.app` redirects to it, and `vercel.json` sends `lodgenet.vercel.app` there too). Canonicals, JSON-LD, `sitemap.xml`, `robots.txt` and `llms.txt` hard-code it; to move domains run `scripts/set-domain.sh https://new.domain` and update the host redirect in `vercel.json`. Stripe return URLs and Supabase email links use the visiting host, so they follow automatically.
 
+## Bank accounts (Plaid)
+
+Treasury has a Bank accounts card (`assets/bank.js`, server `api/plaid.js`). An officer connects the lodge's bank with Plaid Link, Treasury shows each account's balance, and **Import transactions** brings posted transactions into the ledger in the General Fund. The officer then picks the fund on each imported row. Pending transactions wait until they post. Reversals and corrections from the bank update or remove the matching entries, and an account can be unticked to leave it out. It's read-only: LodgeNet can never move money. Settings → Bank & payments links here and to Stripe billing.
+
+- Plaid's access tokens are kept server-side in `lodge_bank_items` (`supabase/plaid.sql`, RLS on, no policies, no grants), and the browser never sees them. The sync cursors are saved with the lodge's treasury data (`treasury.bank`), so a save that fails just imports the same entries again, without duplicates.
+- Only owners and officers can connect, import or disconnect; members get a 403.
+- Setup: create a Plaid account at https://dashboard.plaid.com, run `supabase/plaid.sql`, then set `PLAID_CLIENT_ID`, `PLAID_SECRET` and `PLAID_ENV` (`sandbox` to test with `user_good` / `pass_good`, `production` once Plaid approves the app) in Vercel and redeploy. `/api/config` reports `plaid:true` once they're set, and the card says "Test mode" in sandbox. `PLAID_REDIRECT_URI` = `https://www.lodgenet.app/plaid-oauth` is needed for OAuth banks (Chase, Wells Fargo, Capital One…); register the same URL in Plaid → Team settings → API → Allowed redirect URIs. `plaid-oauth.html` finishes those connections. A bank whose login expires shows **Reconnect** (Plaid update mode), which keeps the connection and import position.
+
 ## Owner's hub
 
 `/owner` is the LodgeNet owner's view of every lodge (plan, no-charge flag, brethren, account owner), every account, the plan codes, and the Stripe API key. Run `supabase/owner-hub.sql` after `schema.sql`, with the owner's email in place of `ADMIN_EMAIL`, then sign in at `/owner` with that account (create it at `/login` first and confirm the email).

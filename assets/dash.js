@@ -36,7 +36,9 @@
     /* the Event Calendar tab (assets/events.js) */
     ...(window.LodgeNetEvents?{eventCal:window.LodgeNetEvents.data()}:{}),
     ...(window.LodgeNetZeffy?{zeffy:window.LodgeNetZeffy.data()}:{}),
-...(window.LodgeNetDistrict?{districtOfficers:window.LodgeNetDistrict.data(),districtInfo:window.LodgeNetDistrict.infoData(),districtBodies:window.LodgeNetDistrict.extraData(),districtFormKey:window.LodgeNetDistrict.formKey(),districtFormSent:window.LodgeNetDistrict.formSent()}:{})})};
+...(window.LodgeNetDistrict?{districtOfficers:window.LodgeNetDistrict.data(),districtInfo:window.LodgeNetDistrict.infoData(),districtBodies:window.LodgeNetDistrict.extraData(),districtFormKey:window.LodgeNetDistrict.formKey(),districtFormSent:window.LodgeNetDistrict.formSent()}:{})}),
+/* assets/bank.js adds bank transactions to ledger through these */
+get treasury(){return D.treasury},ledgerChanged:()=>{if(cur==="treasury")renderTreasury();changed()}};
   const changed=()=>{A.save();kpis(cur)};
   const funds=()=>["General Fund",...D.charities.map(c=>c.name)];
   const fundraisers=()=>A.events.filter(e=>e.k==="fund").sort((a,b)=>a.d<b.d?1:-1);
@@ -155,7 +157,7 @@
         <div class="card">
           <h4>Ledger</h4>
           <div class="table-scroll"><table class="dtable"><thead><tr><th>Date</th><th>Description</th><th>Fund</th><th class="r">Amount</th><th><span class="sr">Actions</span></th></tr></thead><tbody>
-          ${L.length?L.map(x=>`<tr><td class="num">${day(x.d)}</td><td>${esc(x.desc)}</td><td><span class="pill">${esc(x.fund)}</span></td>
+          ${L.length?L.map(x=>`<tr><td class="num">${day(x.d)}</td><td>${esc(x.desc)}</td><td>${x.bank?`<select data-lfund="${esc(x.id)}" aria-label="Fund for ${esc(x.desc)}">${opts(funds(),x.fund)}</select>`:`<span class="pill">${esc(x.fund)}</span>`}</td>
             <td class="r num ${x.kind==="out"?"neg":"pos"}">${x.kind==="out"?money(-x.amt):"+"+money(x.amt)}</td><td class="r"><button class="btn line sm" type="button" data-del="${esc(x.id)}" aria-label="Delete entry">×</button></td></tr>`).join("")
             :'<tr><td colspan="5" class="hint">No entries yet. Record dues, donations and bills below, or log a donation from the Fundraiser tab.</td></tr>'}
           </tbody></table></div>
@@ -193,6 +195,7 @@
       el.addEventListener("change",set);el.addEventListener("input",()=>el.setCustomValidity(""));
       el.addEventListener("keydown",e=>{if(e.key==="Enter"){e.preventDefault();set()}});
     });
+    $("#p-treas").querySelectorAll("[data-lfund]").forEach(s=>s.addEventListener("change",()=>{const x=D.treasury.ledger.find(y=>y.id===s.dataset.lfund);if(x){x.fund=s.value;renderTreasury();changed()}}));
     $("#p-treas").querySelectorAll("[data-del]").forEach(b=>b.addEventListener("click",()=>{
       D.treasury.ledger=D.treasury.ledger.filter(x=>x.id!==b.dataset.del);renderTreasury();changed()}));
     $("#p-treas").querySelectorAll("[data-pay]").forEach(b=>b.addEventListener("click",()=>{
@@ -901,7 +904,7 @@
 
   const RENDER={communications:()=>{if(!$("#p-ann").innerHTML)renderAnn()},treasury:renderTreasury,fundraiser:renderFund,donations:renderDon,
     qrcodes:()=>{if(window.LodgeNetSite)window.LodgeNetSite.renderQr()},pipelines:renderPipe,
-    sponsors:renderSpon,charities:renderChar,district:()=>{if(window.LodgeNetDistrict)window.LodgeNetDistrict.render()},events:()=>{if(window.LodgeNetEvents)window.LodgeNetEvents.render()},settings:renderSet,merchandise:()=>{renderOrders();renderProd()}};
+    sponsors:renderSpon,charities:renderChar,district:()=>{if(window.LodgeNetDistrict)window.LodgeNetDistrict.render()},events:()=>{if(window.LodgeNetEvents)window.LodgeNetEvents.render()},settings:()=>{renderSet();if(window.LodgeNetBank)window.LodgeNetBank.render()},merchandise:()=>{renderOrders();renderProd()}};
 
   /* ---------- sidebar: who's signed in, sign out, other lodges ---------- */
   (async()=>{
