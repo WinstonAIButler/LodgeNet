@@ -216,10 +216,12 @@ module.exports=async(req,res)=>{
     const accounts=()=>sb(`/rest/v1/lodge_mail_accounts?select=id,provider,email,name,token,day,sent&lodge_id=eq.${lid}&order=created_at`);
 
     if(body.action==="status"){
-      const acc=await accounts(),day=today();
-      const [use]=await sb(`/rest/v1/lodge_mail_usage?select=sent&lodge_id=eq.${lid}&day=eq.${day}`);
-      const outs=await sb(`/rest/v1/lodge_mail_optouts?select=email,at&lodge_id=eq.${lid}&order=at.desc&limit=2000`);
-      return send(200,{on,cap:CAP,listSent:use?use.sent:0,optouts:outs,ai:!!require("./_anthropic")(),
+      /* answers even before supabase/email.sql has been run (ready:false), so the tab can still show where to connect */
+      let ready=true;const safe=p=>p.catch(()=>{ready=false;return []});
+      const day=today(),acc=await safe(accounts());
+      const [use]=await safe(sb(`/rest/v1/lodge_mail_usage?select=sent&lodge_id=eq.${lid}&day=eq.${day}`));
+      const outs=await safe(sb(`/rest/v1/lodge_mail_optouts?select=email,at&lodge_id=eq.${lid}&order=at.desc&limit=2000`));
+      return send(200,{on:ready?on:{google:false,microsoft:false,list:false},ready,cap:CAP,listSent:use?use.sent:0,optouts:outs,ai:!!require("./_anthropic")(),
         accounts:acc.map(a=>({id:a.id,provider:a.provider,email:a.email,name:a.name,sentToday:a.day===day?a.sent:0}))});
     }
 

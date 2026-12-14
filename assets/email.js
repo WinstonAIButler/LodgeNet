@@ -140,21 +140,34 @@
       <div class="em-prev-b">${html||'<p class="hint">Your message shows here, filled in for the first person on the list.</p>'}
       <p class="em-prev-f">${esc(lodgeName())}${E.address?"<br>"+esc(E.address):""}${C.kind==="list"?"<br>Don't want these emails? <u>Unsubscribe</u>.":""}</p></div></div>`;
   }
+  /* Connect your email: always at the top of the tab, so it's clear where the lodge's mailbox goes in */
+  const ICON={google:'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6.5 12 13l9-6.5" fill="none" stroke="#ea4335" stroke-width="2"/><rect x="3" y="5" width="18" height="14" rx="2" fill="none" stroke="#4285f4" stroke-width="1.6"/></svg>',
+    microsoft:'<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="8.5" height="8.5" fill="#f25022"/><rect x="12.5" y="3" width="8.5" height="8.5" fill="#7fba00"/><rect x="3" y="12.5" width="8.5" height="8.5" fill="#00a4ef"/><rect x="12.5" y="12.5" width="8.5" height="8.5" fill="#ffb900"/></svg>',
+    list:'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16v11H4z M4 7l8 6 8-6" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M2 4h6M2 21h8" stroke="currentColor" stroke-width="1.6"/></svg>'};
   function fromCard(){
-    const ready=st&&(st.on.google||st.on.microsoft||st.on.list);
-    if(!live())return `<div class="card em-from"><h4>Send from</h4><p class="hint">${CLOUD?"The lodge's officers connect its email and send from here.":"Sign in to your lodge to connect its email."}</p></div>`;
-    if(!st)return `<div class="card em-from"><h4>Send from</h4><p class="hint">${loading?"Looking up the lodge's email…":"Couldn't reach email just now."}</p></div>`;
-    const prov={google:"Gmail",microsoft:"Outlook"};
-    return `<div class="card em-from"><div class="row-sp"><h4>Send from</h4>${ready?"":'<span class="pill">Being set up</span>'}</div>
-      ${st.accounts.map(a=>`<div class="em-acct"><span><b>${esc(a.email)}</b><span class="hint"> · ${prov[a.provider]} · ${a.sentToday} of ${st.cap[a.provider]} sent today</span></span>
-        <button type="button" class="btn line sm" data-em-off="${esc(a.id)}"${busy?" disabled":""}>Disconnect</button></div>`).join("")}
-      <div class="em-acct"><span><b>LodgeNet mail</b><span class="hint"> · for lists · ${st.on.list?`${st.listSent} of ${st.cap.list} sent today`:"being switched on"}</span></span></div>
-      <div class="row-acts">
-        <button type="button" class="btn sm" data-em-con="google"${st.on.google&&!busy?"":" disabled"}>Connect Gmail</button>
-        <button type="button" class="btn sm" data-em-con="microsoft"${st.on.microsoft&&!busy?"":" disabled"}>Connect Outlook</button></div>
-      <p class="hint">${ready?"Your own mailbox sends from your real address and keeps a copy in Sent: best for personal emails. LodgeNet mail is for big lists; replies still come to you.":
-        "Connecting Gmail and Outlook, and LodgeNet mail, are being switched on. You can write lists and drafts now."}
-        LodgeNet only sends what you send here; it can't read your mail.</p></div>`;
+    const can=live(),on=st?st.on:{google:false,microsoft:false,list:false};
+    const tile=(p,title,what,btn)=>{
+      const mine=st?st.accounts.filter(a=>a.provider===p):[];
+      const state=p==="list"?(on.list?`<span class="pill ok">Ready</span>`:`<span class="pill">Being set up</span>`):
+        mine.length?`<span class="pill ok">Connected</span>`:on[p]?`<span class="pill">Not connected</span>`:`<span class="pill">Being set up</span>`;
+      return `<div class="em-tile"><div class="em-tile-h"><span class="em-ico">${ICON[p]}</span><b>${title}</b>${state}</div>
+        <p class="hint">${what}</p>
+        ${mine.map(a=>`<div class="em-acct"><span><b>${esc(a.email)}</b><span class="hint"> · ${a.sentToday} of ${st.cap[p]} sent today</span></span>
+          <button type="button" class="btn line sm" data-em-off="${esc(a.id)}"${busy||!can?" disabled":""}>Disconnect</button></div>`).join("")}
+        ${p==="list"?(on.list?`<p class="hint" style="margin:0">${st.listSent} of ${st.cap.list} sent today</p>`:""):
+          `<button type="button" class="btn sm" data-em-con="${p}"${can&&on[p]&&!busy?"":" disabled"}>${busy==="connect"?"Opening…":mine.length?btn.replace("Connect","Connect another"):btn}</button>`}
+      </div>`};
+    const note=!can?(CLOUD?"The lodge's officers connect its email here.":"Sign in to your lodge to connect its email."):
+      !st?(loading?"Checking the lodge's email…":"Couldn't reach email just now. Reload to try again."):
+      !(on.google||on.microsoft||on.list)?"Email connections are being switched on for LodgeNet. You can build lists and save drafts below in the meantime.":
+      "You sign in with Google or Microsoft in their own window. LodgeNet only gets permission to send what you send here: it can't read your mail.";
+    return `<div class="card em-connect"><div class="row-sp"><div><h4>Connect your email</h4><span class="hint">Send from the lodge's own mailbox, or from LodgeNet mail for big lists</span></div></div>
+      <div class="em-tiles">
+        ${tile("google","Gmail","The lodge's Gmail or Google Workspace address. Emails go out from it and a copy stays in Sent. Best for personal emails.","Connect Gmail")}
+        ${tile("microsoft","Outlook","An Outlook.com, Hotmail or Microsoft 365 address. Emails go out from it and a copy stays in Sent.","Connect Outlook")}
+        ${tile("list","LodgeNet mail","For big lists. Sent with the lodge's name, replies come back to your email, and an Unsubscribe link is added for you.","")}
+      </div>
+      <p class="hint" style="margin:0">${note}</p></div>`;
   }
   function composeCard(){
     const S=sources(),R=recipients(),v=via(),ed=live()&&st;
@@ -219,7 +232,7 @@
   function render(){
     if(live()&&!st&&!loading&&!msgErr)load();
     const keep=document.activeElement&&box.contains(document.activeElement)?{id:document.activeElement.id,s:document.activeElement.selectionStart,e:document.activeElement.selectionEnd}:null;
-    box.innerHTML=`<div class="em-wrap"><div class="em-main">${composeCard()}${historyCard()}</div><div class="em-side">${fromCard()}${listsCard()}${sideCard()}</div></div>`;
+    box.innerHTML=`${fromCard()}<div class="em-wrap"><div class="em-main">${composeCard()}${historyCard()}</div><div class="em-side">${listsCard()}${sideCard()}</div></div>`;
     if(keep&&keep.id){const el=document.getElementById(keep.id);if(el){el.focus();try{if(keep.s!=null)el.setSelectionRange(keep.s,keep.e)}catch(x){}}}
   }
   /* typing only redraws the preview, so the cursor never jumps */
