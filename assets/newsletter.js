@@ -10,7 +10,7 @@
    changed under Look. Content lives in the tab's own data (t.c.newsletter). Pictures are kept as small JPEGs, like the
    Blue Book's. Print / Save as PDF opens the issue alone in a window and uses the browser's print. */
 (function(){
-  const PIC_W=1100,PIC_Q=.75,PAGE_W=816,PAGE_H=1056;
+  const PIC_W=1100,PIC_Q=.75,PAGE_W=816,PAGE_H=1056,CONTENT_W=PAGE_W-96;
   const FONTS="https://fonts.googleapis.com/css2?family=Oswald:wght@400;500;600;700&family=Source+Serif+4:ital,opsz,wght@0,8..60,400;0,8..60,600;0,8..60,700;1,8..60,400;1,8..60,600&display=swap";
   /* fonts the ribbon can use: name -> [Google Fonts spec ("" = already loaded or on every computer), fallback] */
   const FACES={"Oswald":["","'Arial Narrow',sans-serif"],"Source Serif 4":["","Georgia,serif"],
@@ -147,7 +147,7 @@ ${ribbonCSS(b)}
       ${x.bio?`<p><span class="k">Bio:</span> ${inline(x.bio)}</p>`:""}${x.words?`<p><span class="k">In his own words:</span> <q>${inline(x.words)}</q></p>`:""}</div></div>`;
     if(x.k==="dates"){const it=(x.items||[]).filter(i=>i&&(i.d||i.w));
       return `<div class="nl-full nl-dates nl-sec">${H}${it.length?`<div class="nl-dl" style="${dlStyle(x)}">${it.map(i=>`<b>${esc(i.d)}</b><span>${inline(i.w)}</span>`).join("")}</div>`:""}<div class="nl-b">${prose(x.body)}</div></div>`}
-    if(x.k==="photo")return `<figure class="${x.wide?"nl-full ":""}nl-sec" style="margin:0">${x.pic?`<img class="nl-pic" src="${x.pic}" alt="" style="width:${num(x.pw,15,100,100)}%;height:auto;margin:0 auto">`:'<div class="nl-cap">Picture to come</div>'}${x.cap?`<figcaption class="nl-cap">${esc(x.cap)}</figcaption>`:""}</figure>`;
+    if(x.k==="photo")return `<figure class="${x.wide?"nl-full ":""}nl-sec" style="margin:0">${x.pic?`<img class="nl-pic" src="${x.pic}" alt="" style="width:${x.pw?`${num(x.pw,15,100,100)/100*CONTENT_W}px;max-width:100%`:"100%"};height:auto;margin:0 auto">`:'<div class="nl-cap">Picture to come</div>'}${x.cap?`<figcaption class="nl-cap">${esc(x.cap)}</figcaption>`:""}</figure>`;
     return "";
   }
   /* sections split into pages wherever one is marked "starts a new page" */
@@ -157,7 +157,7 @@ ${ribbonCSS(b)}
     return P.map((secs,n)=>`<div class="nl-pg">${n===0?`<div class="nl-top"><span>${when}</span><span class="c">${esc(b.name)}</span><span class="r">${no}</span></div>
       ${ribbonHTML(I,b,logo)}`
       :`<div class="nl-hd"><b>${esc(b.name)}</b><span>${[when,no].filter(Boolean).join(" · ")}</span><img src="${esc(logo)}" alt=""></div>`}
-      <div class="nl-g">${secs.map(x=>{const h=section(x,b,I),sw=num(x.sw,20,100,0),st=sw?` style="width:calc(${sw}% - ${(28*(1-sw/100)).toFixed(2)}px)"`:"";
+      <div class="nl-g">${secs.map(x=>{const h=section(x,b,I),sw=num(x.sw,20,100,0)||(x.k==="photo"&&x.pic&&+x.pw>50&&!x.wide?Math.min(100,+x.pw):0),st=sw?` style="width:calc(${sw}% - ${(28*(1-sw/100)).toFixed(2)}px)"`:"";
         /* a section that already has a style (a picture's figure) gets the width added to it, not a second style */
         const tag=(h.match(/^<[^>]*>/)||[""])[0];if(sw&&/ style="/.test(tag))return (o.edit?h.replace(/^(<\w+)/,`$1 data-nid="${esc(x.id)}"`):h).replace(/ style="/,` style="width:calc(${sw}% - ${(28*(1-sw/100)).toFixed(2)}px);`);
         return h.replace(/^(<\w+)/,`$1${o.edit?` data-nid="${esc(x.id)}"`:""}${st}`)}).join("")}</div>
@@ -428,7 +428,7 @@ ${ribbonCSS(b)}
           <div class="field"><label>Show</label>${sel("show",[["all","Everything on the Event Calendar"],["ours","Only our lodge's own events"]])}</div></div>
           <div class="field"><label>Layout</label>${sel("lay",[["grid","A month calendar"],["list","A list of dates"]])}</div>`+f("body","Note under it (optional)",x.body,"area")
           +'<p class="hint">Filled in from the Event Calendar tab each time the issue is shown or printed, so it stays up to date.</p>'}
-      if(x.k==="photo")body=P+(x.pic?`<div class="field nl-rng"><label>Picture size <output data-u="%">${num(x.pw,15,100,100)}%</output></label><input type="range" data-f="pw" min="15" max="100" step="1" value="${num(x.pw,15,100,100)}"><p class="hint" style="margin:2px 0 0">The whole picture grows or shrinks and keeps its shape; nothing is cut off or squashed.</p></div>`:"")+f("cap","Caption",x.cap)+`<label class="check"><input type="checkbox" data-f="wide"${x.wide?" checked":""}> Full width</label>`;
+      if(x.k==="photo")body=P+(x.pic?`<div class="field nl-rng"><label>Picture size, of the page width <output data-u="%">${num(x.pw,15,100,100)}%</output></label><input type="range" data-f="pw" min="15" max="100" step="1" value="${num(x.pw,15,100,100)}"><p class="hint" style="margin:2px 0 0">The whole picture grows or shrinks and keeps its shape; nothing is cut off or squashed.</p></div>`:"")+f("cap","Caption",x.cap)+`<label class="check"><input type="checkbox" data-f="wide"${x.wide?" checked":""}> Full width</label>`;
       const defW=x.k==="cal"||x.k==="dates"||(x.k==="story"&&x.pic)||x.wide?100:50,sw=num(x.sw,20,100,0)||defW;
       body+=`<div class="field nl-rng"><label>Section width <output data-u="%">${sw}%</output>${x.sw?' <button type="button" class="link-btn" data-swreset>Back to the usual width</button>':""}</label><input type="range" data-f="sw" min="20" max="100" step="1" value="${sw}">
         <p class="hint" style="margin:2px 0 0">Or drag the section's right edge on the page. Sections side by side share a row when their widths add up to 100%.</p></div>`;

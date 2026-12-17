@@ -195,7 +195,13 @@
   const wMaxOf=p=>p&&p.k==="picture"?PW/(PW-2*M):wMax();
   const wOf=(p,k,def)=>{const f=+stOf(p,k).w;return f?Math.max(WMIN,Math.min(wMaxOf(p),f))*(PW-2*M):def!=null?def:PW-2*M};
   /* a picture's size as a share of the text width, before anyone has sized it */
-  const picDef=(p,k)=>k==="emblem"?64/(PW-2*M):p.k==="cover"?(PW-2*M-60)/(PW-2*M):p.k==="picture"?PW/(PW-2*M):1;
+  /* pictures (Justin, 2026-12-17): size is a share of the whole page's width, 100% = edge to edge, and the height always
+     follows the picture's own shape. Saved as st[k].pz; an earlier st[k].w (share of the text width) still reads. */
+  const PMIN=.05;
+  const picFrac=(p,k)=>{const o=stOf(p,k);return +o.pz?+o.pz:+o.w?+o.w*(PW-2*M)/PW:0};
+  const picW=(p,k,def)=>{const f=picFrac(p,k);return f?Math.max(PMIN,Math.min(1,f))*PW:def};
+  const aspOf=(doc,src)=>{try{const r=doc.getImageProperties(src);return r.height/r.width||1}catch(e){return 1}};
+  const picDef=(p,k)=>k==="emblem"?64/PW:p.k==="cover"?(PW-2*M-60)/PW:1;
   /* draw one section moved by its own offset, and note the box it covers so it can be dragged on the preview */
   function sec(doc,p,k,fn,frame){
     const o=stOf(p,k),dx=+o.dx||0,dy=+o.dy||0,bx=[1e9,1e9,-1e9,-1e9];
@@ -218,17 +224,18 @@
       const sizes=lines.map((l,i)=>i===0?40:/^(published|by)\b/i.test(l)?14:20);
       let h=0;lines.forEach((l,i)=>h+=sizes[i]*1.3+(l.trim()?0:-sizes[i]*.6));
       const ed=+B.edition?ordinal(+B.edition)+" Annual Edition":"";
-      if(p.src)h+=150;if(ed)h+=30;
+      let cpw=0,cph=0;
+      if(p.src){const a=aspOf(doc,p.src);if(picFrac(p,"picture")){cpw=picW(p,"picture");cph=cpw*a}else{const d0=PW-2*M-60;cph=Math.min(130,d0*a);cpw=cph/a}h+=cph+20}if(ed)h+=30;
       let y=Math.max(M+30,(PH-h)/2);const a=alignOf(p,"title","center"),tl=lhOf(p,"title",1.3),TW=wOf(p,"title");
       sec(doc,p,"title",()=>lines.forEach((l,i)=>{font(doc,p,"title","times",i===0||sizes[i]>14,false);doc.setFontSize(sizes[i]);
         doc.splitTextToSize(pdfText(l),TW).forEach(x=>{doc.text(x,ax(a,M,M+TW),y+sizes[i],{align:a});y+=sizes[i]*tl})}),[M,TW]);
-      if(p.src){const d0=PW-2*M-60,pw=wOf(p,"picture",d0),ph=130*pw/d0;sec(doc,p,"picture",()=>image(doc,p.src,(PW-pw)/2,y+10,pw,ph));y+=ph+20}
+      if(p.src){sec(doc,p,"picture",()=>image(doc,p.src,(PW-cpw)/2,y+10,cpw,cph));y+=cph+20}
       if(ed){const EW=wOf(p,"edition");sec(doc,p,"edition",()=>{const a2=alignOf(p,"edition","center");font(doc,p,"edition","times",true,false);doc.setFontSize(sizeOf2(p,"edition")||16);doc.text(ed,ax(a2,M,M+EW),y+24,{align:a2})},[M,EW])}
     },
     picture(doc,p){
       /* the whole page unless it's been sized: then that width, the page's shape, centred (and moved by its offset) */
-      const src=adOf(p),f=+stOf(p,"picture").w;
-      if(src){const w=f?wOf(p,"picture"):PW,h=PH*w/PW;sec(doc,p,"picture",()=>image(doc,src,(PW-w)/2,(PH-h)/2,w,h),[(PW-w)/2,w])}
+      const src=adOf(p);
+      if(src){const sized=!!picFrac(p,"picture"),w=sized?picW(p,"picture"):PW,h=sized?w*aspOf(doc,src):PH;sec(doc,p,"picture",()=>image(doc,src,(PW-w)/2,(PH-h)/2,w,h),[(PW-w)/2,w])}
       else{doc.setFontSize(11);doc.setTextColor(120);doc.text(pdfText(p.title||"Picture page")+": no picture yet",PW/2,PH/2,{align:"center"})}
     },
     text(doc,p,B){
@@ -243,16 +250,16 @@
     },
     body(doc,p,B){
       doc.setTextColor(26,26,26);
-      const emb=p.src?Math.round(wOf(p,"emblem",64)):0,TW=stOf(p,"header").w?wOf(p,"header"):PW-2*M-(emb?emb+6:0);
+      const emb=p.src?Math.round(picW(p,"emblem",64)):0,embH=p.src?(picFrac(p,"emblem")?emb*aspOf(doc,p.src):emb):0,TW=stOf(p,"header").w?wOf(p,"header"):PW-2*M-(emb?emb+6:0);
       let y=M+2;
-      if(p.src)sec(doc,p,"emblem",()=>image(doc,p.src,PW-M-emb,M,emb,emb),[PW-M-emb,emb]);
+      if(p.src)sec(doc,p,"emblem",()=>image(doc,p.src,PW-M-emb,M,emb,embH),[PW-M-emb,emb]);
       sec(doc,p,"header",()=>{const z=sizeOf2(p,"header"),a=alignOf(p,"header","center");font(doc,p,"header","times",true,false);
         const hl=lhOf(p,"header",1.12),tt=fit(doc,pdfText(p.title||"Lodge or body"),TW,z?PH:92,z||24,z||13,hl);
         /* centred on the page itself; a long line slides left only as far as it must to clear the emblem */
         const own=!!stOf(p,"header").w;
         tt.L.forEach(l=>{if(a==="center"&&emb&&!own){const w=doc.getTextWidth(l),R=PW-M-emb-6;doc.text(l,Math.max(M+w/2,Math.min(PW/2,R-w/2)),y+tt.s,{align:"center"})}
           else doc.text(l,own?ax(a,M,M+TW):ax(a,M,PW-M-(emb?emb+6:0)),y+tt.s,{align:a});y+=tt.s*hl})},[M,TW]);
-      y=Math.max(y+6,emb?M+emb+4:0);
+      y=Math.max(y+6,emb?M+embH+4:0);
       /* two columns: location and correspondence | stated communications */
       const IW=wOf(p,"info"),CW=IW/2-4,X2=M+CW+8;
       const IF=famOf(p,"info"),IZ=sizeOf2(p,"info"),IL=lhOf(p,"info",1.18);
@@ -933,8 +940,8 @@
           ${has("w")?`<select data-tw aria-label="${esc(name)} width"><option value="">Width: margin to margin</option>${(()=>{const W=[.5,.6,.7,.8,.9,wMax()],c=+o.w;
             return (c&&!W.some(v=>Math.abs(v-c)<.005)?[c]:[]).concat(W).sort((a,b)=>a-b).map(v=>`<option value="${v}"${c&&Math.abs(v-c)<.005?" selected":""}>Width ${v===wMax()?"edge to edge":Math.round(v*100)+"%"}</option>`).join("")})()}</select>`:""}
           ${has("a")?`<span class="bb-tsec" role="group" aria-label="${esc(name)} alignment">${[["left","Left","M3 4h14M3 8h9M3 12h14M3 16h9"],["center","Center","M3 4h14M6 8h8M3 12h14M6 16h8"],["right","Right","M3 4h14M8 8h9M3 12h14M8 16h9"]].map(([v,n,d])=>`<button type="button" class="bb-tb" data-ta="${v}" aria-pressed="${a===v}" title="Align ${n.toLowerCase()}" aria-label="Align ${n.toLowerCase()}"><svg width="18" height="18" viewBox="0 0 20 20" aria-hidden="true"><path d="${d}" stroke="currentColor" stroke-width="1.8" fill="none" stroke-linecap="round"/></svg></button>`).join("")}</span>`:""}
-          </div>`:""}${can==="d"?(()=>{const v=Math.round((+o.w||picDef(p,k))*100),mx=Math.round(wMaxOf(p)*100);
-            return `<div class="bb-psz"><label>Picture size <output>${v}%</output></label><input type="range" data-tz min="${Math.round(WMIN*100)}" max="${mx}" value="${Math.min(v,mx)}" aria-label="${esc(name)} size"></div>`})():""}${!can||can==="d"?`<p class="hint" style="margin:0">Drag it on the page to move it${can==="d"?"; drag its side edges, or use the slider, to make it bigger or smaller. It keeps its shape":""}.</p>`:""}</div>`};
+          </div>`:""}${can==="d"?(()=>{const v=Math.round((picFrac(p,k)||picDef(p,k))*100),mx=100;
+            return `<div class="bb-psz"><label>Picture size <output>${v}%</output><small class="hint"> of the page width</small></label><input type="range" data-tz min="${Math.round(PMIN*100)}" max="${mx}" value="${Math.min(v,mx)}" aria-label="${esc(name)} size"></div>`})():""}${!can||can==="d"?`<p class="hint" style="margin:0">Drag it on the page to move it${can==="d"?"; drag its side edges, or use the slider, to make it bigger or smaller. It keeps its shape":""}.</p>`:""}</div>`};
       T.innerHTML=`<p class="hint bb-th">Each section has its own style here. Drag any section on the page to move it; arrow keys nudge it (Shift for bigger steps).</p>${L.map(blk).join("")}`;
       const up=()=>{tools(p);changed(false)};
       T.querySelectorAll(".bb-tblk").forEach(el=>{const k=el.dataset.k,o=stOf(p,k),defA=defAOf(k),defB=defBOf(k),eff=key=>o[key]!=null?o[key]:key==="b"&&defB;
@@ -946,7 +953,7 @@
         const tw=q("[data-tw]");if(tw)tw.addEventListener("change",()=>{setSt(p,k,"w",+tw.value||null);up()});
         /* picture size: the number moves as you slide, the page redraws when you let go */
         const tz=q("[data-tz]");if(tz){const out=tz.parentNode.querySelector("output");tz.addEventListener("input",()=>{out.textContent=tz.value+"%"});
-          tz.addEventListener("change",()=>{const v=+tz.value/100,an=k==="emblem"?"r":"c";setSt(p,k,"w",v);up()})}
+          tz.addEventListener("change",()=>{setSt(p,k,"w",null);setSt(p,k,"pz",+tz.value/100);up()})}
         el.querySelectorAll("[data-tb]").forEach(b=>b.addEventListener("click",()=>{const key=b.dataset.tb,nv=!eff(key),dv=key==="b"&&defB;setSt(p,k,key,nv===dv?null:nv);up()}));
         el.querySelectorAll("[data-ta]").forEach(b=>b.addEventListener("click",()=>{setSt(p,k,"a",b.dataset.ta===defA?null:b.dataset.ta);up()}));
         const tm=q("[data-tm]");if(tm)tm.addEventListener("click",()=>{setSt(p,k,"dx",null);setSt(p,k,"dy",null);up()});
@@ -974,12 +981,13 @@
         /* drag either side edge to make the box wider or narrower; the left edge moves the box so the right edge stays put */
         d.querySelectorAll(".bb-hw").forEach(h=>h.addEventListener("pointerdown",e=>{if(e.button)return;e.preventDefault();e.stopPropagation();
           s.act=true;s.sec=bx.k;marks(false);h.setPointerCapture(e.pointerId);
-          const x0=e.clientX,left=h.dataset.e==="l",w0=stOf(p,bx.k).w||/w/.test(can)?wOf(p,bx.k):bx.w,T=PW-2*M;let mx=0;d.classList.add("drag");
-          const mv=ev=>{mx=ev.clientX-x0;const nw=Math.max(WMIN*T,Math.min(wMaxOf(p)*T,w0+(left?-mx:mx)/k));const dpx=(nw-w0)*k;
+          const isPic=!/w/.test(can),x0=e.clientX,left=h.dataset.e==="l",T=PW-2*M,lo=isPic?PMIN*PW:WMIN*T,hi=isPic?PW:wMaxOf(p)*T;
+          const w0=isPic?(picFrac(p,bx.k)?picW(p,bx.k):bx.w):stOf(p,bx.k).w?wOf(p,bx.k):wOf(p,bx.k);let mx=0;d.classList.add("drag");
+          const mv=ev=>{mx=ev.clientX-x0;const nw=Math.max(lo,Math.min(hi,w0+(left?-mx:mx)/k));const dpx=(nw-w0)*k;
             d.style.width=(bx.w*k+6+dpx)+"px";if(left)d.style.transform=`translateX(${-dpx}px)`};
           const end=()=>{h.removeEventListener("pointermove",mv);h.removeEventListener("pointerup",end);h.removeEventListener("pointercancel",end);d.classList.remove("drag");
-            if(Math.abs(mx)<2)return;const nw=Math.max(WMIN*T,Math.min(wMaxOf(p)*T,w0+(left?-mx:mx)/k)),o=stOf(p,bx.k);
-            setSt(p,bx.k,"w",/w/.test(can)&&Math.abs(nw-T)<1?null:+(nw/T).toFixed(3));/* keep the edge that wasn't dragged where it was: the emblem is pinned on the right, the cover picture is centred */
+            if(Math.abs(mx)<2)return;const nw=Math.max(lo,Math.min(hi,w0+(left?-mx:mx)/k)),o=stOf(p,bx.k);
+            if(isPic){setSt(p,bx.k,"w",null);setSt(p,bx.k,"pz",+(nw/PW).toFixed(3))}else setSt(p,bx.k,"w",Math.abs(nw-T)<1?null:+(nw/T).toFixed(3));/* keep the edge that wasn't dragged where it was: the emblem is pinned on the right, the cover picture is centred */
             const an=bx.k==="emblem"?"r":bx.k==="picture"&&(p.k==="cover"||p.k==="picture")?"c":"l",dw=nw-w0,shift=an==="l"?(left?-dw:0):an==="r"?(left?0:dw):(left?-dw/2:dw/2);
             if(shift)setSt(p,bx.k,"dx",Math.round((+o.dx||0)+shift)||null);tools(p);changed(false)};
           h.addEventListener("pointermove",mv);h.addEventListener("pointerup",end);h.addEventListener("pointercancel",end)}));
