@@ -574,8 +574,8 @@
     if(b.dataset.design){applyDesign(b.dataset.design);return}
     if(b.dataset.theme){const k=b.dataset.theme,v=b.dataset.v;change(()=>{layout.theme[k]=v});return}
     if(b.dataset.threset){const k=b.dataset.threset;change(()=>{delete layout.theme[k]});return}
-    if("logo" in b.dataset){const f=await pickFiles(false);if(!f.length)return;try{A.pics.logo=await A.shrinkPic(await A.fileUrl(f[0]),"logo")}catch(err){return alert("That file isn't a picture LodgeNet can read.")}drawAll();A.save();return}
-    if("unlogo" in b.dataset){A.pics.logo="";drawAll();A.save()}
+    if("logo" in b.dataset){const f=await pickFiles(false);if(!f.length)return;try{A.pics.logo=await A.shrinkPic(await A.fileUrl(f[0]),"logo")}catch(err){return alert("That file isn't a picture LodgeNet can read.")}drawAll();if(A.orgLogo)A.orgLogo();A.save();return}
+    if("unlogo" in b.dataset){A.pics.logo="";drawAll();if(A.orgLogo)A.orgLogo();A.save()}
   });
   $("#bld-color").addEventListener("input",e=>A.setColor(e.target.value));
   $('[data-panel="design"]').addEventListener("change",e=>{const k=e.target.dataset.thcolor;if(!k)return;const v=e.target.value;change(()=>{if(L.okColor(v))layout.theme[k]=v})});
@@ -1014,7 +1014,7 @@
   window.LodgeNetSite=Object.assign(window.LodgeNetSite||{},{
     snapshot:()=>{syncLive();return Object.assign({siteLayout:layout},window.LodgeNetSite.qrSnapshot?window.LodgeNetSite.qrSnapshot():{siteQrs:CFG.siteQrs})},
     publicExtra,publicPrivate,preview:()=>{drawSoon();if(!$("#wov").hidden&&!$("#wov").contains(document.activeElement))clearTimeout(ovTimer),ovTimer=setTimeout(drawOverview,300)},fromImport,
-    pages:()=>pages,pageById,fundById,fundraisers,ensureFids,targetOptions,linkName,isUrl,ROOT,SLUG,slugify
+    pages:()=>pages,pageById,fundById,fundraisers,ensureFids,targetOptions,linkName,isUrl,ROOT,SLUG,slugify,refresh:()=>drawAll()
   });
   let ovTimer=0;
   ensureFids();histBtns();route();if($("#bld").hidden)drawOverview();A.siteState();

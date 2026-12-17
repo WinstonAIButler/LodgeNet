@@ -1358,3 +1358,11 @@ body.bx-dragging #bld-canvas .bx-txt,body.bx-dragging #bld-canvas iframe{pointer
 .dist-savebar{position:sticky;top:calc(var(--topbar,0px) + 6px);z-index:5;display:flex;align-items:center;justify-content:flex-end;gap:12px;margin:0 0 12px;padding:8px 12px;border:1px solid var(--line);background:var(--surface);font-size:14px}
 .dist-savebar [data-dsave-st]{color:#2f6b4f;font-weight:600}.dist-savebar [data-dsave-st].bad{color:#a3302b}
 [data-dsave]:disabled{opacity:.5;cursor:default}
+
+/* Organization logo (Justin, 2026-12-17) */
+.side-brand img.org{width:40px;height:40px;object-fit:contain;border-radius:6px;filter:none}
+.bld-site img.org{object-fit:contain}
+.set-logo-row{display:flex;align-items:center;gap:14px}
+.set-logo-prev{flex:none;width:72px;height:72px;display:grid;place-items:center;border:1px solid var(--line);border-radius:8px;background:var(--surface)}
+.set-logo-prev img{max-width:64px;max-height:64px;object-fit:contain}.set-logo-prev img.crest{opacity:.45}
+#set-logo-up{cursor:pointer}#set-logo-up.disabled{opacity:.5;pointer-events:none}
