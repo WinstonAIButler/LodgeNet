@@ -96,7 +96,7 @@ ${ribbonCSS(b)}
 .nl-r{height:3px;width:46px;background:${b.accent};margin:0 0 10px}
 .nl-b p{margin:0 0 7px}.nl-b a{color:#2E7BA6}
 .nl-pic{width:100%;display:block;object-fit:cover;border:1px solid #dde3ea}
-.nl-wrap{display:flow-root}.nl-fl{float:right;margin:2px 0 8px 22px}.nl-fl.left{float:left;margin:2px 22px 8px 0}
+.nl-wrap{display:flow-root}.nl-fl .nl-pic{height:auto}.nl-fl{float:right;margin:2px 0 8px 22px}.nl-fl.left{float:left;margin:2px 22px 8px 0}
 .nl-cap{font:italic 12.5px/1.4 'Source Serif 4',Georgia,serif;color:#3C5A78;margin-top:5px}
 .nl-bro{border-top:3px solid ${b.main};background:#F7F9FB;padding:12px 14px}
 .nl-bro .por{float:right;width:104px;height:128px;object-fit:cover;margin:0 0 8px 14px;border:3px solid #fff;box-shadow:0 0 0 1px #dde3ea}
@@ -135,9 +135,9 @@ ${ribbonCSS(b)}
     if(x.k==="story"){
       const text=`<div>${H}<div class="nl-b">${prose(x.body)}</div></div>`;
       if(!x.pic)return `<div class="${x.wide?"nl-full ":""}nl-sec">${text}</div>`;
-      if(x.lay!=="beside"){const pw=num(x.pw,25,70,45);
+      if(x.lay!=="beside"){const pw=num(x.pw,15,70,45);
         /* the picture floats in the corner and the heading and writing flow around it (Justin, 2026-12-17) */
-        return `<div class="nl-full nl-wrap nl-sec"><figure class="nl-fl${x.side==="left"?" left":""}" style="width:${pw}%">${pic(x,+x.ph||260)}${x.cap?`<figcaption class="nl-cap">${esc(x.cap)}</figcaption>`:""}</figure>${H}<div class="nl-b">${prose(x.body)}</div></div>`}
+        return `<div class="nl-full nl-wrap nl-sec"><figure class="nl-fl${x.side==="left"?" left":""}" style="width:${pw}%">${pic(x,0)}${x.cap?`<figcaption class="nl-cap">${esc(x.cap)}</figcaption>`:""}</figure>${H}<div class="nl-b">${prose(x.body)}</div></div>`}
       const ph=`<figure style="margin:0">${pic(x,+x.ph||260)}${x.cap?`<figcaption class="nl-cap">${esc(x.cap)}</figcaption>`:""}</figure>`;
       return `<div class="nl-full nl-pair nl-sec">${x.side==="left"?ph+text:text+ph}</div>`;
     }
@@ -409,8 +409,8 @@ ${ribbonCSS(b)}
         return O.map(([v,n])=>`<option value="${v}"${near===v?" selected":""}>${n}</option>`).join("")})()}</select></div>`:"";
       let body="";
       if(x.k==="story")body=f("h","Heading",x.h)+f("body","Writing",x.body,"area")+P+(x.pic?`<div class="field"><label>Picture and writing</label><select data-f="lay" data-re><option value="wrap"${x.lay!=="beside"?" selected":""}>Writing flows around the picture</option><option value="beside"${x.lay==="beside"?" selected":""}>Picture beside the writing, in two columns</option></select></div>
-          <div class="nl-two"><div class="field"><label>Picture goes</label><select data-f="side"><option value="right"${x.side!=="left"?" selected":""}>On the right</option><option value="left"${x.side==="left"?" selected":""}>On the left</option></select></div>${H}</div>
-          ${x.lay!=="beside"?`<div class="field nl-rng"><label>Picture width <output data-u="%">${num(x.pw,25,70,45)}%</output></label><input type="range" data-f="pw" min="25" max="70" step="1" value="${num(x.pw,25,70,45)}"></div>`:""}`+f("cap","Caption (optional)",x.cap):`<label class="check"><input type="checkbox" data-f="wide"${x.wide?" checked":""}> Full width (without a picture, a story takes half the page)</label>`);
+          <div class="nl-two"><div class="field"><label>Picture goes</label><select data-f="side"><option value="right"${x.side!=="left"?" selected":""}>On the right</option><option value="left"${x.side==="left"?" selected":""}>On the left</option></select></div>${x.lay==="beside"?H:""}</div>
+          ${x.lay!=="beside"?`<div class="field nl-rng"><label>Picture size <output data-u="%">${num(x.pw,15,70,45)}%</output></label><input type="range" data-f="pw" min="15" max="70" step="1" value="${num(x.pw,15,70,45)}"><p class="hint" style="margin:2px 0 0">The whole picture grows or shrinks and keeps its shape; nothing is cut off or squashed.</p></div>`:""}`+f("cap","Caption (optional)",x.cap):`<label class="check"><input type="checkbox" data-f="wide"${x.wide?" checked":""}> Full width (without a picture, a story takes half the page)</label>`);
       if(x.k==="brother")body=f("h","Heading",x.h)+f("name","Name",x.name)+f("lodge","Lodge",x.lodge)+f("bio","Bio",x.bio,"area")+f("words","In his own words",x.words,"area")+P;
       if(x.k==="dates")body=f("h","Heading",x.h)+`<div class="nl-dates-ed">${(x.items||[]).map((r,j)=>`<div class="nl-dr"><input data-d="${j}:d" value="${esc(r.d)}" placeholder="Tue, Jan 12" aria-label="Date"><input data-d="${j}:w" value="${esc(r.w)}" placeholder="What and where" aria-label="What"><button type="button" class="link-btn" data-deldate="${j}" aria-label="Remove this date">×</button></div>`).join("")}<button type="button" class="btn line sm" data-adddate>+ Add a date</button></div>`
         +`<div class="nl-two"><div class="field nl-rng"><label>Space between date and details <output>${num(x.dgap,4,120,16)}px</output></label><input type="range" data-f="dgap" min="4" max="120" value="${num(x.dgap,4,120,16)}"></div>
