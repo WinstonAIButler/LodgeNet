@@ -96,10 +96,10 @@ ${ribbonCSS(b)}
 .nl-r{height:3px;width:46px;background:${b.accent};margin:0 0 10px}
 .nl-b p{margin:0 0 7px}.nl-b a{color:#2E7BA6}
 .nl-pic{width:100%;display:block;object-fit:cover;border:1px solid #dde3ea}
-.nl-wrap{display:flow-root}.nl-fl .nl-pic{height:auto}.nl-fl{float:right;margin:2px 0 8px 22px}.nl-fl.left{float:left;margin:2px 22px 8px 0}
+.nl-wrap{display:flow-root}.nl-fl .nl-pic,.nl-pair .nl-pic{height:auto}.nl-fl{float:right;margin:2px 0 8px 22px}.nl-fl.left{float:left;margin:2px 22px 8px 0}
 .nl-cap{font:italic 12.5px/1.4 'Source Serif 4',Georgia,serif;color:#3C5A78;margin-top:5px}
 .nl-bro{border-top:3px solid ${b.main};background:#F7F9FB;padding:12px 14px}
-.nl-bro .por{float:right;width:104px;height:128px;object-fit:cover;margin:0 0 8px 14px;border:3px solid #fff;box-shadow:0 0 0 1px #dde3ea}
+.nl-bro .por{float:right;width:104px;height:auto;margin:0 0 8px 14px;border:3px solid #fff;box-shadow:0 0 0 1px #dde3ea}
 .nl-bro .k{font-weight:700}.nl-bro q{font-style:italic;quotes:"\\201C" "\\201D"}
 .nl-dates{border-top:3px solid ${b.main};padding-top:12px}
 .nl-dl{display:grid;grid-template-columns:auto 1fr;gap:4px 16px;margin:2px 0 10px}.nl-dl b{font:600 14px Oswald,'Arial Narrow',sans-serif;letter-spacing:.06em;text-transform:uppercase;white-space:var(--nl-dwrap,nowrap);color:#2E7BA6}
@@ -138,15 +138,16 @@ ${ribbonCSS(b)}
       if(x.lay!=="beside"){const pw=num(x.pw,15,70,45);
         /* the picture floats in the corner and the heading and writing flow around it (Justin, 2026-12-17) */
         return `<div class="nl-full nl-wrap nl-sec"><figure class="nl-fl${x.side==="left"?" left":""}" style="width:${pw}%">${pic(x,0)}${x.cap?`<figcaption class="nl-cap">${esc(x.cap)}</figcaption>`:""}</figure>${H}<div class="nl-b">${prose(x.body)}</div></div>`}
-      const ph=`<figure style="margin:0">${pic(x,+x.ph||260)}${x.cap?`<figcaption class="nl-cap">${esc(x.cap)}</figcaption>`:""}</figure>`;
-      return `<div class="nl-full nl-pair nl-sec">${x.side==="left"?ph+text:text+ph}</div>`;
+      /* two columns: the picture's column is its size, and the picture keeps its shape */
+      const pw=num(x.pw,15,70,50),ph=`<figure style="margin:0">${pic(x,0)}${x.cap?`<figcaption class="nl-cap">${esc(x.cap)}</figcaption>`:""}</figure>`;
+      return `<div class="nl-full nl-pair nl-sec" style="grid-template-columns:${x.side==="left"?`${pw}fr ${100-pw}fr`:`${100-pw}fr ${pw}fr`}">${x.side==="left"?ph+text:text+ph}</div>`;
     }
-    if(x.k==="brother")return `<div class="${x.wide?"nl-full ":""}nl-bro nl-sec">${H}${x.pic?`<img class="por" src="${x.pic}" alt="">`:""}<div class="nl-b">
+    if(x.k==="brother")return `<div class="${x.wide?"nl-full ":""}nl-bro nl-sec">${H}${x.pic?`<img class="por" src="${x.pic}" alt="" style="width:${num(x.pz,60,320,104)}px">`:""}<div class="nl-b">
       ${x.name?`<p><span class="k">Name:</span> ${esc(x.name)}</p>`:""}${x.lodge?`<p><span class="k">Lodge:</span> ${esc(x.lodge)}</p>`:""}
       ${x.bio?`<p><span class="k">Bio:</span> ${inline(x.bio)}</p>`:""}${x.words?`<p><span class="k">In his own words:</span> <q>${inline(x.words)}</q></p>`:""}</div></div>`;
     if(x.k==="dates"){const it=(x.items||[]).filter(i=>i&&(i.d||i.w));
       return `<div class="nl-full nl-dates nl-sec">${H}${it.length?`<div class="nl-dl" style="${dlStyle(x)}">${it.map(i=>`<b>${esc(i.d)}</b><span>${inline(i.w)}</span>`).join("")}</div>`:""}<div class="nl-b">${prose(x.body)}</div></div>`}
-    if(x.k==="photo")return `<figure class="${x.wide?"nl-full ":""}nl-sec" style="margin:0">${pic(x,+x.ph||260)||'<div class="nl-cap">Picture to come</div>'}${x.cap?`<figcaption class="nl-cap">${esc(x.cap)}</figcaption>`:""}</figure>`;
+    if(x.k==="photo")return `<figure class="${x.wide?"nl-full ":""}nl-sec" style="margin:0">${x.pic?`<img class="nl-pic" src="${x.pic}" alt="" style="width:${num(x.pw,15,100,100)}%;height:auto;margin:0 auto">`:'<div class="nl-cap">Picture to come</div>'}${x.cap?`<figcaption class="nl-cap">${esc(x.cap)}</figcaption>`:""}</figure>`;
     return "";
   }
   /* sections split into pages wherever one is marked "starts a new page" */
@@ -413,9 +414,9 @@ ${ribbonCSS(b)}
         return O.map(([v,n])=>`<option value="${v}"${near===v?" selected":""}>${n}</option>`).join("")})()}</select></div>`:"";
       let body="";
       if(x.k==="story")body=f("h","Heading",x.h)+f("body","Writing",x.body,"area")+P+(x.pic?`<div class="field"><label>Picture and writing</label><select data-f="lay" data-re><option value="wrap"${x.lay!=="beside"?" selected":""}>Writing flows around the picture</option><option value="beside"${x.lay==="beside"?" selected":""}>Picture beside the writing, in two columns</option></select></div>
-          <div class="nl-two"><div class="field"><label>Picture goes</label><select data-f="side"><option value="right"${x.side!=="left"?" selected":""}>On the right</option><option value="left"${x.side==="left"?" selected":""}>On the left</option></select></div>${x.lay==="beside"?H:""}</div>
-          ${x.lay!=="beside"?`<div class="field nl-rng"><label>Picture size <output data-u="%">${num(x.pw,15,70,45)}%</output></label><input type="range" data-f="pw" min="15" max="70" step="1" value="${num(x.pw,15,70,45)}"><p class="hint" style="margin:2px 0 0">The whole picture grows or shrinks and keeps its shape; nothing is cut off or squashed.</p></div>`:""}`+f("cap","Caption (optional)",x.cap):`<label class="check"><input type="checkbox" data-f="wide"${x.wide?" checked":""}> Full width (without a picture, a story takes half the page)</label>`);
-      if(x.k==="brother")body=f("h","Heading",x.h)+f("name","Name",x.name)+f("lodge","Lodge",x.lodge)+f("bio","Bio",x.bio,"area")+f("words","In his own words",x.words,"area")+P;
+          <div class="nl-two"><div class="field"><label>Picture goes</label><select data-f="side"><option value="right"${x.side!=="left"?" selected":""}>On the right</option><option value="left"${x.side==="left"?" selected":""}>On the left</option></select></div></div>
+          ${x.lay!=="beside"?`<div class="field nl-rng"><label>Picture size <output data-u="%">${num(x.pw,15,70,45)}%</output></label><input type="range" data-f="pw" min="15" max="70" step="1" value="${num(x.pw,15,70,45)}"><p class="hint" style="margin:2px 0 0">The whole picture grows or shrinks and keeps its shape; nothing is cut off or squashed.</p></div>`:`<div class="field nl-rng"><label>Picture size <output data-u="%">${num(x.pw,15,70,50)}%</output></label><input type="range" data-f="pw" min="15" max="70" step="1" value="${num(x.pw,15,70,50)}"><p class="hint" style="margin:2px 0 0">The whole picture grows or shrinks and keeps its shape; nothing is cut off or squashed.</p></div>`}`+f("cap","Caption (optional)",x.cap):`<label class="check"><input type="checkbox" data-f="wide"${x.wide?" checked":""}> Full width (without a picture, a story takes half the page)</label>`);
+      if(x.k==="brother")body=f("h","Heading",x.h)+f("name","Name",x.name)+f("lodge","Lodge",x.lodge)+f("bio","Bio",x.bio,"area")+f("words","In his own words",x.words,"area")+P+(x.pic?`<div class="field nl-rng"><label>Portrait size <output data-u="px">${num(x.pz,60,320,104)}px</output></label><input type="range" data-f="pz" min="60" max="320" step="1" value="${num(x.pz,60,320,104)}"><p class="hint" style="margin:2px 0 0">The whole picture grows or shrinks and keeps its shape; nothing is cut off or squashed.</p></div>`:"");
       if(x.k==="dates")body=f("h","Heading",x.h)+`<div class="nl-dates-ed">${(x.items||[]).map((r,j)=>`<div class="nl-dr"><input data-d="${j}:d" value="${esc(r.d)}" placeholder="Tue, Jan 12" aria-label="Date"><input data-d="${j}:w" value="${esc(r.w)}" placeholder="What and where" aria-label="What"><button type="button" class="link-btn" data-deldate="${j}" aria-label="Remove this date">×</button></div>`).join("")}<button type="button" class="btn line sm" data-adddate>+ Add a date</button></div>`
         +`<div class="nl-two"><div class="field nl-rng"><label>Space between date and details <output>${num(x.dgap,4,120,16)}px</output></label><input type="range" data-f="dgap" min="4" max="120" value="${num(x.dgap,4,120,16)}"></div>
           <div class="field nl-rng"><label>Space between dates <output>${num(x.drow,2,40,4)}px</output></label><input type="range" data-f="drow" min="2" max="40" value="${num(x.drow,2,40,4)}"></div></div>
@@ -427,7 +428,7 @@ ${ribbonCSS(b)}
           <div class="field"><label>Show</label>${sel("show",[["all","Everything on the Event Calendar"],["ours","Only our lodge's own events"]])}</div></div>
           <div class="field"><label>Layout</label>${sel("lay",[["grid","A month calendar"],["list","A list of dates"]])}</div>`+f("body","Note under it (optional)",x.body,"area")
           +'<p class="hint">Filled in from the Event Calendar tab each time the issue is shown or printed, so it stays up to date.</p>'}
-      if(x.k==="photo")body=P+H+f("cap","Caption",x.cap)+`<label class="check"><input type="checkbox" data-f="wide"${x.wide?" checked":""}> Full width</label>`;
+      if(x.k==="photo")body=P+(x.pic?`<div class="field nl-rng"><label>Picture size <output data-u="%">${num(x.pw,15,100,100)}%</output></label><input type="range" data-f="pw" min="15" max="100" step="1" value="${num(x.pw,15,100,100)}"><p class="hint" style="margin:2px 0 0">The whole picture grows or shrinks and keeps its shape; nothing is cut off or squashed.</p></div>`:"")+f("cap","Caption",x.cap)+`<label class="check"><input type="checkbox" data-f="wide"${x.wide?" checked":""}> Full width</label>`;
       const defW=x.k==="cal"||x.k==="dates"||(x.k==="story"&&x.pic)||x.wide?100:50,sw=num(x.sw,20,100,0)||defW;
       body+=`<div class="field nl-rng"><label>Section width <output data-u="%">${sw}%</output>${x.sw?' <button type="button" class="link-btn" data-swreset>Back to the usual width</button>':""}</label><input type="range" data-f="sw" min="20" max="100" step="1" value="${sw}">
         <p class="hint" style="margin:2px 0 0">Or drag the section's right edge on the page. Sections side by side share a row when their widths add up to 100%.</p></div>`;

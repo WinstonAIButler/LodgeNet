@@ -172,7 +172,8 @@
     text:[["header","Heading","fbisalw"],["body","Text","fbisalw"]],
     body:[["header","Name","fbisalw"],["info","Location and meetings","fslw"],["officers","Officers","fslw"],["notes","Note at the bottom","fbisalw"],["emblem","Emblem","d"]],
     sponsors:[["header","Heading","fbisalw"],["body","Thank-you line","fbisalw"],["table","Table","fslw"]],
-    duties:[["header","Heading","fbisalw"],["table","Table","fslw"]]};
+    duties:[["header","Heading","fbisalw"],["table","Table","fslw"]],
+    picture:[["picture","Picture","d"]]};
   /* any page can carry one more block of text of its own (p.extra), placed and styled like the rest */
   const EXTRA_SEC=["extra","Added text","fbisalw"];
   const secsOf=p=>(SECS[p.k]||[]).concat(String(p.extra||"").trim()?[EXTRA_SEC]:[]);
@@ -191,7 +192,10 @@
      follows the book's page size; it can run past the margins up to near the page's edge */
   const WMIN=.1,wMax=()=>(PW-12)/(PW-2*M);
   /* def: the section's own width when none is set (a picture's, the emblem's) */
-  const wOf=(p,k,def)=>{const f=+stOf(p,k).w;return f?Math.max(WMIN,Math.min(wMax(),f))*(PW-2*M):def!=null?def:PW-2*M};
+  const wMaxOf=p=>p&&p.k==="picture"?PW/(PW-2*M):wMax();
+  const wOf=(p,k,def)=>{const f=+stOf(p,k).w;return f?Math.max(WMIN,Math.min(wMaxOf(p),f))*(PW-2*M):def!=null?def:PW-2*M};
+  /* a picture's size as a share of the text width, before anyone has sized it */
+  const picDef=(p,k)=>k==="emblem"?64/(PW-2*M):p.k==="cover"?(PW-2*M-60)/(PW-2*M):p.k==="picture"?PW/(PW-2*M):1;
   /* draw one section moved by its own offset, and note the box it covers so it can be dragged on the preview */
   function sec(doc,p,k,fn,frame){
     const o=stOf(p,k),dx=+o.dx||0,dy=+o.dy||0,bx=[1e9,1e9,-1e9,-1e9];
@@ -222,7 +226,9 @@
       if(ed){const EW=wOf(p,"edition");sec(doc,p,"edition",()=>{const a2=alignOf(p,"edition","center");font(doc,p,"edition","times",true,false);doc.setFontSize(sizeOf2(p,"edition")||16);doc.text(ed,ax(a2,M,M+EW),y+24,{align:a2})},[M,EW])}
     },
     picture(doc,p){
-      const src=adOf(p);if(src)image(doc,src,0,0,PW,PH);
+      /* the whole page unless it's been sized: then that width, the page's shape, centred (and moved by its offset) */
+      const src=adOf(p),f=+stOf(p,"picture").w;
+      if(src){const w=f?wOf(p,"picture"):PW,h=PH*w/PW;sec(doc,p,"picture",()=>image(doc,src,(PW-w)/2,(PH-h)/2,w,h),[(PW-w)/2,w])}
       else{doc.setFontSize(11);doc.setTextColor(120);doc.text(pdfText(p.title||"Picture page")+": no picture yet",PW/2,PH/2,{align:"center"})}
     },
     text(doc,p,B){
@@ -927,7 +933,8 @@
           ${has("w")?`<select data-tw aria-label="${esc(name)} width"><option value="">Width: margin to margin</option>${(()=>{const W=[.5,.6,.7,.8,.9,wMax()],c=+o.w;
             return (c&&!W.some(v=>Math.abs(v-c)<.005)?[c]:[]).concat(W).sort((a,b)=>a-b).map(v=>`<option value="${v}"${c&&Math.abs(v-c)<.005?" selected":""}>Width ${v===wMax()?"edge to edge":Math.round(v*100)+"%"}</option>`).join("")})()}</select>`:""}
           ${has("a")?`<span class="bb-tsec" role="group" aria-label="${esc(name)} alignment">${[["left","Left","M3 4h14M3 8h9M3 12h14M3 16h9"],["center","Center","M3 4h14M6 8h8M3 12h14M6 16h8"],["right","Right","M3 4h14M8 8h9M3 12h14M8 16h9"]].map(([v,n,d])=>`<button type="button" class="bb-tb" data-ta="${v}" aria-pressed="${a===v}" title="Align ${n.toLowerCase()}" aria-label="Align ${n.toLowerCase()}"><svg width="18" height="18" viewBox="0 0 20 20" aria-hidden="true"><path d="${d}" stroke="currentColor" stroke-width="1.8" fill="none" stroke-linecap="round"/></svg></button>`).join("")}</span>`:""}
-          </div>`:""}${!can||can==="d"?`<p class="hint" style="margin:0">Drag it on the page to move it${can==="d"?"; drag its side edges to make it bigger or smaller":""}.</p>`:""}</div>`};
+          </div>`:""}${can==="d"?(()=>{const v=Math.round((+o.w||picDef(p,k))*100),mx=Math.round(wMaxOf(p)*100);
+            return `<div class="bb-psz"><label>Picture size <output>${v}%</output></label><input type="range" data-tz min="${Math.round(WMIN*100)}" max="${mx}" value="${Math.min(v,mx)}" aria-label="${esc(name)} size"></div>`})():""}${!can||can==="d"?`<p class="hint" style="margin:0">Drag it on the page to move it${can==="d"?"; drag its side edges, or use the slider, to make it bigger or smaller. It keeps its shape":""}.</p>`:""}</div>`};
       T.innerHTML=`<p class="hint bb-th">Each section has its own style here. Drag any section on the page to move it; arrow keys nudge it (Shift for bigger steps).</p>${L.map(blk).join("")}`;
       const up=()=>{tools(p);changed(false)};
       T.querySelectorAll(".bb-tblk").forEach(el=>{const k=el.dataset.k,o=stOf(p,k),defA=defAOf(k),defB=defBOf(k),eff=key=>o[key]!=null?o[key]:key==="b"&&defB;
@@ -937,6 +944,9 @@
         const ts=q("[data-ts]");if(ts)ts.addEventListener("change",()=>{setSt(p,k,"s",+ts.value||null);up()});
         const tl=q("[data-tl]");if(tl)tl.addEventListener("change",()=>{setSt(p,k,"l",+tl.value||null);up()});
         const tw=q("[data-tw]");if(tw)tw.addEventListener("change",()=>{setSt(p,k,"w",+tw.value||null);up()});
+        /* picture size: the number moves as you slide, the page redraws when you let go */
+        const tz=q("[data-tz]");if(tz){const out=tz.parentNode.querySelector("output");tz.addEventListener("input",()=>{out.textContent=tz.value+"%"});
+          tz.addEventListener("change",()=>{const v=+tz.value/100,an=k==="emblem"?"r":"c";setSt(p,k,"w",v);up()})}
         el.querySelectorAll("[data-tb]").forEach(b=>b.addEventListener("click",()=>{const key=b.dataset.tb,nv=!eff(key),dv=key==="b"&&defB;setSt(p,k,key,nv===dv?null:nv);up()}));
         el.querySelectorAll("[data-ta]").forEach(b=>b.addEventListener("click",()=>{setSt(p,k,"a",b.dataset.ta===defA?null:b.dataset.ta);up()}));
         const tm=q("[data-tm]");if(tm)tm.addEventListener("click",()=>{setSt(p,k,"dx",null);setSt(p,k,"dy",null);up()});
@@ -965,12 +975,12 @@
         d.querySelectorAll(".bb-hw").forEach(h=>h.addEventListener("pointerdown",e=>{if(e.button)return;e.preventDefault();e.stopPropagation();
           s.act=true;s.sec=bx.k;marks(false);h.setPointerCapture(e.pointerId);
           const x0=e.clientX,left=h.dataset.e==="l",w0=stOf(p,bx.k).w||/w/.test(can)?wOf(p,bx.k):bx.w,T=PW-2*M;let mx=0;d.classList.add("drag");
-          const mv=ev=>{mx=ev.clientX-x0;const nw=Math.max(WMIN*T,Math.min(wMax()*T,w0+(left?-mx:mx)/k));const dpx=(nw-w0)*k;
+          const mv=ev=>{mx=ev.clientX-x0;const nw=Math.max(WMIN*T,Math.min(wMaxOf(p)*T,w0+(left?-mx:mx)/k));const dpx=(nw-w0)*k;
             d.style.width=(bx.w*k+6+dpx)+"px";if(left)d.style.transform=`translateX(${-dpx}px)`};
           const end=()=>{h.removeEventListener("pointermove",mv);h.removeEventListener("pointerup",end);h.removeEventListener("pointercancel",end);d.classList.remove("drag");
-            if(Math.abs(mx)<2)return;const nw=Math.max(WMIN*T,Math.min(wMax()*T,w0+(left?-mx:mx)/k)),o=stOf(p,bx.k);
+            if(Math.abs(mx)<2)return;const nw=Math.max(WMIN*T,Math.min(wMaxOf(p)*T,w0+(left?-mx:mx)/k)),o=stOf(p,bx.k);
             setSt(p,bx.k,"w",/w/.test(can)&&Math.abs(nw-T)<1?null:+(nw/T).toFixed(3));/* keep the edge that wasn't dragged where it was: the emblem is pinned on the right, the cover picture is centred */
-            const an=bx.k==="emblem"?"r":p.k==="cover"&&bx.k==="picture"?"c":"l",dw=nw-w0,shift=an==="l"?(left?-dw:0):an==="r"?(left?0:dw):(left?-dw/2:dw/2);
+            const an=bx.k==="emblem"?"r":bx.k==="picture"&&(p.k==="cover"||p.k==="picture")?"c":"l",dw=nw-w0,shift=an==="l"?(left?-dw:0):an==="r"?(left?0:dw):(left?-dw/2:dw/2);
             if(shift)setSt(p,bx.k,"dx",Math.round((+o.dx||0)+shift)||null);tools(p);changed(false)};
           h.addEventListener("pointermove",mv);h.addEventListener("pointerup",end);h.addEventListener("pointercancel",end)}));
         const move=(ddx,ddy)=>{const o=stOf(p,bx.k);setSt(p,bx.k,"dx",Math.round((+o.dx||0)+ddx)||null);setSt(p,bx.k,"dy",Math.round((+o.dy||0)+ddy)||null);s.sec=bx.k;tools(p);changed(false)};
@@ -1143,6 +1153,7 @@
 .bb-tblk.on{border-color:var(--ct);box-shadow:inset 3px 0 0 var(--ct)}
 .bb-tname{display:flex;gap:10px;align-items:baseline;flex-wrap:wrap;font-size:13px}.bb-tname b{margin-right:auto}
 .bb-extra{padding-top:10px;border-top:1px dashed var(--line)}
+.bb-psz{display:grid;grid-template-columns:auto 1fr;gap:4px 10px;align-items:center;font-size:13px}.bb-psz label{font-weight:600}.bb-psz output{font-weight:400;color:var(--muted)}.bb-psz input{width:100%!important;padding:0!important;border:0!important}
 .bb-guide{position:absolute;pointer-events:none;display:none;background:#e0262b;z-index:3}
 .bb-guide.v{top:0;bottom:0;width:1px;margin-left:-.5px}.bb-guide.h{left:0;right:0;height:1px;margin-top:-.5px}.bb-guide.on{display:block}
 .bb-hw{position:absolute;top:0;bottom:0;width:10px;cursor:ew-resize;display:none;touch-action:none}
