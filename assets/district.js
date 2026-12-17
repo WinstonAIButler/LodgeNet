@@ -77,6 +77,53 @@
   /* the Blue Book (assets/bluebook.js) listens so its pages follow what's typed here */
   function changedSoon(){clearTimeout(changedSoon.t);changedSoon.t=setTimeout(()=>document.dispatchEvent(new CustomEvent("lodgenet:district")),250)}
   function saveSoon(){clearTimeout(saveSoon.t);saveSoon.t=setTimeout(()=>{const a=A();if(a.save)a.save()},500)}
+  /* ---------- Lodge Responsibilities: which lodge hosts each district meeting, year by year ----------
+     Saved as districtDuties[district] = {title, sub, cols:[3 names], rows:[{n, v:[6 years]}], book}. The directory's copy
+     (districts.js duties) is the starting point. book = print it in the Blue Book (assets/bluebook.js adds the page). */
+  const DUTY=C().districtDuties&&typeof C().districtDuties==="object"?JSON.parse(JSON.stringify(C().districtDuties)):{};
+  let dutyEd=false;
+  function duties(k){k=k||key||districtKey();if(!k)return null;if(DUTY[k])return DUTY[k];
+    const D=window.LodgeNetDistricts,d=D&&D[k],x=d&&d.duties;
+    if(x)return {title:x.title,sub:x.sub,cols:x.cols.slice(),rows:x.rows.map(r=>({n:r[0],v:r.slice(1).map(String)})),book:false};
+    const m=merged(k);return {title:(m?m.name:"District")+" Meetings",sub:"Lodge Responsibilities",cols:["Instructional Session","Outdoor Degree","Inspirational Dinner"],
+      rows:(m?m.bodies.filter(b=>b.k==="blue"):[]).map(b=>({n:b.name.replace(/\s+Lodge\b/i,"").replace(/No\.\s*/i,""),v:["","","","","",""]})),book:false}}
+  /* the first edit makes the lodge's own copy */
+  const ownDuties=()=>{const k=key||districtKey();if(!k)return null;if(!DUTY[k])DUTY[k]=duties(k);return DUTY[k]};
+  const dutySaved=()=>{saveSoon();changedSoon()};
+  /* who hosts each meeting in a year */
+  const hostsIn=(t,y)=>t.cols.map((c,i)=>{const r=t.rows.find(r=>[r.v[i*2],r.v[i*2+1]].some(v=>+v===y));return {c,n:r?r.n:""}});
+  function dutyCard(){
+    const t=duties();if(!t)return "";const ed=canEdit()&&dutyEd;
+    const next=hostsIn(t,YEAR+1),now=hostsIn(t,YEAR);
+    const sumRow=(y,h)=>`<div class="dd-sum"><b>${y}</b>${h.map(x=>`<span><small>${esc(x.c)}</small>${esc(x.n)||'<span class="hint">not set</span>'}</span>`).join("")}</div>`;
+    const head=ed?`<input data-dt-h="title" value="${esc(t.title)}" aria-label="Title"><input data-dt-h="sub" value="${esc(t.sub)}" aria-label="Subtitle">`
+      :`<h4>${esc(t.title)}</h4><p class="hint">${esc(t.sub)}</p>`;
+    const cell=(r,j,v)=>ed?`<td><input data-dt-r="${r}" data-dt-c="${j}" value="${esc(v)}" inputmode="numeric" aria-label="${esc(t.rows[r].n)}, ${esc(t.cols[j>>1])}"></td>`
+      :`<td${+v===YEAR?' class="now"':+v===YEAR+1?' class="nxt"':""}>${esc(v)}</td>`;
+    return `<div class="dd-h">${head}</div>
+      ${sumRow(YEAR,now)}${sumRow(YEAR+1,next)}
+      <div class="dd-scroll"><table class="dd-t"><thead><tr><th>Lodge</th>${t.cols.map((c,i)=>ed?`<th colspan="2"><input data-dt-col="${i}" value="${esc(c)}" aria-label="Meeting ${i+1}"></th>`:`<th colspan="2">${esc(c)}</th>`).join("")}${ed?"<th></th>":""}</tr></thead>
+      <tbody>${t.rows.map((r,i)=>`<tr><th scope="row">${ed?`<input data-dt-n="${i}" value="${esc(r.n)}" aria-label="Lodge">`:esc(r.n)}</th>${r.v.map((v,j)=>cell(i,j,v)).join("")}${ed?`<td><button type="button" class="link-btn" data-dt-x="${i}" aria-label="Remove ${esc(r.n)}">✕</button></td>`:""}</tr>`).join("")}</tbody></table></div>
+      <p class="hint dd-key"><span class="now">${YEAR}</span> this year <span class="nxt">${YEAR+1}</span> next year</p>
+      ${canEdit()?`<div class="row-acts">
+        <button type="button" class="btn line sm" data-dt-ed aria-pressed="${dutyEd}">${dutyEd?"Done":"Edit the table"}</button>
+        ${dutyEd?'<button type="button" class="btn line sm" data-dt-add>Add a lodge</button><button type="button" class="link-btn" data-dt-reset>Start over from the district</button>':""}
+        <label class="check dd-book"><input type="checkbox" data-dt-book${t.book?" checked":""}> In the Blue Book</label></div>`:""}`;
+  }
+  function wireDuty(){
+    const el=$("#dist-duty");if(!el)return;const redraw=()=>{el.innerHTML=dutyCard();wireDuty()};
+    const on=(sel,ev,f)=>el.querySelectorAll(sel).forEach(x=>x.addEventListener(ev,()=>f(x)));
+    on("[data-dt-ed]","click",()=>{dutyEd=!dutyEd;redraw()});
+    on("[data-dt-book]","change",x=>{ownDuties().book=x.checked;dutySaved()});
+    on("[data-dt-h]","input",x=>{ownDuties()[x.dataset.dtH]=x.value;dutySaved()});
+    on("[data-dt-col]","input",x=>{ownDuties().cols[+x.dataset.dtCol]=x.value;dutySaved()});
+    on("[data-dt-n]","input",x=>{ownDuties().rows[+x.dataset.dtN].n=x.value;dutySaved()});
+    on("[data-dt-r]","input",x=>{ownDuties().rows[+x.dataset.dtR].v[+x.dataset.dtC]=x.value.trim();dutySaved()});
+    on("[data-dt-x]","click",x=>{const t=ownDuties(),r=t.rows[+x.dataset.dtX];if(!confirm(`Take ${r.n||"this lodge"} out of the table?`))return;t.rows.splice(+x.dataset.dtX,1);dutySaved();redraw()});
+    on("[data-dt-add]","click",()=>{ownDuties().rows.push({n:"",v:["","","","","",""]});dutySaved();redraw();const L=el.querySelectorAll("[data-dt-n]");if(L.length)L[L.length-1].focus()});
+    on("[data-dt-reset]","click",()=>{if(!confirm("Put the table back to the district's own copy? Your changes to it are lost."))return;
+      const k=key||districtKey(),b=DUTY[k]&&DUTY[k].book;delete DUTY[k];if(b)ownDuties().book=true;dutySaved();redraw()});
+  }
   const offOpen={};
 
   /* ---------- the open officer form (officer-form.html, api/officer-form.js) ----------
@@ -233,7 +280,8 @@
         <input type="search" id="dist-q" placeholder="Search by name, town or contact" value="${esc(q)}" aria-label="Search the district">
       </div>
       <div class="dist-wrap">
-        <div class="dist-map-box"><div id="dist-map" role="region" aria-label="Map of the district"></div></div>
+        <div class="dist-top"><div class="dist-map-box"><div id="dist-map" role="region" aria-label="Map of the district"></div></div>
+          <section class="card dist-duty" id="dist-duty" aria-label="Lodge responsibilities">${dutyCard()}</section></div>
         <div class="dist-list" id="dist-list"></div>
       </div>
       ${canEdit()&&cloud()?`<div class="card dist-add" id="dist-forms" style="margin-top:14px">${formsCard()}</div>`:""}
@@ -249,7 +297,7 @@
     box.querySelectorAll("[data-f]").forEach(b=>b.addEventListener("click",()=>{filter=b.dataset.f;
       box.querySelectorAll("[data-f]").forEach(x=>x.setAttribute("aria-pressed",x===b));list(d)}));
     $("#dist-q").addEventListener("input",e=>{q=e.target.value.trim().toLowerCase();list(d)});
-    wireForms();
+    wireForms();wireDuty();
     const af=$("#dist-addf");if(af)af.addEventListener("submit",e=>{e.preventDefault();
       addBody({name:$("#dx-n").value,k:$("#dx-k").value,meets:$("#dx-m").value,contact:$("#dx-c").value,phone:$("#dx-p").value});render()});
     if(map){map.remove();map=null}
@@ -365,6 +413,8 @@
   }
   const byId=id=>{const D=window.LodgeNetDistricts,k=districtKey(),d=merged(k);return d&&d.bodies.find(b=>bid(b)===id)};
   window.LodgeNetDistrict={render,entries,rosters,link,addBody,
+    /* Lodge Responsibilities for the Blue Book page; dutyData for saving */
+    duties:()=>duties(),dutyData:()=>DUTY,setDutyBook(v){const t=ownDuties();if(t&&!!t.book!==!!v){t.book=!!v;saveSoon();const c=$("#dist-duty");if(c){c.innerHTML=dutyCard();wireDuty()}}},
     infoData:()=>INFO,extraData:()=>EXTRA,formKey:()=>FKEY,formSent:()=>SENT,adopt,
     /* every body in the lodge's district with where it meets, for the website's "Masonic bodies" menu (assets/site-builder.js) */
     directory(){const D=window.LodgeNetDistricts,k=districtKey(),d=merged(k);if(!d)return [];
