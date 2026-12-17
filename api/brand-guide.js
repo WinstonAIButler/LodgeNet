@@ -79,7 +79,7 @@ module.exports=async(req,res)=>{
         output_config:{effort:"medium",format:{type:"json_schema",schema}},system:SYSTEM,messages:[{role:"user",content}]})});
     const d=await r.json().catch(()=>null);
     if(!r.ok){console.error("brand-guide: Claude API",r.status,d&&d.error);
-      return send(502,{error:r.status===429||r.status===529?"Claude is busy right now. Try again in a minute.":"Claude couldn't read that guide just now. Try again."})}
+      return send(502,{error:r.status===401||r.status===403?"LodgeNet's connection to Claude isn't working (its Anthropic API key was turned down). The site owner needs to put a new key in Vercel.":r.status===429||r.status===529?"Claude is busy right now. Try again in a minute.":"Claude couldn't read that guide just now. Try again."})}
     if(d.stop_reason==="refusal")return send(422,{error:"Claude declined to read this file."});
     const o=JSON.parse((d.content||[]).filter(b=>b.type==="text").map(b=>b.text).join(""));
     const lg=o.logo&&o.logo.page>=1&&o.logo.page<=pages.length&&+o.logo.w>.02&&+o.logo.h>.02?

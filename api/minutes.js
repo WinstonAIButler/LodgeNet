@@ -118,7 +118,7 @@ Fill in the short form from this transcript.`}]
       })});
     const d=await r.json().catch(()=>null);
     if(!r.ok){console.error("minutes: Claude API",r.status,d&&d.error);
-      return send(502,{error:r.status===429||r.status===529?"Claude is busy right now. Try again in a minute.":"Claude couldn't write up the minutes just now. Try again."})}
+      return send(502,{error:r.status===401||r.status===403?"LodgeNet's connection to Claude isn't working (its Anthropic API key was turned down). The site owner needs to put a new key in Vercel.":r.status===429||r.status===529?"Claude is busy right now. Try again in a minute.":"Claude couldn't write up the minutes just now. Try again."})}
     if(d.stop_reason==="refusal")return send(422,{error:"Claude declined to summarise this transcript. Check that no ritual was captured, and fill the minutes in by hand."});
     if(d.stop_reason==="max_tokens")return send(502,{error:"The write-up ran too long. Try again with a shorter part of the meeting."});
     const text=(d.content||[]).filter(b=>b.type==="text").map(b=>b.text).join("");

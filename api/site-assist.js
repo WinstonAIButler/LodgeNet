@@ -89,7 +89,7 @@ module.exports=async(req,res)=>{
         messages:[{role:"user",content:`<context>\n${ctx}\n</context>\n\n<request mode="${mode}">\n${prompt}\n</request>\n\n${mode==="page"?"Build this page.":"Build the section(s) to add."}`}]})});
     const d=await r.json().catch(()=>null);
     if(!r.ok){console.error("site-assist: Claude API",r.status,d&&d.error);
-      return send(502,{error:r.status===429||r.status===529?"The assistant is busy right now. Try again in a minute.":"The assistant couldn't answer just now. Try again."})}
+      return send(502,{error:r.status===401||r.status===403?"LodgeNet's connection to Claude isn't working (its Anthropic API key was turned down). The site owner needs to put a new key in Vercel.":r.status===429||r.status===529?"The assistant is busy right now. Try again in a minute.":"The assistant couldn't answer just now. Try again."})}
     if(d.stop_reason==="refusal")return send(422,{error:"The assistant can't help with that one. Try describing the section differently."});
     const out=JSON.parse((d.content||[]).filter(b=>b.type==="text").map(b=>b.text).join(""));
     const sections=(out.sections||[]).slice(0,mode==="page"?8:3).map(x=>({type:TYPES.includes(x.type)?x.type:"text",heading:str(x.heading,200),body:str(x.body,4000),
