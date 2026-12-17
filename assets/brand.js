@@ -20,6 +20,7 @@
     traditional:["Libre Baskerville","Libre Baskerville","family=Libre+Baskerville:wght@400;700",1],
     clean:["Inter","Inter","family=Inter:wght@400;600;700;800",0],
     storybook:["Lora","Raleway","family=Lora:wght@600;700&family=Raleway:wght@400;600;700",1],
+    badge:["Oswald","Source Serif 4","family=Oswald:wght@500;600;700&family=Source+Serif+4:ital,wght@0,400;0,600;0,700;1,400",1],
     western:["Rye","Source Serif 4","family=Rye&family=Source+Serif+4:wght@400;600;700",1]};
   const hex=v=>/^#[0-9a-f]{6}$/i.test(v||"")?v.toLowerCase():"";
   const rgb=h=>{h=hex(h);return h?[1,3,5].map(i=>parseInt(h.slice(i,i+2),16)):null};
@@ -31,8 +32,10 @@
   function css(){
     if(!B)return "";
     const c=hex(B.color),a=hex(B.accent),h=hex(B.heading),t=hex(B.text),f=F[B.font],L=[],D=[],R=[];
-    if(c){const ink=lum(c)>.45?"#141414":"#ffffff";
-      L.push(`--blue:${c}`,`--blue-ink:${ink}`,`--link:${c}`,`--tile-a:${c}`,`--blue-soft:color-mix(in srgb,${c} 12%,#fff)`);
+    if(c){const light=lum(c)>.45,ink=light?(h&&lum(h)<.2?h:"#141414"):"#ffffff";
+      /* a light main color can't be text on cream: links take the heading color or a deeper shade */
+      const lk=lum(c)<=.3?c:h&&lum(h)<.3?`color-mix(in srgb,${c} 35%,${h})`:`color-mix(in srgb,${c} 55%,#000)`;
+      L.push(`--blue:${c}`,`--blue-ink:${ink}`,`--link:${lk}`,`--tile-a:${c}`,`--blue-soft:color-mix(in srgb,${c} 12%,#fff)`);
       D.push(`--blue:color-mix(in srgb,${c} 72%,#fff)`,`--blue-ink:#111`,`--link:color-mix(in srgb,${c} 55%,#fff)`)}
     if(a){L.push(`--gilt:${a}`,`--gold:color-mix(in srgb,${a} 62%,#000)`,`--gold-soft:color-mix(in srgb,${a} 20%,#fff)`);D.push(`--gilt:${a}`,`--gold:color-mix(in srgb,${a} 75%,#fff)`)}
     if(t)L.push(`--fg:${t}`);

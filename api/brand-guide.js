@@ -18,6 +18,7 @@ const FONTS={modern:"Montserrat headings, Public Sans text (geometric sans)",cla
   heritage:"Cinzel headings, EB Garamond text (engraved capitals, old-style serif)",elegant:"Cormorant Garamond headings, Lato text (light elegant serif + sans)",
   bold:"Oswald headings, Open Sans text (condensed bold sans)",friendly:"Nunito throughout (rounded sans)",newspaper:"Merriweather headings, Merriweather Sans text (sturdy serif)",
   traditional:"Libre Baskerville throughout (classic book serif)",clean:"Inter throughout (neutral modern sans)",storybook:"Lora headings, Raleway text (soft serif + thin sans)",
+  badge:"Oswald headings, Source Serif 4 text (condensed bold caps + traditional serif)",
   western:"Rye headings, Source Serif text (Old West display)"};
 
 async function sb(path,token){
