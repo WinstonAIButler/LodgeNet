@@ -1247,6 +1247,10 @@
   (function orgLabels(){
     if(!ORG)return;
     const lab=(id,t)=>{const l=document.querySelector(`label[for="${id}"]`);if(l)l.textContent=t};
+    /* "Club information", "Edit club information", the editor's "Club info" button */
+    document.querySelectorAll("[data-unit-t]").forEach(el=>{const t=el.dataset.unitT,u=ORG.unit;el.textContent=/^Edit /.test(t)?t.replace(/^Edit /,"Edit "+u.toLowerCase()+" "):u+" "+t});
+    {const h=document.querySelector("[data-unit-h]");if(h)h.textContent=`Name${ORG.numbered?", number":""}, ${ORG.governing}, city, ${ORG.meetings.toLowerCase()}, email and social media. They fill in the website, the Blue Book and your emails.`}
+    {const rb=document.querySelector('.bld-rail [data-tab="settings"] span');if(rb)rb.textContent=ORG.unit+" info"}
     const fieldOf=id=>{const el=document.getElementById(id);return el&&el.closest(".field")};
     lab("f-name",ORG.unit+" name");lab("f-num",ORG.unit+" number");lab("f-gl",ORG.governing+" name");lab("f-jur",ORG.key==="club"?"Abbreviation":"Jurisdiction");
     const nm=document.getElementById("f-name");if(nm&&ORG.key!=="blue")nm.placeholder={pha:"e.g. King Solomon Lodge",sr:"e.g. Valley of Charleston",chapter:"e.g. Palmetto Chapter",council:"e.g. Palmetto Council",commandery:"e.g. Palmetto Commandery",yorkrite:"e.g. Charleston York Rite Bodies",club:"e.g. Grand Strand Scottish Rite Club"}[ORG.key]||"";
