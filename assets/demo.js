@@ -1177,7 +1177,7 @@
     return {app:"LodgeNet",version:1,page:STORE_KEY,savedAt:new Date().toISOString(),form,color:siteColor,
       org:ORGX.key,
       seatNames,seatsOff,
-      membersFull:members,officers,events,minutes,minuteSections,gmail,nextStated,products,orders,published,siteImages:pics,siteStore:siteStoreOn,...(plan?{plan}:{}),
+      membersFull:members,officers,events,minutes,minuteSections,gmail,nextStated,products,orders,published,siteImages:pics,siteStore:siteStoreOn,brand:window.LodgeNetBrand?window.LodgeNetBrand.get():(CFG.brand||null),...(plan?{plan}:{}),
       /* site-builder.js and site-qr.js own these; without them (the public demo) they pass through untouched */
       ...(window.LodgeNetSite?window.LodgeNetSite.snapshot():{siteLayout:CFG.siteLayout,siteQrs:CFG.siteQrs}),
       ...(window.LodgeNetDash?window.LodgeNetDash.snapshot():{})};
@@ -1279,6 +1279,8 @@
     /* the Website builder's Design panel (assets/site-builder.js) picks any color, not just the swatches */
     get siteColor(){return siteColor},
     setColor(c){if(!/^#[0-9a-f]{6}$/i.test(c))return;siteColor=c;document.querySelectorAll(".swatch").forEach(s=>s.setAttribute("aria-pressed",String(s.dataset.c===c)));renderSite();queueSave()}};
+  /* the brand saved with the lodge (assets/brand.js): it replaces this device's copy, and Settings shows it */
+  if(window.LodgeNetBrand)window.LodgeNetBrand.load(CFG.brand||null);
   if(MOVE_LOCAL)save().then(ok=>{if(ok)try{localStorage.removeItem(STORE_KEY)}catch(e){}});
 })();
 

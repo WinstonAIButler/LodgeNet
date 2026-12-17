@@ -3,7 +3,7 @@
 // Claude reads the guide and returns the website's look: main color, heading and text colors, the closest of LodgeNet's
 // font pairings, button shape, header layout, and where the main logo sits on a page so the browser can cut it out.
 // POST /api/brand-guide {lodge_id, pages:["data:image/jpeg;base64,…"]} with an officer's Supabase access token.
-// Returns {color, heading, text, font, btn, header, fonts_named:[…], colors:[{hex,name}], logo:{page,x,y,w,h}|null, summary}.
+// Returns {color, accent, heading, text, font, btn, header, fonts_named:[…], colors:[{hex,name}], logo:{page,x,y,w,h}|null, summary}.
 // Nothing is saved here: assets/site-builder.js applies it, and the officer can undo it.
 // Needs an Anthropic API key in Vercel's environment variables (see api/_anthropic.js).
 const e=process.env;
@@ -34,14 +34,15 @@ const frac=v=>Math.max(0,Math.min(1,+v||0));
 const SYSTEM=`You read an organization's branding guide (brand book / style guide) and set up its website to match it.
 Pick colors exactly as the guide gives them (convert RGB/CMYK/Pantone to the closest #rrggbb). The main color is the brand's primary color:
 it fills the site's header bar, buttons and accents, so it must read well with white text; if the primary is very light, use the guide's darkest brand color instead.
+Accent: the guide's secondary or highlight color (gold trim, rules, small highlights); if it has none, a color from the palette that sets off the main color.
 Heading color: the color the guide uses for headings, or the main color. Text color: the guide's body-text color, or a near-black that fits the palette.
 Font: pick the one LodgeNet font pairing that looks most like the guide's typefaces (name the guide's own fonts in fonts_named).
 Buttons "square" if the guide's shapes are sharp-cornered, otherwise "rounded". Header "left" if the guide shows the logo left-aligned beside the name, otherwise "center".
 Logo: the page (1-based) and box, as fractions of that page's width and height, around the clearest single full-color primary logo; a little margin is fine. null if there isn't one.
 Summary: one or two plain sentences for the officer about what you matched.`;
 
-const schema={type:"object",additionalProperties:false,required:["color","heading","text","font","btn","header","fonts_named","colors","logo","summary"],properties:{
-  color:{type:"string"},heading:{type:"string"},text:{type:"string"},
+const schema={type:"object",additionalProperties:false,required:["color","accent","heading","text","font","btn","header","fonts_named","colors","logo","summary"],properties:{
+  color:{type:"string"},accent:{type:"string"},heading:{type:"string"},text:{type:"string"},
   font:{type:"string",enum:Object.keys(FONTS)},btn:{type:"string",enum:["rounded","square"]},header:{type:"string",enum:["center","left"]},
   fonts_named:{type:"array",items:{type:"string"}},
   colors:{type:"array",items:{type:"object",additionalProperties:false,required:["hex","name"],properties:{hex:{type:"string"},name:{type:"string"}}}},
@@ -83,7 +84,7 @@ module.exports=async(req,res)=>{
     const o=JSON.parse((d.content||[]).filter(b=>b.type==="text").map(b=>b.text).join(""));
     const lg=o.logo&&o.logo.page>=1&&o.logo.page<=pages.length&&+o.logo.w>.02&&+o.logo.h>.02?
       {page:o.logo.page,x:frac(o.logo.x),y:frac(o.logo.y),w:frac(o.logo.w),h:frac(o.logo.h)}:null;
-    return send(200,{color:hex(o.color),heading:hex(o.heading),text:hex(o.text),font:FONTS[o.font]?o.font:"",btn:o.btn==="square"?"square":"rounded",
+    return send(200,{color:hex(o.color),accent:hex(o.accent),heading:hex(o.heading),text:hex(o.text),font:FONTS[o.font]?o.font:"",btn:o.btn==="square"?"square":"rounded",
       header:o.header==="left"?"left":"center",fonts_named:(o.fonts_named||[]).slice(0,6).map(s=>String(s).slice(0,60)),
       colors:(o.colors||[]).slice(0,10).map(c=>({hex:hex(c.hex),name:String(c.name||"").slice(0,40)})).filter(c=>c.hex),logo:lg,summary:String(o.summary||"").slice(0,400)});
   }catch(err){

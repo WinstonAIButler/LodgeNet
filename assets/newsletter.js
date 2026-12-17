@@ -23,7 +23,7 @@
     "UnifrakturMaguntia":["UnifrakturMaguntia","serif"],"Great Vibes":["Great+Vibes","cursive"],
     "Georgia":["","serif"],"Arial":["","sans-serif"],"Times New Roman":["","serif"]};
   const face=n=>FACES[n]?`'${n}',${FACES[n][1]}`:`Oswald,'Arial Narrow',sans-serif`;
-  const fontsURL=b=>{const x=[...new Set([b.rtf,b.rsf])].map(n=>FACES[n]&&FACES[n][0]).filter(Boolean);return x.length?FONTS.replace("&display",x.map(s=>"&family="+s).join("")+"&display"):FONTS};
+  const fontsURL=b=>{const x=[...new Set([b.rtf,b.rsf])].map(n=>FACES[n]&&FACES[n][0]).concat(b.fq?b.fq.replace(/^family=/,"").split("&family="):[]).filter(Boolean);return x.length?FONTS.replace("&display",x.map(s=>"&family="+s).join("")+"&display"):FONTS};
   const MONTHS=["January","February","March","April","May","June","July","August","September","October","November","December"];
   const KINDS=[["story","Story"],["brother","Meet Your Brother"],["dates","Dates & events"],["cal","Calendar month"],["photo","Picture"]];
   const KN=Object.fromEntries(KINDS);
@@ -43,16 +43,21 @@
   /* ---------- the lodge's look ---------- */
   function brand(N){
     const A=window.LodgeNetApp,CFG=(A&&A.CFG)||{},B=CFG.districtFormBrand||{},L=N.look||{};
+    /* the organization's brand (Settings → Branding guide, assets/brand.js) comes before LodgeNet's own look; the issue's own look still wins */
+    const BR=window.LodgeNetBrand,OB=BR&&BR.get()||{},fc=BR&&BR.faces();
+    if(fc){if(!FACES[fc.head])FACES[fc.head]=["","Georgia,serif"];if(!FACES[fc.body])FACES[fc.body]=["","system-ui,sans-serif"]}
+    const orgLogo=A&&A.pics&&A.pics.logo;
     const name=L.name||B.name||(CFG.form&&CFG.form["f-name"])||CFG.name||"Our Lodge";
-    return {name,logo:L.logo||B.logo||"/assets/brand/lodgenet-crest.webp",
-      main:hex(L.main)||hex(B.color)||hex(CFG.color)||"#8FC3E8",dark:hex(L.dark)||hex(B.dark)||"#0B1320",accent:hex(L.accent)||"#F5B51B",
+    return {name,logo:L.logo||B.logo||orgLogo||"/assets/brand/lodgenet-crest.webp",
+      main:hex(L.main)||hex(OB.color)||hex(B.color)||hex(CFG.color)||"#8FC3E8",dark:hex(L.dark)||hex(OB.heading)||hex(B.dark)||"#0B1320",accent:hex(L.accent)||hex(OB.accent)||"#F5B51B",
+      hf:fc?`'${fc.head}',Georgia,serif`:"Oswald,'Arial Narrow',sans-serif",bf:fc?`'${fc.body}',system-ui,sans-serif`:"'Source Serif 4',Georgia,serif",fq:fc?fc.q:"",
       /* the ribbon (the banner across the top of page 1): its own background and text colors, the badge on or off,
          or a picture of the lodge's own to use as the whole ribbon */
       rbg:hex(L.rbg),rtitle:hex(L.rtitle),rsub:hex(L.rsub),rbadge:L.rbadge!==false,rpic:typeof L.rpic==="string"?L.rpic:"",
       rbgk:["solid","fade","behind","only"].includes(L.rbgk)?L.rbgk:(L.rpic?"only":"solid"),rbg2:hex(L.rbg2),rdim:num(L.rdim,0,85,45),
       rlogo:typeof L.rlogo==="string"?L.rlogo:"",rlsize:num(L.rlsize,40,160,92),rlside:L.rlside==="right"?"right":"left",
-      rtf:FACES[L.rtf]?L.rtf:"Oswald",rts:num(L.rts,20,72,42),rtcaps:L.rtcaps!==false,rtbold:L.rtbold!==false,
-      rsf:FACES[L.rsf]?L.rsf:"Source Serif 4",rss:num(L.rss,10,40,24),rsit:L.rsit!==false,rsbold:!!L.rsbold,
+      rtf:FACES[L.rtf]?L.rtf:fc?fc.head:"Oswald",rts:num(L.rts,20,72,42),rtcaps:L.rtcaps!==false,rtbold:L.rtbold!==false,
+      rsf:FACES[L.rsf]?L.rsf:fc?fc.body:"Source Serif 4",rss:num(L.rss,10,40,24),rsit:L.rsit!==false,rsbold:!!L.rsbold,
       ralign:["left","center","right"].includes(L.ralign)?L.ralign:"left",rpad:num(L.rpad,4,48,12),rstripe:hex(L.rstripe),rsth:num(L.rsth,0,16,5),
       rtop:num(L.rtop,0,30,10)};
   }
@@ -82,33 +87,33 @@
 
   /* ---------- an issue, as pages of HTML (the same for the screen and for printing) ---------- */
   const CSS=b=>`
-.nl-pg{width:${PAGE_W}px;height:${PAGE_H}px;background:#fff;color:${b.dark};position:relative;overflow:hidden;box-sizing:border-box;padding:34px 48px 44px;font:13.5px/1.45 'Source Serif 4',Georgia,serif;text-align:left}
+.nl-pg{width:${PAGE_W}px;height:${PAGE_H}px;background:#fff;color:${b.dark};position:relative;overflow:hidden;box-sizing:border-box;padding:34px 48px 44px;font:13.5px/1.45 ${b.bf};text-align:left}
 .nl-pg *{box-sizing:border-box}
-.nl-top{display:grid;grid-template-columns:1fr auto 1fr;align-items:end;gap:12px;padding-bottom:8px;border-bottom:2px solid ${b.dark};font:600 13px Oswald,'Arial Narrow',sans-serif;letter-spacing:.18em;text-transform:uppercase}
-.nl-top .c{font:700 19px Oswald,'Arial Narrow',sans-serif;letter-spacing:.08em;text-align:center}.nl-top .r{text-align:right}
+.nl-top{display:grid;grid-template-columns:1fr auto 1fr;align-items:end;gap:12px;padding-bottom:8px;border-bottom:2px solid ${b.dark};font:600 13px ${b.hf};letter-spacing:.18em;text-transform:uppercase}
+.nl-top .c{font:700 19px ${b.hf};letter-spacing:.08em;text-align:center}.nl-top .r{text-align:right}
 ${ribbonCSS(b)}
 .nl-hd{display:flex;align-items:center;justify-content:space-between;padding-bottom:8px;border-bottom:2px solid ${b.dark}}
-.nl-hd b{font:700 19px Oswald,'Arial Narrow',sans-serif;letter-spacing:.08em;text-transform:uppercase}.nl-hd img{width:54px;height:54px;object-fit:contain}
-.nl-hd span{font:600 12px Oswald,'Arial Narrow',sans-serif;letter-spacing:.18em;text-transform:uppercase;color:#3C5A78}
+.nl-hd b{font:700 19px ${b.hf};letter-spacing:.08em;text-transform:uppercase}.nl-hd img{width:54px;height:54px;object-fit:contain}
+.nl-hd span{font:600 12px ${b.hf};letter-spacing:.18em;text-transform:uppercase;color:#3C5A78}
 .nl-g{display:flex;flex-wrap:wrap;gap:16px 28px;margin-top:18px;align-items:flex-start}
 .nl-g>*{width:calc(50% - 14px);min-width:0}.nl-g>.nl-full{width:100%}.nl-pair{display:grid;grid-template-columns:1fr 1fr;gap:30px;align-items:start}
-.nl-h{font:700 20px/1.15 Oswald,'Arial Narrow',sans-serif;letter-spacing:.04em;text-transform:uppercase;margin:0 0 4px;color:${b.dark}}
+.nl-h{font:700 20px/1.15 ${b.hf};letter-spacing:.04em;text-transform:uppercase;margin:0 0 4px;color:${b.dark}}
 .nl-r{height:3px;width:46px;background:${b.accent};margin:0 0 10px}
 .nl-b p{margin:0 0 7px}.nl-b a{color:#2E7BA6}
 .nl-pic{width:100%;display:block;object-fit:cover;border:1px solid #dde3ea}
 .nl-wrap{display:flow-root}.nl-fl .nl-pic,.nl-pair .nl-pic{height:auto}.nl-fl{float:right;margin:2px 0 8px 22px}.nl-fl.left{float:left;margin:2px 22px 8px 0}
-.nl-cap{font:italic 12.5px/1.4 'Source Serif 4',Georgia,serif;color:#3C5A78;margin-top:5px}
+.nl-cap{font:italic 12.5px/1.4 ${b.bf};color:#3C5A78;margin-top:5px}
 .nl-bro{border-top:3px solid ${b.main};background:#F7F9FB;padding:12px 14px}
 .nl-bro .por{float:right;width:104px;height:auto;margin:0 0 8px 14px;border:3px solid #fff;box-shadow:0 0 0 1px #dde3ea}
 .nl-bro .k{font-weight:700}.nl-bro q{font-style:italic;quotes:"\\201C" "\\201D"}
 .nl-dates{border-top:3px solid ${b.main};padding-top:12px}
-.nl-dl{display:grid;grid-template-columns:auto 1fr;gap:4px 16px;margin:2px 0 10px}.nl-dl b{font:600 14px Oswald,'Arial Narrow',sans-serif;letter-spacing:.06em;text-transform:uppercase;white-space:var(--nl-dwrap,nowrap);color:#2E7BA6}
-.nl-foot{position:absolute;left:52px;right:52px;bottom:18px;display:flex;justify-content:space-between;font:500 10.5px Oswald,'Arial Narrow',sans-serif;letter-spacing:.18em;text-transform:uppercase;color:#7b8a99;border-top:1px solid #dde3ea;padding-top:6px}
-.nl-calm{font:600 15px Oswald,'Arial Narrow',sans-serif;letter-spacing:.14em;text-transform:uppercase;color:${b.dark};margin:2px 0 8px}
+.nl-dl{display:grid;grid-template-columns:auto 1fr;gap:4px 16px;margin:2px 0 10px}.nl-dl b{font:600 14px ${b.hf};letter-spacing:.06em;text-transform:uppercase;white-space:var(--nl-dwrap,nowrap);color:#2E7BA6}
+.nl-foot{position:absolute;left:52px;right:52px;bottom:18px;display:flex;justify-content:space-between;font:500 10.5px ${b.hf};letter-spacing:.18em;text-transform:uppercase;color:#7b8a99;border-top:1px solid #dde3ea;padding-top:6px}
+.nl-calm{font:600 15px ${b.hf};letter-spacing:.14em;text-transform:uppercase;color:${b.dark};margin:2px 0 8px}
 .nl-cal{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));border-top:1px solid #c9d3dd;border-left:1px solid #c9d3dd}
-.nl-cal>i{font:600 10.5px Oswald,'Arial Narrow',sans-serif;letter-spacing:.14em;text-transform:uppercase;font-style:normal;text-align:center;padding:4px 0;background:${b.main};color:#fff;border-right:1px solid #c9d3dd}
+.nl-cal>i{font:600 10.5px ${b.hf};letter-spacing:.14em;text-transform:uppercase;font-style:normal;text-align:center;padding:4px 0;background:${b.main};color:#fff;border-right:1px solid #c9d3dd}
 .nl-cal>div{min-height:64px;padding:3px 4px;border-right:1px solid #c9d3dd;border-bottom:1px solid #c9d3dd;display:flex;flex-direction:column;gap:1px;min-width:0}
-.nl-cal>div>b{font:600 11px Oswald,'Arial Narrow',sans-serif}.nl-cal>div>span{font-size:9.5px;line-height:1.2;border-left:2px solid ${b.main};padding-left:3px;overflow-wrap:anywhere}
+.nl-cal>div>b{font:600 11px ${b.hf}}.nl-cal>div>span{font-size:9.5px;line-height:1.2;border-left:2px solid ${b.main};padding-left:3px;overflow-wrap:anywhere}
 .nl-bar{position:absolute;left:0;right:0;bottom:0;height:8px;background:linear-gradient(90deg,${b.main} 0 75%,${b.accent} 75%)}`;
 
   const pic=(p,h,cls="nl-pic")=>p&&p.pic?`<img class="${cls}" src="${p.pic}" alt=""${h?` style="height:${h}px"`:""}>`:"";

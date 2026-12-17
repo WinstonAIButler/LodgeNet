@@ -1373,3 +1373,14 @@ body.bx-dragging #bld-canvas .bx-txt,body.bx-dragging #bld-canvas iframe{pointer
 .bld-brand-sw{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0}
 .bld-brand-sw span{display:inline-flex;align-items:center;gap:5px;font-size:12px}
 .bld-brand-sw i{width:18px;height:18px;border-radius:4px;border:1px solid rgba(0,0,0,.15);display:inline-block}
+
+/* Settings → Branding guide (Justin, 2026-12-17) */
+.set-brand{grid-column:1/-1}
+.set-brand .hint.bad{color:#a3302b}
+.set-brand-sw{display:flex;flex-wrap:wrap;gap:10px;margin:4px 0}
+.set-brand-sw span{display:inline-flex;align-items:center;gap:6px;font-size:13px}
+.set-brand-sw i{width:22px;height:22px;border-radius:5px;border:1px solid rgba(0,0,0,.15);display:inline-block}
+.set-brand-pick{display:flex;flex-wrap:wrap;gap:10px 18px;align-items:center;margin:6px 0 10px}
+.set-brand-pick label{display:inline-flex;align-items:center;gap:6px;font-size:14px;cursor:pointer}
+.set-brand-pick input[type=color]{width:34px;height:28px;padding:0;border:1px solid var(--line);border-radius:6px;background:none}
+.set-brand-font select{max-width:260px}
