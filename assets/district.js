@@ -101,10 +101,10 @@
     const cell=(r,j,v)=>ed?`<td><input data-dt-r="${r}" data-dt-c="${j}" value="${esc(v)}" inputmode="numeric" aria-label="${esc(t.rows[r].n)}, ${esc(t.cols[j>>1])}"></td>`
       :`<td${+v===YEAR?' class="now"':+v===YEAR+1?' class="nxt"':""}>${esc(v)}</td>`;
     return `<div class="dd-h">${head}</div>
-      ${sumRow(YEAR,now)}${sumRow(YEAR+1,next)}
       <div class="dd-scroll"><table class="dd-t"><thead><tr><th>Lodge</th>${t.cols.map((c,i)=>ed?`<th colspan="2"><input data-dt-col="${i}" value="${esc(c)}" aria-label="Meeting ${i+1}"></th>`:`<th colspan="2">${esc(c)}</th>`).join("")}${ed?"<th></th>":""}</tr></thead>
       <tbody>${t.rows.map((r,i)=>`<tr><th scope="row">${ed?`<input data-dt-n="${i}" value="${esc(r.n)}" aria-label="Lodge">`:esc(r.n)}</th>${r.v.map((v,j)=>cell(i,j,v)).join("")}${ed?`<td><button type="button" class="link-btn" data-dt-x="${i}" aria-label="Remove ${esc(r.n)}">✕</button></td>`:""}</tr>`).join("")}</tbody></table></div>
       <p class="hint dd-key"><span class="now">${YEAR}</span> this year <span class="nxt">${YEAR+1}</span> next year</p>
+      ${sumRow(YEAR,now)}${sumRow(YEAR+1,next)}
       ${canEdit()?`<div class="row-acts">
         <button type="button" class="btn line sm" data-dt-ed aria-pressed="${dutyEd}">${dutyEd?"Done":"Edit the table"}</button>
         ${dutyEd?'<button type="button" class="btn line sm" data-dt-add>Add a lodge</button><button type="button" class="link-btn" data-dt-reset>Start over from the district</button>':""}
@@ -303,6 +303,7 @@
     if(map){map.remove();map=null}
     loadLeaflet().then(L=>{
       map=L.map("dist-map",{scrollWheelZoom:false}).setView(d.center,10);
+      setTimeout(()=>{if(map)map.invalidateSize()},50);
       L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png",{maxZoom:18,attribution:'&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'}).addTo(map);
       list(d);
     }).catch(()=>{$("#dist-map").innerHTML='<div class="empty" style="height:100%;display:grid;place-items:center">The map could not load. The list still has every address.</div>'});
