@@ -392,7 +392,7 @@
     $("#bld-side").hidden=!panelOpen||previewing;
     if(!panelOpen)return;
     $$(".bld-panel").forEach(p=>p.hidden=p.dataset.panel!==tab);
-    const s=tab==="edit"&&secOf(sel);$("#bld-side-title").textContent=s?L.SECTIONS[s.type].name:TITLES[tab]||"";
+    const s=tab==="edit"&&secOf(sel);$("#bld-side-title").textContent=s?L.SECTIONS[s.type].name:tab==="settings"?unitName()+" information":TITLES[tab]||"";
     if(tab==="add")drawAdd();if(tab==="edit")drawEdit();if(tab==="design")drawDesign();if(tab==="pics")drawPics();if(tab==="pages"){drawPages();fitMinis($("#bld-pages"))}
   }
   /* ---------- Build it with AI: the Add panel's assistant (api/site-assist.js) ---------- */
@@ -862,7 +862,7 @@
           <span class="eyebrow">Your website</span><h2>${esc(site.full||"Your lodge")}</h2>
           <div class="wov-url">${status}<span class="mono">${esc(url)}</span>${live?`<a href="${esc(ROOT)}" target="_blank" rel="noopener">View live site</a>`:""}</div>
           <p class="hint">${!paid?'Publishing comes with a paid plan. <a href="/login?account">Choose a plan</a>':`${pages.length} ${pages.length===1?"page":"pages"} · edits save as you go and go live when you press Publish.`}</p>
-          <div class="row-acts"><a class="btn" href="#website/edit">Edit site</a><a class="btn line" href="#website/edit" data-wov-preview>Preview</a><a class="btn line" href="#qrcodes">QR codes</a></div>
+          <div class="row-acts"><a class="btn" href="#website/edit">Edit site</a><a class="btn line" href="#website/info">Edit ${esc(unitName().toLowerCase())} information</a><a class="btn line" href="#website/edit" data-wov-preview>Preview</a><a class="btn line" href="#qrcodes">QR codes</a></div>
         </div>
       </div>
       ${importCard()}
@@ -899,11 +899,13 @@
   }
 
   /* ---------- the editor opens full screen at #website/edit ---------- */
+  const unitName=()=>((window.LodgeOrg&&window.LodgeOrg.current)||{}).unit||"Lodge";
   function route(){
-    const open=/^#website\/edit/.test(location.hash),inSite=/^#website/.test(location.hash)||(!location.hash&&!$('.sec[data-sec="website"]').hidden);
+    /* #website/info opens the editor on the organization's information (the Lodge info panel) */
+    const info=/^#website\/info/.test(location.hash),open=info||/^#website\/edit/.test(location.hash),inSite=/^#website/.test(location.hash)||(!location.hash&&!$('.sec[data-sec="website"]').hidden);
     $("#bld").hidden=!open;document.documentElement.classList.toggle("bld-open",open);
     $("#wov").hidden=open;
-    if(open){if(previewing&&pendingStep!=="preview")setPreview(false);drawAll();if(pendingStep){const k=pendingStep;pendingStep=null;runStep(k)}}
+    if(open){if(previewing&&pendingStep!=="preview")setPreview(false);if(info){sel=null;insertAt=null;showTab("settings")}drawAll();if(pendingStep){const k=pendingStep;pendingStep=null;runStep(k)}}
     else if(inSite){drawOverview()}
   }
   window.addEventListener("hashchange",route);
