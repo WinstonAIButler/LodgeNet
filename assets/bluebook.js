@@ -145,6 +145,10 @@
         if(a==="meets"&&!(reads(v)&&!reads(d.meets)))return;patch[b]=v});
       if(Object.keys(patch).length)X.setDetails(p.dist,patch);p.dseed=1;n++}
     return n}
+  /* a lodge or body page that isn't linked yet is linked to its District tab entry by its name, so its officers come through */
+  function linkPages(B){const X=DX();if(!X||!X.link)return 0;let n=0;
+    for(const p of B.pages){if(p.k!=="body"||p.dist||!p.title)continue;const id=X.link(p.title);if(id){p.dist=id;n++}}
+    return n}
   function pullDistrict(B){const X=DX();if(!X||!X.details)return 0;let n=0;
     for(const p of B.pages){if(p.k!=="body"||!p.dist)continue;const d=X.details(p.dist);if(!d)continue;
       SHARED.forEach(([a,b])=>{const v=d[b]||"";if((p[a]||"")!==v){if(v||p[a])n++;p[a]=v}})}
@@ -738,7 +742,7 @@
     B.pages=Array.isArray(B.pages)?B.pages:[];B.year=+B.year||new Date().getFullYear();
     B.repeat=Array.isArray(B.repeat)?B.repeat:[];B.dates=Array.isArray(B.dates)?B.dates:[];
     if(canEdit&&B.pages.length&&syncSponsors(B))save();
-    if(canEdit&&(seedDistrict(B)+pullDistrict(B)+syncDuties(B)))save();
+    if(canEdit&&(linkPages(B)+seedDistrict(B)+pullDistrict(B)+syncDuties(B)))save();
     if(!B.pages.some(p=>p.id===s.sel))s.sel=B.pages[0]?B.pages[0].id:null;
     const $=q=>box.querySelector(q);
     box.innerHTML=`<div class="bb">
@@ -1067,7 +1071,8 @@
     /* officers typed on the District tab show up here */
     let quiet=false;
     if(s.off)document.removeEventListener("lodgenet:district",s.off);
-    s.off=()=>{if(quiet){quiet=false;return}if(!box.isConnected)return;if(pullDistrict(B)&&canEdit)save();
+    s.off=e=>{const saved=e&&e.detail&&e.detail.saved;if(quiet&&!saved){quiet=false;return}quiet=false;if(!box.isConnected)return;
+      if(saved&&canEdit&&linkPages(B)+seedDistrict(B))save();if(pullDistrict(B)&&canEdit)save();if(saved)drawList();
       if(canEdit&&syncDuties(B)){save();drawList();if(!B.pages.some(x=>x.id===s.sel)){s.sel=B.pages[0]&&B.pages[0].id;drawPage()}}head();const p=B.pages.find(x=>x.id===s.sel);
       const a=document.activeElement;if(p&&p.k==="body"&&!(a&&box.contains(a)&&a.matches("input,textarea,select")))drawPage();else preview()};
     document.addEventListener("lodgenet:district",s.off);

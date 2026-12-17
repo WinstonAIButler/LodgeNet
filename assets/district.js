@@ -76,7 +76,25 @@
   function setRoster(k,b,y,r){((OFF[k]=OFF[k]||{})[bid(b)]=OFF[k][bid(b)]||{})[y]=r;saveSoon();changedSoon()}
   /* the Blue Book (assets/bluebook.js) listens so its pages follow what's typed here */
   function changedSoon(){clearTimeout(changedSoon.t);changedSoon.t=setTimeout(()=>document.dispatchEvent(new CustomEvent("lodgenet:district")),250)}
-  function saveSoon(){clearTimeout(saveSoon.t);saveSoon.t=setTimeout(()=>{const a=A();if(a.save)a.save()},500)}
+  /* Save (Justin, 2026-12-17): every change on the District tab waits for Save, which saves at once and brings the Blue Book
+     up to date. A minute after the last change it's still saved by itself, so nothing is lost if Save is forgotten. */
+  let dirty=false,savedAt=0,saving=false,autoSaved=false;
+  function saveSoon(){dirty=true;autoSaved=false;saveBar();clearTimeout(saveSoon.t);saveSoon.t=setTimeout(()=>saveNow(true),60000)}
+  async function saveNow(auto){
+    clearTimeout(saveSoon.t);const a=A();if(saving)return;saving=true;saveBar();let ok=true;
+    try{if(a.save)ok=(await a.save())!==false}catch(e){ok=false}
+    saving=false;if(ok){dirty=false;savedAt=Date.now();autoSaved=!!auto}
+    /* the Blue Book (assets/bluebook.js) re-reads the officers, details and meetings table now */
+    clearTimeout(changedSoon.t);document.dispatchEvent(new CustomEvent("lodgenet:district",{detail:{saved:true}}));
+    saveBar(ok?"":"Couldn't save. Check your connection and press Save again.");return ok}
+  function saveBar(err){
+    document.querySelectorAll("[data-dsave-st]").forEach(el=>{
+      el.textContent=err||(saving?"Saving…":dirty?"Unsaved changes":savedAt?`${autoSaved?"Saved by itself":"Saved"} at ${new Date(savedAt).toLocaleTimeString([],{hour:"numeric",minute:"2-digit"})} · the Blue Book is up to date`:"All changes saved");
+      el.classList.toggle("bad",!!err||dirty)});
+    document.querySelectorAll("[data-dsave]").forEach(b=>{b.disabled=saving||!dirty&&!err;b.classList.toggle("line",!dirty)})}
+  const saveBtn=(lab)=>canEdit()?`<button type="button" class="btn sm" data-dsave${dirty?"":" disabled"}>${lab||"Save"}</button>`:"";
+  function wireSave(root){(root||document).querySelectorAll("[data-dsave]").forEach(b=>{if(b._w)return;b._w=1;b.addEventListener("click",()=>saveNow(false))});saveBar()}
+  window.addEventListener("beforeunload",e=>{if(dirty){e.preventDefault();e.returnValue=""}});
   /* ---------- Lodge Responsibilities: which lodge hosts each district meeting, year by year ----------
      Saved as districtDuties[district] = {title, sub, cols:[3 names], rows:[{n, v:[6 years]}], book}. The directory's copy
      (districts.js duties) is the starting point. book = print it in the Blue Book (assets/bluebook.js adds the page). */
@@ -108,10 +126,10 @@
       ${canEdit()?`<div class="row-acts">
         <button type="button" class="btn line sm" data-dt-ed aria-pressed="${dutyEd}">${dutyEd?"Done":"Edit the table"}</button>
         ${dutyEd?'<button type="button" class="btn line sm" data-dt-add>Add a lodge</button><button type="button" class="link-btn" data-dt-reset>Start over from the district</button>':""}
-        <label class="check dd-book"><input type="checkbox" data-dt-book${t.book?" checked":""}> In the Blue Book</label></div>`:""}`;
+        <label class="check dd-book"><input type="checkbox" data-dt-book${t.book?" checked":""}> In the Blue Book</label>${saveBtn()}</div>`:""}`;
   }
   function wireDuty(){
-    const el=$("#dist-duty");if(!el)return;const redraw=()=>{el.innerHTML=dutyCard();wireDuty()};
+    const el=$("#dist-duty");if(!el)return;wireSave(el);const redraw=()=>{el.innerHTML=dutyCard();wireDuty()};
     const on=(sel,ev,f)=>el.querySelectorAll(sel).forEach(x=>x.addEventListener(ev,()=>f(x)));
     on("[data-dt-ed]","click",()=>{dutyEd=!dutyEd;redraw()});
     on("[data-dt-book]","change",x=>{ownDuties().book=x.checked;dutySaved()});
@@ -189,10 +207,10 @@
       ${ed?`<div class="row-acts">
         ${rows.length?'<button type="button" class="btn line sm" data-oadd>Add an office</button>':'<button type="button" class="btn sm" data-ostart>Start with the usual offices</button>'}
         ${prev&&filled(prev).length?`<button type="button" class="btn line sm" data-ocopy>Copy ${offYear-1}'s list</button>`:""}
-      </div>`:""}${formBox(b,offYear)}`;
+      ${saveBtn("Save officers")}</div>`:""}${formBox(b,offYear)}`;
   }
   function wireOff(el,d,b){el.querySelectorAll(".dist-yrcol").forEach(c=>wireYear(c,d,b,+c.dataset.y))}
-  function wireYear(el,d,b,offYear){
+  function wireYear(el,d,b,offYear){wireSave(el);
     const draw=()=>{el.innerHTML=yearPane(d,b,offYear);wireYear(el,d,b,offYear);const s=el.closest(".dist-card").querySelector(".dist-offsum");if(s)s.innerHTML=offSum(b)};
     const r=()=>roster(key,b,offYear)||[];
     el.querySelectorAll("[data-o]").forEach(inp=>inp.addEventListener("input",()=>{const rr=r();rr[+inp.dataset.o][inp.dataset.f]=inp.value;setRoster(key,b,offYear,rr);
@@ -272,6 +290,7 @@
           <p class="hint" style="margin:4px 0 0">${esc(d.grand)} · ${esc(d.area)}${d.ddgm?` · DDGM ${esc(d.ddgm)}`:""}</p></div>
         ${d.site?`<a class="btn line sm" href="${esc(d.site)}" target="_blank" rel="noopener">District website</a>`:""}
       </div>
+      ${canEdit()?`<div class="dist-savebar" role="status"><span data-dsave-st></span>${saveBtn("Save changes")}</div>`:""}
       <div class="dist-bar">
         <div class="dist-chips" role="group" aria-label="Show">
           <button type="button" data-f="all" aria-pressed="${filter==="all"}">All <b>${d.bodies.length}</b></button>
@@ -297,7 +316,7 @@
     box.querySelectorAll("[data-f]").forEach(b=>b.addEventListener("click",()=>{filter=b.dataset.f;
       box.querySelectorAll("[data-f]").forEach(x=>x.setAttribute("aria-pressed",x===b));list(d)}));
     $("#dist-q").addEventListener("input",e=>{q=e.target.value.trim().toLowerCase();list(d)});
-    wireForms();wireDuty();
+    wireForms();wireDuty();wireSave(box);
     const af=$("#dist-addf");if(af)af.addEventListener("submit",e=>{e.preventDefault();
       addBody({name:$("#dx-n").value,k:$("#dx-k").value,meets:$("#dx-m").value,contact:$("#dx-c").value,phone:$("#dx-p").value});render()});
     if(map){map.remove();map=null}
@@ -362,7 +381,7 @@
           ${((INFO[key]||{})[bid(b)]||{}).ed?'<button type="button" class="link-btn" data-dereset>Go back to the directory\'s details</button>':""}</div>
         <p class="hint" style="margin:0">Saved changes show at once on this body's Blue Book page, the Event Calendar and your website.</p></form>`;
       o.querySelector("form").addEventListener("submit",e=>{e.preventDefault();const p={};o.querySelectorAll("[data-de]").forEach(x=>p[x.dataset.de]=x.value);
-        setDetails(bid(b),p);list(d)});
+        setDetails(bid(b),p);saveNow(false);list(d)});
       o.querySelector("[data-decancel]").addEventListener("click",()=>{o.hidden=true;o.innerHTML="";btn.setAttribute("aria-expanded","false")});
       const rs=o.querySelector("[data-dereset]");if(rs)rs.addEventListener("click",()=>{delete INFO[key][bid(b)].ed;saveSoon();changedSoon();list(d)});
     }));
