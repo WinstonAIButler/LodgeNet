@@ -108,7 +108,7 @@
       const p=list[i];doc._boxes=[];
       try{PAGE[p.k]?PAGE[p.k](doc,p,B,nos):PAGE.text(doc,p,B,nos)}catch(e){doc.setFontSize(9);doc.text("Couldn't draw this page: "+pdfText(e.message||e),M,M+10)}
       try{extraText(doc,p,B)}catch(e){}
-      if(nos[p.id]&&p.k!=="calendar"&&p.k!=="picture"&&p.k!=="cover"){doc.setFont("times","normal");doc.setFontSize(10);doc.setTextColor(26,26,26);doc.text(String(nos[p.id]),PW/2,PH-14,{align:"center"})}
+      if(nos[p.id]&&p.k!=="calendar"&&p.k!=="picture"&&p.k!=="cover"){doc.setFont(bookFont("times"),"normal");doc.setFontSize(10);doc.setTextColor(26,26,26);doc.text(String(nos[p.id]),PW/2,PH-14,{align:"center"})}
     }
     if(!list.length){doc.setFontSize(11);doc.text("No pages yet.",M,M+12)}
     return doc;
@@ -184,9 +184,15 @@
   const SPACINGS=[1,1.15,1.5,2];
   const FONTS=[["times","Times (serif)"],["helvetica","Helvetica (sans serif)"],["courier","Courier (typewriter)"]];
   const stOf=(p,k)=>(p.st&&p.st[k])||{};
-  const famOf=(p,k,def)=>stOf(p,k).f||def||"times";
+  /* the organization's brand (assets/brand.js): its serif or sans type stands in for Times wherever a section keeps the book's
+     own font, and titles and headings take its heading color. A font picked on a section still wins. */
+  const BR=()=>window.LodgeNetBrand;
+  const bookFont=fam=>(!fam||fam==="times")&&BR()&&BR().pdfFont()||fam||"times";
+  const HEADS={title:1,header:1,edition:1};
+  const famOf=(p,k,def)=>stOf(p,k).f||bookFont(def);
   function font(doc,p,k,fam,bold,italic){const o=stOf(p,k),b=o.b!=null?o.b:bold,i=o.i!=null?o.i:italic;
-    doc.setFont(o.f||fam||"times",b&&i?"bolditalic":b?"bold":i?"italic":"normal")}
+    doc.setFont(o.f||bookFont(fam),b&&i?"bolditalic":b?"bold":i?"italic":"normal");
+    const hc=HEADS[k]&&BR()&&BR().headRGB();if(hc){doc.setTextColor(hc[0],hc[1],hc[2]);doc.__brandHead=1}else if(doc.__brandHead){doc.setTextColor(26,26,26);doc.__brandHead=0}}
   const alignOf=(p,k,def)=>stOf(p,k).a||def;
   const ax=(a,l,r)=>a==="left"?(l==null?M:l):a==="right"?(r==null?PW-M:r):((l==null?M:l)+(r==null?PW-M:r))/2;
   const sizeOf2=(p,k)=>+stOf(p,k).s||0;
@@ -223,7 +229,7 @@
   }
   const PAGE={
     cover(doc,p,B){
-      doc.setTextColor(26,26,26);doc.setFont("times","bold");
+      doc.setTextColor(26,26,26);doc.setFont(bookFont("times"),"bold");
       const lines=[String(B.year),...yr(B,p.lines||"").split("\n")];
       const sizes=lines.map((l,i)=>i===0?40:/^(published|by)\b/i.test(l)?14:20);
       let h=0;lines.forEach((l,i)=>h+=sizes[i]*1.3+(l.trim()?0:-sizes[i]*.6));

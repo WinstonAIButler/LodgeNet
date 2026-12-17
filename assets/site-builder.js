@@ -283,23 +283,15 @@
   async function matchGuide(){
     const files=await new Promise(ok=>{const i=document.createElement("input");i.type="file";i.accept="application/pdf,.pdf,image/*";i.multiple=true;
       i.addEventListener("change",()=>ok([...i.files]));i.click()});
-    if(!files.length)return;
+    if(!files.length)return;const BR=window.LodgeNetBrand;
     brand={busy:true,msg:"Reading the guide… this takes about a minute.",res:null,logo:""};drawDesign();
-    try{
-      const pages=await guidePages(files);if(!pages.length)throw new Error("That file isn't a PDF or a picture LodgeNet can read.");
-      const s2=await window.LodgeNetAuth.session();
-      const r=await fetch("/api/brand-guide",{method:"POST",headers:{"Content-Type":"application/json",Authorization:"Bearer "+(s2&&s2.access_token)},
-        body:JSON.stringify({lodge_id:CLOUD.lodgeId,pages:pages.map(c=>c.toDataURL("image/jpeg",.72))})});
-      const d=await r.json().catch(()=>({}));if(!r.ok)throw new Error(d.error||"Couldn't read that guide.");
-      change(()=>{if(d.color)A.setColor(d.color);if(d.heading)layout.theme.hc=d.heading;if(d.text)layout.theme.tc=d.text;
-        if(d.font&&L.FONTS[d.font])layout.theme.font=d.font;layout.theme.btn=d.btn;layout.theme.header=d.header},{draw:false});
-      let logo="";const b=d.logo,c=b&&pages[b.page-1];
-      if(c){const W=c.width,H=c.height,cx=document.createElement("canvas");cx.width=Math.max(1,Math.round(b.w*W));cx.height=Math.max(1,Math.round(b.h*H));
-        cx.getContext("2d").drawImage(c,Math.round(b.x*W),Math.round(b.y*H),cx.width,cx.height,0,0,cx.width,cx.height);
-        try{logo=await A.shrinkPic(cx.toDataURL("image/png"),"logo")}catch(err){}}
-      brand={busy:false,res:d,logo,msg:(d.summary?d.summary+" ":"")+"The site now matches the guide. Undo takes it back."}}
+    try{const {res,logo}=await BR.readGuide(files);BR.useGuide(res,logo);
+      brand={busy:false,res,logo:"",msg:(res.summary?res.summary+" ":"")+"The site, the dashboard and the PDFs now use this brand"+(logo?", with the guide's logo":"")+". Undo takes the site's part back."}}
     catch(err){brand={busy:false,err:true,res:null,logo:"",msg:err.message||"Couldn't read that guide."}}
     drawAll()}
+  /* the brand's look on the website (Settings → Branding guide, or the guide read here): one step Undo takes back */
+  function applyBrand(d){if(!d)return;change(()=>{if(L.okColor(d.color))A.setColor(d.color);if(L.okColor(d.heading))layout.theme.hc=d.heading;if(L.okColor(d.text))layout.theme.tc=d.text;
+    if(d.font&&L.FONTS[d.font])layout.theme.font=d.font;if(d.btn==="square"||d.btn==="rounded")layout.theme.btn=d.btn;if(d.header==="left"||d.header==="center")layout.theme.header=d.header})}
   function drawAll(){draw();drawPagePick();drawPanel();drawTools();drawOverview()}
 
   /* ---------- reading and writing a section's fields: "heading", "button.label", "items.1.title" ---------- */
@@ -1065,7 +1057,7 @@
   window.LodgeNetSite=Object.assign(window.LodgeNetSite||{},{
     snapshot:()=>{syncLive();return Object.assign({siteLayout:layout},window.LodgeNetSite.qrSnapshot?window.LodgeNetSite.qrSnapshot():{siteQrs:CFG.siteQrs})},
     publicExtra,publicPrivate,preview:()=>{drawSoon();if(!$("#wov").hidden&&!$("#wov").contains(document.activeElement))clearTimeout(ovTimer),ovTimer=setTimeout(drawOverview,300)},fromImport,
-    pages:()=>pages,pageById,fundById,fundraisers,ensureFids,targetOptions,linkName,isUrl,ROOT,SLUG,slugify,refresh:()=>drawAll()
+    pages:()=>pages,pageById,fundById,fundraisers,ensureFids,targetOptions,linkName,isUrl,ROOT,SLUG,slugify,refresh:()=>drawAll(),applyBrand
   });
   let ovTimer=0;
   ensureFids();histBtns();route();if($("#bld").hidden)drawOverview();A.siteState();

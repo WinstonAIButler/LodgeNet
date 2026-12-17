@@ -6,6 +6,8 @@
 (function(){
   const PDFJS="/assets/vendor/pdf.min.js",PDFJS_WORKER="/assets/vendor/pdf.worker.min.js",JSPDF="/assets/vendor/jspdf.umd.min.js";
   const PIC_MAX=1400,PIC_Q=.8,WARN_BYTES=8e6;
+  /* the organization's brand type (assets/brand.js), or Times */
+  const bkFont=()=>window.LodgeNetBrand&&window.LodgeNetBrand.pdfFont()||"times";
   const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,6);
   const esc=v=>String(v==null?"":v).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
   const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
@@ -327,25 +329,25 @@
     const W=148,H=210,ML=14,MT=16,MB=18,CW=W-ML*2,BOT=H-MB,pt=.3528;
     const lodge=((document.getElementById("lodge-title")||{}).textContent||"").trim();
     /* cover */
-    doc.setFont("times","bold");doc.setFontSize(24);doc.setTextColor(26,26,26);
+    doc.setFont(bkFont(),"bold");doc.setFontSize(24);doc.setTextColor(26,26,26);
     const tl=doc.splitTextToSize(pdfText(t.name||"Booklet"),CW-10);
     let y=H/2-tl.length*24*pt*1.2/2;
     tl.forEach(l=>{doc.text(l,W/2,y,{align:"center"});y+=24*pt*1.2});
     doc.setFont("helvetica","normal");doc.setFontSize(9);doc.setTextColor(110);
     if(lodge){y+=4;doc.text(pdfText(lodge).toUpperCase(),W/2,y,{align:"center",charSpace:.4});y+=5}
     doc.text(E.length+(E.length===1?" entry":" entries"),W/2,y+2,{align:"center"});
-    if(!E.length){doc.addPage("a5","portrait");doc.setFont("times","italic");doc.setFontSize(11);doc.setTextColor(120);doc.text("No entries yet.",ML,MT+6)}
+    if(!E.length){doc.addPage("a5","portrait");doc.setFont(bkFont(),"italic");doc.setFontSize(11);doc.setTextColor(120);doc.text("No entries yet.",ML,MT+6)}
     /* entries flow page to page */
     y=BOT+1;
     const page=()=>{doc.addPage("a5","portrait");y=MT};
     const room=h=>{if(y+h>BOT)page()};
     E.forEach((e,i)=>{
       if(i&&y<BOT-30){y+=3;doc.setDrawColor(200);doc.setLineWidth(.25);doc.line(ML,y,W-ML,y);y+=7}else page();
-      doc.setFont("times","bold");doc.setFontSize(15);doc.setTextColor(26,26,26);
+      doc.setFont(bkFont(),"bold");doc.setFontSize(15);doc.setTextColor(26,26,26);
       const lh=15*pt*1.25,hl=doc.splitTextToSize(pdfText(e.title||"Untitled entry"),CW);
       room(hl.length*lh+11);                                       /* keep a heading with its first lines */
       hl.forEach(l=>{doc.text(l,ML,y+lh*.8);y+=lh});y+=2.5;
-      doc.setFont("times","normal");doc.setFontSize(10.5);
+      doc.setFont(bkFont(),"normal");doc.setFontSize(10.5);
       const bl=10.5*pt*1.45;
       String(e.body||"").split(/\n{2,}/).map(x=>x.trim()).filter(Boolean).forEach(par=>{
         doc.splitTextToSize(pdfText(par),CW).forEach(l=>{room(bl);doc.text(l,ML,y+bl*.75);y+=bl});y+=2.2});
