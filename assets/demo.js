@@ -344,7 +344,24 @@
       ok(out)};
     img.onerror=()=>no(new Error("not an image"));img.src=src})}
   const fileUrl=f=>new Promise((ok,no)=>{const r=new FileReader();r.onload=()=>ok(r.result);r.onerror=no;r.readAsDataURL(f)});
+  /* the organization's logo (Justin, 2026-12-17): the one logo, pics.logo, is the website's logo and replaces the
+     LodgeNet crest in the top left; Settings → Organization logo and the site builder both set it */
+  const CREST_SRC="/assets/brand/lodgenet-crest.webp";
+  function orgLogo(){
+    const u=pics.logo||"";
+    document.querySelectorAll("#side-logo,[data-org-logo]").forEach(im=>{im.src=u||CREST_SRC;im.classList.toggle("org",!!u)});
+    const pv=$("#set-logo-prev");if(pv)pv.innerHTML=u?`<img src="${esc(u)}" alt="Your organization's logo">`:`<img src="${CREST_SRC}" alt="" class="crest">`;
+    const up=$("#set-logo-up");if(up&&up.firstChild)up.firstChild.textContent=u?"Replace the logo":"Upload a logo";
+    const rm=$("#set-logo-rm");if(rm)rm.hidden=!u;
+    const ro=CLOUD&&!CLOUD.canEdit;if(up)up.classList.toggle("disabled",!!ro);const f=$("#set-logo-f");if(f)f.disabled=!!ro;
+    const h=$("#set-logo-hint");if(h&&ro)h.textContent="Only the lodge's editors can change the logo.";
+  }
+  {const f=$("#set-logo-f");if(f)f.addEventListener("change",async()=>{const file=f.files[0];f.value="";if(!file)return;
+    try{pics.logo=await shrinkPic(await fileUrl(file),"logo")}catch(err){return alert("That file isn't a picture LodgeNet can read.")}
+    picsChanged();const S=window.LodgeNetSite;if(S&&S.refresh)S.refresh()});
+   const rm=$("#set-logo-rm");if(rm)rm.addEventListener("click",()=>{pics.logo="";picsChanged();const S=window.LodgeNetSite;if(S&&S.refresh)S.refresh()})}
   function renderPics(){
+    orgLogo();
     if(!$("#gal"))return;
     ["hero","logo"].forEach(k=>{const el=document.querySelector(`[data-prev="${k}"]`);el.style.backgroundImage=pics[k]?`url("${pics[k]}")`:"";el.classList.toggle("has",!!pics[k]);
       document.querySelector(`[data-unpic="${k}"]`).hidden=!pics[k]});
@@ -1258,7 +1275,7 @@
     drawProducts,payLink,payButtons,save:queueSave,
     ORG:ORGX,async setOrg(k){if(!(window.LodgeOrg&&window.LodgeOrg.TYPES[k]))return false;
       const prevKey=ORGX.key;ORGX.key=k;clearTimeout(saveTimer);const ok=await save();if(ok===false){ORGX.key=prevKey;return false}location.reload();return true},
-    SLUG,siteState,shrinkPic,fileUrl,publicSite,pics,applyImport,SEATS_TITLES:()=>SEATS.map(x=>x.t),isoDay,
+    SLUG,siteState,shrinkPic,fileUrl,publicSite,pics,orgLogo,applyImport,SEATS_TITLES:()=>SEATS.map(x=>x.t),isoDay,
     /* the Website builder's Design panel (assets/site-builder.js) picks any color, not just the swatches */
     get siteColor(){return siteColor},
     setColor(c){if(!/^#[0-9a-f]{6}$/i.test(c))return;siteColor=c;document.querySelectorAll(".swatch").forEach(s=>s.setAttribute("aria-pressed",String(s.dataset.c===c)));renderSite();queueSave()}};

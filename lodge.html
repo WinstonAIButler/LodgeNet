@@ -30,7 +30,7 @@
 <body class="app">
 <div class="app-shell" data-gate>
   <aside class="side">
-    <a class="side-brand" href="/" aria-label="LodgeNet home"><img src="/assets/brand/lodgenet-crest.webp" alt="" width="34" height="37"><span>LodgeNet</span></a>
+    <a class="side-brand" href="/" aria-label="LodgeNet home"><img id="side-logo" src="/assets/brand/lodgenet-crest.webp" alt="" width="34" height="37"><span>LodgeNet</span></a>
     <div class="side-lodge">
       <b id="cb-name">Your lodge</b>
       <span id="plan-line"></span>
@@ -76,7 +76,7 @@
         <div class="bld-bar">
           <div class="bld-bar-l">
             <a class="bld-exit" href="#website" id="bld-exit"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M12 5l-5 5 5 5"/></svg><span>Dashboard</span></a>
-            <span class="bld-site"><img src="/assets/brand/lodgenet-crest.webp" alt="" width="22" height="24"><b id="bld-sitename">Your lodge</b></span>
+            <span class="bld-site"><img data-org-logo src="/assets/brand/lodgenet-crest.webp" alt="" width="22" height="24"><b id="bld-sitename">Your lodge</b></span>
           </div>
           <div class="bld-bar-r">
             <span class="hint bld-status" id="site-status" aria-live="polite"></span>
@@ -350,6 +350,13 @@
             <div class="conn"><b>Stripe</b><p class="hint" id="set-stripe">The lodge's LodgeNet plan is paid through Stripe: subscribe, change the card or see invoices.</p>
               <span class="row-acts"><a class="btn sm" href="/login?account">Set up billing with Stripe</a></span>
               <p class="hint">Taking card payments for the store or donations with a Stripe Payment Link? Paste it under Payment options as the "Other online payment link".</p></div>
+          </div>
+          <div class="card" id="set-logo" aria-labelledby="set-logo-h">
+            <h4 id="set-logo-h">Organization logo</h4>
+            <div class="set-logo-row"><span class="set-logo-prev" id="set-logo-prev"></span>
+              <p class="hint" id="set-logo-hint">Shows in the top left of LodgeNet and on your website. A square picture works best (PNG with a clear background is ideal).</p></div>
+            <span class="row-acts"><label class="btn sm" id="set-logo-up">Upload a logo<input type="file" accept="image/*" id="set-logo-f" hidden></label>
+              <button type="button" class="btn line sm" id="set-logo-rm" hidden>Remove</button></span>
           </div>
           <div class="card">
             <h4>Your sign-in</h4>
