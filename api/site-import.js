@@ -283,7 +283,7 @@ ${rebuild?(extras.length?"Fill in the form from these websites, and rebuild the 
       })});
     const d=await r.json().catch(()=>null);
     if(!r.ok){console.error("site-import: Claude API",r.status,d&&d.error);
-      return send(502,{error:r.status===429||r.status===529?"Claude is busy right now. Try again in a minute.":"Claude couldn't read that website just now. Try again."})}
+      return send(502,{error:r.status===401||r.status===403?"LodgeNet's connection to Claude isn't working (its Anthropic API key was turned down). The site owner needs to put a new key in Vercel.":r.status===429||r.status===529?"Claude is busy right now. Try again in a minute.":"Claude couldn't read that website just now. Try again."})}
     if(d.stop_reason==="refusal")return send(422,{error:"Claude declined to read this website. Fill in the form by hand."});
     const out=JSON.parse((d.content||[]).filter(b=>b.type==="text").map(b=>b.text).join(""));
 
