@@ -37,7 +37,7 @@
     ...(window.LodgeNetEvents?{eventCal:window.LodgeNetEvents.data()}:{}),
     ...(window.LodgeNetZeffy?{zeffy:window.LodgeNetZeffy.data()}:{}),
     ...(window.LodgeNetEmail?{mail:window.LodgeNetEmail.data()}:{}),
-...(window.LodgeNetDistrict?{districtOfficers:window.LodgeNetDistrict.data(),districtInfo:window.LodgeNetDistrict.infoData(),districtBodies:window.LodgeNetDistrict.extraData(),districtFormKey:window.LodgeNetDistrict.formKey(),districtFormSent:window.LodgeNetDistrict.formSent()}:{})}),
+...(window.LodgeNetDistrict?{districtOfficers:window.LodgeNetDistrict.data(),districtInfo:window.LodgeNetDistrict.infoData(),districtBodies:window.LodgeNetDistrict.extraData(),districtFormKey:window.LodgeNetDistrict.formKey(),districtFormSent:window.LodgeNetDistrict.formSent(),districtDuties:window.LodgeNetDistrict.dutyData()}:{})}),
 /* assets/bank.js adds bank transactions to ledger through these */
 get treasury(){return D.treasury},ledgerChanged:()=>{if(cur==="treasury")renderTreasury();changed()}};
   const changed=()=>{A.save();kpis(cur)};

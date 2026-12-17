@@ -10,6 +10,13 @@ window.LodgeNetDistricts={
     state:"SC",
     area:"Horry and Georgetown Counties",
     site:"https://www.afm29th.org",
+    /* which lodge hosts each district meeting, year by year (the district's Blue Book, "Lodge Responsibilities") */
+    duties:{title:"29th Masonic District Meetings",sub:"Lodge Responsibilities",
+      cols:["Instructional Session","Outdoor Degree","Inspirational Dinner"],
+      rows:[["Winyah 40",2024,2036,2028,2040,2032,2044],["Conway 65",2023,2035,2027,2039,2031,2043],["Loris 205",2022,2034,2026,2038,2030,2042],
+        ["Graddy 257",2021,2033,2025,2037,2029,2041],["Jordanville 297",2032,2044,2024,2036,2028,2040],["Myrtle Beach 353",2031,2043,2023,2035,2027,2039],
+        ["Murrells Inlet 368",2030,2042,2022,2034,2026,2038],["Horry 381",2029,2041,2021,2033,2025,2037],["Grand Strand 392",2028,2040,2032,2044,2024,2036],
+        ["Pawleys Island 409",2027,2039,2031,2043,2023,2035],["Seaside 419",2026,2038,2030,2042,2022,2034],["Socastee 421",2025,2037,2029,2041,2021,2033]]},
     ddgm:"RW Billy R. Hudson, PM of Murrells Inlet No. 368",
     towns:["Myrtle Beach","North Myrtle Beach","Murrells Inlet","Surfside Beach","Garden City","Socastee","Carolina Forest","Conway","Aynor","Loris","Longs","Little River","Jordanville","Georgetown","Pawleys Island","Litchfield","Andrews","Green Sea","Galivants Ferry"],
     center:[33.70,-79.02],

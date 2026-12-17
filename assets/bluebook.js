@@ -30,7 +30,7 @@
   const PIC_W=640,PIC_Q=.78,WARN_BYTES=8e6;
   const MONTHS=["January","February","March","April","May","June","July","August","September","October","November","December"];
   const DAYS=["Sunday","Monday","Tuesday","Wednesday","Thursday","Friday","Saturday"];
-  const KINDS=[["cover","Cover"],["body","Lodge or body"],["calendar","Calendar month"],["sponsors","Sponsor index"],["picture","Picture or ad"],["text","Text page"]];
+  const KINDS=[["cover","Cover"],["body","Lodge or body"],["calendar","Calendar month"],["sponsors","Sponsor index"],["picture","Picture or ad"],["text","Text page"],["duties","District meetings table"]];
   const KN=Object.fromEntries(KINDS);
   const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,6);
   const esc=v=>String(v==null?"":v).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
@@ -107,10 +107,19 @@
       if(i)doc.addPage([PW,PH],"portrait");
       const p=list[i];doc._boxes=[];
       try{PAGE[p.k]?PAGE[p.k](doc,p,B,nos):PAGE.text(doc,p,B,nos)}catch(e){doc.setFontSize(9);doc.text("Couldn't draw this page: "+pdfText(e.message||e),M,M+10)}
+      try{extraText(doc,p,B)}catch(e){}
       if(nos[p.id]&&p.k!=="calendar"&&p.k!=="picture"&&p.k!=="cover"){doc.setFont("times","normal");doc.setFontSize(10);doc.setTextColor(26,26,26);doc.text(String(nos[p.id]),PW/2,PH-14,{align:"center"})}
     }
     if(!list.length){doc.setFontSize(11);doc.text("No pages yet.",M,M+12)}
     return doc;
+  }
+  /* the added text any page can carry: low on the page until it's dragged somewhere else */
+  function extraText(doc,p,B){
+    const t=pdfText(yr(B,p.extra||"")).replace(/\s+$/,"");if(!t.trim())return;
+    sec(doc,p,"extra",()=>{const z=sizeOf2(p,"extra")||10,a=alignOf(p,"extra","left"),l=lhOf(p,"extra",1.3);
+      font(doc,p,"extra","times",false,false);doc.setFontSize(z);doc.setTextColor(26,26,26);
+      const L=[];t.split("\n").forEach(par=>L.push(...(par.trim()?doc.splitTextToSize(par,PW-2*M):[""])));
+      let y=Math.max(M,PH-30-L.length*z*l);L.forEach(x=>{doc.text(x,ax(a),y+z,{align:a});y+=z*l})});
   }
   /* a body's website (District tab, or typed on the QR codes tab) and its QR code drawn as squares, so it prints sharp */
   const webOf=p=>{const X=window.LodgeNetDistrict;return p.dist&&X&&X.web?X.web(p.dist):""};
@@ -156,10 +165,16 @@
     const iw=pr.width*k,ih=pr.height*k;doc.addImage(src,fmt,x+(w-iw)/2,y+(h-ih)/2,iw,ih);
   }
   /* each page's sections: [key, name, which style controls it takes (f font, b bold, i italic, s size, a align)] */
-  const SECS={cover:[["title","Title lines","fbia"],["edition","Edition","fbisa"],["picture","Picture",""]],
-    text:[["header","Heading","fbisa"],["body","Text","fbisa"]],
-    body:[["header","Name","fbisa"],["info","Location and meetings","f"],["officers","Officers","f"],["notes","Note at the bottom","fbisa"],["emblem","Emblem",""]],
-    sponsors:[["header","Heading","fbisa"],["body","Thank-you line","fbisa"],["table","Table","f"]]};
+  /* l = line spacing (Justin, 2026-12-17: every section has its own font, size and spacing) */
+  const SECS={cover:[["title","Title lines","fbial"],["edition","Edition","fbisa"],["picture","Picture",""]],
+    text:[["header","Heading","fbisal"],["body","Text","fbisal"]],
+    body:[["header","Name","fbisal"],["info","Location and meetings","fsl"],["officers","Officers","fsl"],["notes","Note at the bottom","fbisal"],["emblem","Emblem",""]],
+    sponsors:[["header","Heading","fbisal"],["body","Thank-you line","fbisal"],["table","Table","fsl"]],
+    duties:[["header","Heading","fbisal"],["table","Table","fsl"]]};
+  /* any page can carry one more block of text of its own (p.extra), placed and styled like the rest */
+  const EXTRA_SEC=["extra","Added text","fbisal"];
+  const secsOf=p=>(SECS[p.k]||[]).concat(String(p.extra||"").trim()?[EXTRA_SEC]:[]);
+  const SPACINGS=[1,1.15,1.5,2];
   const FONTS=[["times","Times (serif)"],["helvetica","Helvetica (sans serif)"],["courier","Courier (typewriter)"]];
   const stOf=(p,k)=>(p.st&&p.st[k])||{};
   const famOf=(p,k,def)=>stOf(p,k).f||def||"times";
@@ -168,6 +183,8 @@
   const alignOf=(p,k,def)=>stOf(p,k).a||def;
   const ax=(a,l,r)=>a==="left"?(l==null?M:l):a==="right"?(r==null?PW-M:r):((l==null?M:l)+(r==null?PW-M:r))/2;
   const sizeOf2=(p,k)=>+stOf(p,k).s||0;
+  /* line spacing: as printed (def), or Word-style 1.0 / 1.15 / 1.5 / 2.0, where 1.0 is the type size x 1.15 */
+  const lhOf=(p,k,def)=>{const v=+stOf(p,k).l;return v?v*1.15:def};
   /* draw one section moved by its own offset, and note the box it covers so it can be dragged on the preview */
   function sec(doc,p,k,fn){
     const o=stOf(p,k),dx=+o.dx||0,dy=+o.dy||0,bx=[1e9,1e9,-1e9,-1e9];
@@ -190,9 +207,9 @@
       let h=0;lines.forEach((l,i)=>h+=sizes[i]*1.3+(l.trim()?0:-sizes[i]*.6));
       const ed=+B.edition?ordinal(+B.edition)+" Annual Edition":"";
       if(p.src)h+=150;if(ed)h+=30;
-      let y=Math.max(M+30,(PH-h)/2);const a=alignOf(p,"title","center");
+      let y=Math.max(M+30,(PH-h)/2);const a=alignOf(p,"title","center"),tl=lhOf(p,"title",1.3);
       sec(doc,p,"title",()=>lines.forEach((l,i)=>{font(doc,p,"title","times",i===0||sizes[i]>14,false);doc.setFontSize(sizes[i]);
-        doc.splitTextToSize(pdfText(l),PW-2*M).forEach(x=>{doc.text(x,ax(a),y+sizes[i],{align:a});y+=sizes[i]*1.3})}));
+        doc.splitTextToSize(pdfText(l),PW-2*M).forEach(x=>{doc.text(x,ax(a),y+sizes[i],{align:a});y+=sizes[i]*tl})}));
       if(p.src){sec(doc,p,"picture",()=>image(doc,p.src,M+30,y+10,PW-2*M-60,130));y+=150}
       if(ed)sec(doc,p,"edition",()=>{const a2=alignOf(p,"edition","center");font(doc,p,"edition","times",true,false);doc.setFontSize(sizeOf2(p,"edition")||16);doc.text(ed,ax(a2),y+24,{align:a2})});
     },
@@ -203,11 +220,11 @@
     text(doc,p,B){
       doc.setTextColor(26,26,26);let y=M+6;
       if(p.title)sec(doc,p,"header",()=>{const z=sizeOf2(p,"header"),a=alignOf(p,"header","center");font(doc,p,"header","times",true,false);
-        const t=fit(doc,pdfText(yr(B,p.title)),PW-2*M,z?PH:80,z||20,z||12,1.2);
-        t.L.forEach(l=>{doc.text(l,ax(a),y+t.s,{align:a});y+=t.s*1.2});y+=8});
+        const hl=lhOf(p,"header",1.2),t=fit(doc,pdfText(yr(B,p.title)),PW-2*M,z?PH:80,z||20,z||12,hl);
+        t.L.forEach(l=>{doc.text(l,ax(a),y+t.s,{align:a});y+=t.s*hl});y+=8});
       sec(doc,p,"body",()=>{const z=sizeOf2(p,"body"),a=alignOf(p,"body",p.center?"center":"left");font(doc,p,"body","times",false,false);
-        const body=pdfText(yr(B,p.body||"")),r=fit(doc,body,PW-2*M,PH-30-y-Math.max(0,+stOf(p,"body").dy||0),z||12,z||6.5,1.3);
-        r.L.forEach(l=>{doc.text(l,ax(a),y+r.s,{align:a});y+=r.s*1.3})});
+        const bl=lhOf(p,"body",1.3),body=pdfText(yr(B,p.body||"")),r=fit(doc,body,PW-2*M,PH-30-y-Math.max(0,+stOf(p,"body").dy||0),z||12,z||6.5,bl);
+        r.L.forEach(l=>{doc.text(l,ax(a),y+r.s,{align:a});y+=r.s*bl})});
     },
     body(doc,p,B){
       doc.setTextColor(26,26,26);
@@ -215,17 +232,18 @@
       let y=M+2;
       if(p.src)sec(doc,p,"emblem",()=>image(doc,p.src,PW-M-emb,M,emb,emb));
       sec(doc,p,"header",()=>{const z=sizeOf2(p,"header"),a=alignOf(p,"header","center");font(doc,p,"header","times",true,false);
-        const tt=fit(doc,pdfText(p.title||"Lodge or body"),TW,z?PH:92,z||24,z||13,1.12);
+        const hl=lhOf(p,"header",1.12),tt=fit(doc,pdfText(p.title||"Lodge or body"),TW,z?PH:92,z||24,z||13,hl);
         /* centred on the page itself; a long line slides left only as far as it must to clear the emblem */
         tt.L.forEach(l=>{if(a==="center"&&emb){const w=doc.getTextWidth(l),R=PW-M-emb-6;doc.text(l,Math.max(M+w/2,Math.min(PW/2,R-w/2)),y+tt.s,{align:"center"})}
-          else doc.text(l,ax(a,M,PW-M-(emb?emb+6:0)),y+tt.s,{align:a});y+=tt.s*1.12})});
+          else doc.text(l,ax(a,M,PW-M-(emb?emb+6:0)),y+tt.s,{align:a});y+=tt.s*hl})});
       y=Math.max(y+6,emb?M+emb+4:0);
       /* two columns: location and correspondence | stated communications */
       const CW=(PW-2*M)/2-4,X2=M+CW+8;
-      const IF=famOf(p,"info");
-      const col=(x,y0,head,text,sz)=>{let yy=y0;if(head){doc.setFont(IF,"bold");doc.setFontSize(11.5);doc.splitTextToSize(head,CW).forEach(l=>{doc.text(l,x,yy+11.5);yy+=13})}
-        doc.setFont(IF,"normal");doc.setFontSize(sz||10.5);
-        pdfText(text).split("\n").forEach(par=>doc.splitTextToSize(par,CW).forEach(l=>{if(/@|^www\.|^https?:/i.test(l))doc.setTextColor(26,60,170);doc.text(l,x,yy+(sz||10.5));doc.setTextColor(26,26,26);yy+=(sz||10.5)*1.18}));
+      const IF=famOf(p,"info"),IZ=sizeOf2(p,"info"),IL=lhOf(p,"info",1.18);
+      const col=(x,y0,head,text,sz)=>{let yy=y0;sz=IZ||sz||10.5;const hz=IZ?IZ*1.1:11.5;
+        if(head){doc.setFont(IF,"bold");doc.setFontSize(hz);doc.splitTextToSize(head,CW).forEach(l=>{doc.text(l,x,yy+hz);yy+=hz*IL/1.18*1.13})}
+        doc.setFont(IF,"normal");doc.setFontSize(sz);
+        pdfText(text).split("\n").forEach(par=>doc.splitTextToSize(par,CW).forEach(l=>{if(/@|^www\.|^https?:/i.test(l))doc.setTextColor(26,60,170);doc.text(l,x,yy+sz);doc.setTextColor(26,26,26);yy+=sz*IL}));
         return yy};
       let yl=y,yr2=y;
       sec(doc,p,"info",()=>{
@@ -245,7 +263,9 @@
       sec(doc,p,"officers",()=>{
       doc.setLineWidth(1.6);doc.line(M-6,y,PW-M+6,y);y+=4;
       doc.setFont(OF,"bold");doc.setFontSize(12.5);doc.text("Officers for "+B.year,PW/2,y+13,{align:"center"});y+=22;
-      const room=PH-30-noteH-y,step=offs.length?Math.max(10,Math.min(26,room/offs.length)):0,sz=Math.min(10.5,Math.max(6.5,step*.62));
+      const OZ=sizeOf2(p,"officers"),OL=+stOf(p,"officers").l,room=PH-30-noteH-y;
+      let step=offs.length?Math.max(10,Math.min(26,room/offs.length)):0;const sz=OZ||Math.min(10.5,Math.max(6.5,step*.62));
+      if(OL)step=sz*OL*1.15*1.35;else if(OZ)step=Math.max(step,sz*1.3);
       doc.setFont(OF,"normal");doc.setFontSize(sz);
       const RW=Math.min(88,Math.max(56,...offs.map(o=>doc.getTextWidth(pdfText(o.t))))),NX=M+4+RW+6;
       offs.forEach(o=>{
@@ -257,24 +277,48 @@
         doc.text(nm,NX,ty);doc.setFontSize(sz);
         if(ph)doc.text(ph,PW-M-2,ty,{align:"right"});
         y+=step})});
-      if(notes)sec(doc,p,"notes",()=>{const z=sizeOf2(p,"notes")||8.5,a=alignOf(p,"notes","left");font(doc,p,"notes","times",false,false);doc.setFontSize(z);
-        doc.splitTextToSize(notes,PW-2*M).slice(0,Math.max(7,Math.round(60/z))).forEach(l=>{doc.text(l,ax(a),y+z+.5,{align:a});y+=z*1.3})});
+      if(notes)sec(doc,p,"notes",()=>{const z=sizeOf2(p,"notes")||8.5,a=alignOf(p,"notes","left"),nl=lhOf(p,"notes",1.3);font(doc,p,"notes","times",false,false);doc.setFontSize(z);
+        doc.splitTextToSize(notes,PW-2*M).slice(0,Math.max(7,Math.round(60/z))).forEach(l=>{doc.text(l,ax(a),y+z+.5,{align:a});y+=z*nl})});
     },
     sponsors(doc,p,B,nos){
       doc.setTextColor(26,26,26);let y=M+4;
       sec(doc,p,"header",()=>{const z=sizeOf2(p,"header")||20,a=alignOf(p,"header","center");font(doc,p,"header","times",false,false);doc.setFontSize(z);
-        doc.splitTextToSize(pdfText(p.title||"Sponsor Index"),PW-2*M).forEach(l=>{doc.text(l,ax(a),y+z,{align:a});y+=z*1.2});y+=4});
+        doc.splitTextToSize(pdfText(p.title||"Sponsor Index"),PW-2*M).forEach(l=>{doc.text(l,ax(a),y+z,{align:a});y+=z*lhOf(p,"header",1.2)});y+=4});
       if(p.body)sec(doc,p,"body",()=>{const z=sizeOf2(p,"body")||10,a=alignOf(p,"body","left");font(doc,p,"body","times",false,false);doc.setFontSize(z);
-        doc.splitTextToSize(pdfText(yr(B,p.body)),PW-2*M).forEach(l=>{doc.text(l,ax(a),y+z,{align:a});y+=z*1.15});y+=6});
+        doc.splitTextToSize(pdfText(yr(B,p.body)),PW-2*M).forEach(l=>{doc.text(l,ax(a),y+z,{align:a});y+=z*lhOf(p,"body",1.15)});y+=6});
       const rows=sponsorRows(B,nos),min=Math.max(rows.length,+p.rows||0);
-      const x1=M,x2=PW-M-46,x3=PW-M,rh=15;
+      const TZ=sizeOf2(p,"table")||10,x1=M,x2=PW-M-46,x3=PW-M,rh=TZ*1.5*(+stOf(p,"table").l||1);
       const TF=famOf(p,"table");sec(doc,p,"table",()=>{
-      doc.setFont(TF,"bold");doc.setFontSize(12);doc.text("Business",(x1+x2)/2,y+11,{align:"center"});doc.text("Page",(x2+x3)/2,y+11,{align:"center"});y+=15;
-      doc.setLineWidth(.6);doc.setFont(TF,"normal");doc.setFontSize(10);
+      doc.setFont(TF,"bold");doc.setFontSize(TZ*1.2);doc.text("Business",(x1+x2)/2,y+TZ*1.1,{align:"center"});doc.text("Page",(x2+x3)/2,y+TZ*1.1,{align:"center"});y+=TZ*1.5;
+      doc.setLineWidth(.6);doc.setFont(TF,"normal");doc.setFontSize(TZ);
       for(let i=0;i<min&&y+rh<PH-24;i++){
         doc.rect(x1,y,x2-x1,rh);doc.rect(x2,y,x3-x2,rh);
-        const r=rows[i];if(r){doc.text(doc.splitTextToSize(pdfText(r.name),x2-x1-8)[0],x1+4,y+11);doc.text(String(r.no||""),(x2+x3)/2,y+11,{align:"center"})}
+        const r=rows[i],ty=y+rh/2+TZ*.35;if(r){doc.text(doc.splitTextToSize(pdfText(r.name),x2-x1-8)[0],x1+4,ty);doc.text(String(r.no||""),(x2+x3)/2,ty,{align:"center"})}
         y+=rh}})
+    },
+    /* Lodge Responsibilities, from the District tab: which lodge hosts each district meeting, year by year */
+    duties(doc,p,B){
+      doc.setTextColor(26,26,26);doc.setDrawColor(26,26,26);let y=M+4;
+      const X=window.LodgeNetDistrict,t=X&&X.duties?X.duties():null;
+      if(!t){doc.setFontSize(11);doc.text("The District tab's Lodge Responsibilities table shows here.",M,y+12);return}
+      sec(doc,p,"header",()=>{const z=sizeOf2(p,"header")||14,a=alignOf(p,"header","center"),hl=lhOf(p,"header",1.35);font(doc,p,"header","times",true,false);doc.setFontSize(z);
+        [t.title,t.sub].filter(Boolean).forEach(x=>doc.splitTextToSize(pdfText(yr(B,x)),PW-2*M).forEach(l=>{doc.text(l,ax(a),y+z,{align:a});y+=z*hl}));y+=10});
+      const TF=famOf(p,"table"),rows=t.rows||[],n=rows.length;
+      sec(doc,p,"table",()=>{
+        const W=PW-2*M,LW=Math.round(W*.3),CW=(W-LW)/6,hh=30,room=PH-34-y-hh,TL=+stOf(p,"table").l;
+        const rh=Math.min(28,Math.max(11,room/Math.max(1,n)))*(TL||1),z=sizeOf2(p,"table")||Math.min(11,Math.max(6,rh*.55/(TL||1)));
+        doc.setLineWidth(1.2);doc.rect(M,y,W,hh+rh*n);doc.setLineWidth(.5);
+        doc.setFont(TF,"bold");doc.setFontSize(z);doc.text("Lodge",M+LW/2,y+hh/2+z*.35,{align:"center"});
+        /* headings: never break a word; the type shrinks until the longest word fits its two columns */
+        const words=(t.cols||[]).flatMap(c=>pdfText(c).split(/\s+/)),wmax=Math.max(1,...words.map(w=>doc.getTextWidth(w))),hz=Math.min(z,z*(CW*2-6)/wmax);
+        (t.cols||[]).forEach((c,i)=>{const x=M+LW+CW*2*i;doc.line(x,y,x,y+hh+rh*n);doc.setFontSize(hz);
+          const L=doc.splitTextToSize(pdfText(c),CW*2-4).slice(0,2);L.forEach((l,j)=>doc.text(l,x+CW,y+hh/2+hz*.35+(j-(L.length-1)/2)*hz*1.15,{align:"center"}))});
+        doc.setFontSize(z);const nmax=Math.max(1,...rows.map(r=>doc.getTextWidth(pdfText(r.n)))),nz=Math.min(z,z*(LW-6)/nmax);
+        doc.setLineWidth(1.2);doc.line(M,y+hh,M+W,y+hh);doc.setLineWidth(.5);
+        rows.forEach((r,i)=>{const ry=y+hh+rh*i,ty=ry+rh/2+z*.35;if(i)doc.line(M,ry,M+W,ry);
+          doc.setFont(TF,"bold");doc.setFontSize(nz);doc.text(pdfText(r.n),M+3,ty);doc.setFontSize(z);
+          (r.v||[]).forEach((v,j)=>{const x=M+LW+CW*j;if(j%2)doc.line(x,ry,x,ry+rh);doc.setFont(TF,+v===B.year?"bold":"normal");doc.text(pdfText(v),x+CW/2,ty,{align:"center"})})});
+      });
     },
     calendar(doc,p,B){
       /* drawn sideways, as in the printed book: the month reads up the page */
@@ -653,6 +697,14 @@
     return n;
   }
 
+  /* the District tab's "In the Blue Book" box for Lodge Responsibilities: ticked adds the page (before the first lodge page), unticked takes it out */
+  function syncDuties(B){
+    const X=window.LodgeNetDistrict,t=X&&X.duties?X.duties():null;if(!t)return 0;
+    const has=B.pages.some(p=>p.k==="duties");
+    if(t.book&&!has){const at=B.pages.findIndex(p=>p.k==="body");B.pages.splice(at<0?B.pages.length:at,0,{id:"pg-"+uid(),k:"duties",title:t.title});return 1}
+    if(!t.book&&has){B.pages=B.pages.filter(p=>p.k!=="duties");return 1}
+    return 0;
+  }
   /* ================= the tab ================= */
   const S={};const st=id=>S[id]||(S[id]={sel:null,msg:"",err:false,busy:false});
   function mount(box,t,data,o){
@@ -660,7 +712,7 @@
     B.pages=Array.isArray(B.pages)?B.pages:[];B.year=+B.year||new Date().getFullYear();
     B.repeat=Array.isArray(B.repeat)?B.repeat:[];B.dates=Array.isArray(B.dates)?B.dates:[];
     if(canEdit&&B.pages.length&&syncSponsors(B))save();
-    if(canEdit&&(seedDistrict(B)+pullDistrict(B)))save();
+    if(canEdit&&(seedDistrict(B)+pullDistrict(B)+syncDuties(B)))save();
     if(!B.pages.some(p=>p.id===s.sel))s.sel=B.pages[0]?B.pages[0].id:null;
     const $=q=>box.querySelector(q);
     box.innerHTML=`<div class="bb">
@@ -824,7 +876,10 @@
         form=`<p class="bb-note">This is <b>${esc(x.name)}</b>'s ad. It's kept on the <a href="#sponsors">Sponsors tab</a> with the rest of their details: a new ad picked here or there replaces it in both places. Untick "In the book" there to take it out.</p>
         <div class="field"><label>Their ad</label>${x.ad?`<img class="bb-pic" src="${esc(x.ad)}" alt="">`:'<p class="hint" style="margin:0">No ad picture yet.</p>'}<span class="ct-adds"><label class="btn line sm">${x.ad?"Replace the ad":"Add the ad"}<input type="file" accept="image/*" hidden data-spic></label></span></div>`}
       else if(p.k==="picture")form=`${F("sponsor","Sponsor (for the sponsor index; leave empty for artwork)")}${pic(p,"The page as a picture")}<p class="hint">For a new ad, use + Add a sponsor so it's kept on the Sponsors tab too. A picture the shape of the page fills it (${sizeName(sizeOf(B))}).</p>`;
+      else if(p.k==="duties")form=`<p class="bb-note ok">✓ This page prints the Lodge Responsibilities table from the <a href="#district">District tab</a>. Change the lodges and years there; untick "In the Blue Book" there (or delete this page) to take it out.</p>`;
       else form=`${F("title","Heading")}${F("body","Text",14)}`;
+      /* every page: one more text section of its own (Justin, 2026-12-17) */
+      if(canEdit)form+=`<div class="bb-extra">${F("extra","Added text on this page (optional)",3,"Anything else to print on this page. It starts near the bottom: drag it on the page to place it, and style it above.")}</div>`;
       el.innerHTML=`<div class="bb-pg">
         <div class="bb-pgh"><h3>${esc(label(p))}</h3><span class="hint">${esc(KN[p.k])}${p.from?` · page ${p.from} of ${esc(B.source||"the imported PDF")}`:""}</span></div>
         ${canEdit?`<div class="bb-pga">
@@ -832,7 +887,7 @@
           <select data-kind aria-label="Kind of page">${KINDS.map(([k,n])=>`<option value="${k}"${p.k===k?" selected":""}>${n}</option>`).join("")}</select>
           <button type="button" class="btn line sm" data-mv="-1"${i?"":" disabled"} aria-label="Move page up">↑</button><button type="button" class="btn line sm" data-mv="1"${i<B.pages.length-1?"":" disabled"} aria-label="Move page down">↓</button>
           <button type="button" class="btn line sm" data-dup>Copy</button><button type="button" class="btn line sm" data-del>Delete</button></div>`:""}
-        <div class="bb-cols"><div class="bb-form">${canEdit&&SECS[p.k]?'<div class="bb-tools"></div>':""}${form}</div><figure class="bb-prev"><div class="bb-cv"><canvas></canvas><div class="bb-ov"></div></div><figcaption class="hint">As printed, ${sizeName(sizeOf(B))}</figcaption></figure></div>
+        <div class="bb-cols"><div class="bb-form">${canEdit?'<div class="bb-tools"></div>':""}${form}</div><figure class="bb-prev"><div class="bb-cv"><canvas></canvas><div class="bb-ov"></div></div><figcaption class="hint">As printed, ${sizeName(sizeOf(B))}</figcaption></figure></div>
       </div>`;
       wire(el,p,i);tools(p);preview();
     }
@@ -840,34 +895,41 @@
     const SIZES_PT=[7,8,9,10,11,12,13,14,16,18,20,22,24,28,32,36,40,48];
     function setSt(p,k,key,v){p.st=p.st||{};const o=p.st[k]=p.st[k]||{};if(v==null||v===""||v===false&&key!=="b"&&key!=="i")delete o[key];else o[key]=v;
       if(!Object.keys(o).length)delete p.st[k];if(!Object.keys(p.st).length)delete p.st}
+    /* one style area per section (Justin, 2026-12-17): its own font, bold, italic, size, line spacing and alignment */
     function tools(p){
-      const T=box.querySelector(".bb-tools"),L=SECS[p.k];if(!T||!L)return;
+      const T=box.querySelector(".bb-tools"),L=secsOf(p);if(!T)return;
+      if(!L.length){T.innerHTML="";T.hidden=true;return}T.hidden=false;
       if(!L.some(x=>x[0]===s.sec))s.sec=L[0][0];
-      const [k,name,can]=L.find(x=>x[0]===s.sec),o=stOf(p,k),has=c=>can.includes(c);
-      const defA={cover:"center"}[p.k]||(k==="body"&&p.k==="text"?(p.center?"center":"left"):k==="header"||k==="title"||k==="edition"?"center":"left");
-      const a=o.a||defA,moved=+o.dx||+o.dy,defB=(k==="header"&&p.k!=="sponsors")||k==="edition",eff=key=>o[key]!=null?o[key]:key==="b"&&defB;
-      T.innerHTML=`<div class="bb-tsec" role="group" aria-label="Section">${L.map(([kk,n])=>`<button type="button" class="bb-tb" data-sec="${kk}" aria-pressed="${kk===k}">${esc(n)}</button>`).join("")}</div>
-        <div class="bb-trow">
-          ${has("f")?`<select data-tf aria-label="Font"><option value="">Font: as printed</option>${FONTS.map(([v,n])=>`<option value="${v}"${o.f===v?" selected":""}>${n}</option>`).join("")}</select>`:""}
-          ${has("b")?`<button type="button" class="bb-tb bb-b" data-tb="b" aria-pressed="${!!eff("b")}" title="Bold" aria-label="Bold">B</button>`:""}
-          ${has("i")?`<button type="button" class="bb-tb bb-i" data-tb="i" aria-pressed="${!!eff("i")}" title="Italic" aria-label="Italic">I</button>`:""}
-          ${has("s")?`<select data-ts aria-label="Size"><option value="">Size: fit</option>${SIZES_PT.map(n=>`<option value="${n}"${+o.s===n?" selected":""}>${n} pt</option>`).join("")}</select>`:""}
-          ${has("a")?`<span class="bb-tsec" role="group" aria-label="Alignment">${[["left","Left","M3 4h14M3 8h9M3 12h14M3 16h9"],["center","Center","M3 4h14M6 8h8M3 12h14M6 16h8"],["right","Right","M3 4h14M8 8h9M3 12h14M8 16h9"]].map(([v,n,d])=>`<button type="button" class="bb-tb" data-ta="${v}" aria-pressed="${a===v}" title="Align ${n.toLowerCase()}" aria-label="Align ${n.toLowerCase()}"><svg width="18" height="18" viewBox="0 0 20 20" aria-hidden="true"><path d="${d}" stroke="currentColor" stroke-width="1.8" fill="none" stroke-linecap="round"/></svg></button>`).join("")}</span>`:""}
-          <span class="bb-sp"></span>
-          ${moved?'<button type="button" class="link-btn" data-tm>Put back in place</button>':""}${p.st&&p.st[k]?'<button type="button" class="link-btn" data-tr>Reset this section</button>':""}
-        </div>
-        <p class="hint bb-th">Drag any section on the page to move it. Click one to style it; arrow keys nudge it (Shift for bigger steps).</p>`;
+      const defAOf=k=>({cover:"center"}[p.k]||(k==="body"&&p.k==="text"?(p.center?"center":"left"):k==="header"||k==="title"||k==="edition"?"center":"left"));
+      const defBOf=k=>(k==="header"&&p.k!=="sponsors")||k==="edition";
+      const blk=([k,name,can])=>{const o=stOf(p,k),has=c=>can.includes(c),a=o.a||defAOf(k),moved=+o.dx||+o.dy,eff=key=>o[key]!=null?o[key]:key==="b"&&defBOf(k);
+        return `<div class="bb-tblk${s.act&&k===s.sec?" on":""}" data-k="${k}" role="group" aria-label="${esc(name)}">
+          <div class="bb-tname"><b>${esc(name)}</b>${moved?'<button type="button" class="link-btn" data-tm>Put back in place</button>':""}${p.st&&p.st[k]?'<button type="button" class="link-btn" data-tr>Reset</button>':""}</div>
+          ${can?`<div class="bb-trow">
+          ${has("f")?`<select data-tf aria-label="${esc(name)} font"><option value="">Font: as printed</option>${FONTS.map(([v,n])=>`<option value="${v}"${o.f===v?" selected":""}>${n}</option>`).join("")}</select>`:""}
+          ${has("b")?`<button type="button" class="bb-tb bb-b" data-tb="b" aria-pressed="${!!eff("b")}" title="Bold" aria-label="${esc(name)} bold">B</button>`:""}
+          ${has("i")?`<button type="button" class="bb-tb bb-i" data-tb="i" aria-pressed="${!!eff("i")}" title="Italic" aria-label="${esc(name)} italic">I</button>`:""}
+          ${has("s")?`<select data-ts aria-label="${esc(name)} size"><option value="">Size: fit</option>${SIZES_PT.map(n=>`<option value="${n}"${+o.s===n?" selected":""}>${n} pt</option>`).join("")}</select>`:""}
+          ${has("l")?`<select data-tl aria-label="${esc(name)} line spacing"><option value="">Spacing: as printed</option>${SPACINGS.map(n=>`<option value="${n}"${+o.l===n?" selected":""}>Spacing ${n.toFixed(n===1.15?2:1)}</option>`).join("")}</select>`:""}
+          ${has("a")?`<span class="bb-tsec" role="group" aria-label="${esc(name)} alignment">${[["left","Left","M3 4h14M3 8h9M3 12h14M3 16h9"],["center","Center","M3 4h14M6 8h8M3 12h14M6 16h8"],["right","Right","M3 4h14M8 8h9M3 12h14M8 16h9"]].map(([v,n,d])=>`<button type="button" class="bb-tb" data-ta="${v}" aria-pressed="${a===v}" title="Align ${n.toLowerCase()}" aria-label="Align ${n.toLowerCase()}"><svg width="18" height="18" viewBox="0 0 20 20" aria-hidden="true"><path d="${d}" stroke="currentColor" stroke-width="1.8" fill="none" stroke-linecap="round"/></svg></button>`).join("")}</span>`:""}
+          </div>`:'<p class="hint" style="margin:0">Drag it on the page to move it.</p>'}</div>`};
+      T.innerHTML=`<p class="hint bb-th">Each section has its own style here. Drag any section on the page to move it; arrow keys nudge it (Shift for bigger steps).</p>${L.map(blk).join("")}`;
       const up=()=>{tools(p);changed(false)};
-      T.querySelectorAll("[data-sec]").forEach(b=>b.addEventListener("click",()=>{s.sec=b.dataset.sec;s.act=true;tools(p);marks()}));
-      const tf=T.querySelector("[data-tf]");if(tf)tf.addEventListener("change",()=>{setSt(p,k,"f",tf.value);up()});
-      const ts=T.querySelector("[data-ts]");if(ts)ts.addEventListener("change",()=>{setSt(p,k,"s",+ts.value||null);up()});
-      T.querySelectorAll("[data-tb]").forEach(b=>b.addEventListener("click",()=>{const key=b.dataset.tb,nv=!eff(key),dv=key==="b"&&defB;setSt(p,k,key,nv===dv?null:nv);up()}));
-      T.querySelectorAll("[data-ta]").forEach(b=>b.addEventListener("click",()=>{setSt(p,k,"a",b.dataset.ta===defA?null:b.dataset.ta);up()}));
-      const tm=T.querySelector("[data-tm]");if(tm)tm.addEventListener("click",()=>{setSt(p,k,"dx",null);setSt(p,k,"dy",null);up()});
-      const tr=T.querySelector("[data-tr]");if(tr)tr.addEventListener("click",()=>{if(p.st)delete p.st[k];if(p.st&&!Object.keys(p.st).length)delete p.st;if(p.k==="text"&&k==="body")delete p.center;up()});
+      T.querySelectorAll(".bb-tblk").forEach(el=>{const k=el.dataset.k,o=stOf(p,k),defA=defAOf(k),defB=defBOf(k),eff=key=>o[key]!=null?o[key]:key==="b"&&defB;
+        el.addEventListener("pointerdown",()=>{s.sec=k;s.act=true;marks(false)});
+        const q=x=>el.querySelector(x);
+        const tf=q("[data-tf]");if(tf)tf.addEventListener("change",()=>{setSt(p,k,"f",tf.value);up()});
+        const ts=q("[data-ts]");if(ts)ts.addEventListener("change",()=>{setSt(p,k,"s",+ts.value||null);up()});
+        const tl=q("[data-tl]");if(tl)tl.addEventListener("change",()=>{setSt(p,k,"l",+tl.value||null);up()});
+        el.querySelectorAll("[data-tb]").forEach(b=>b.addEventListener("click",()=>{const key=b.dataset.tb,nv=!eff(key),dv=key==="b"&&defB;setSt(p,k,key,nv===dv?null:nv);up()}));
+        el.querySelectorAll("[data-ta]").forEach(b=>b.addEventListener("click",()=>{setSt(p,k,"a",b.dataset.ta===defA?null:b.dataset.ta);up()}));
+        const tm=q("[data-tm]");if(tm)tm.addEventListener("click",()=>{setSt(p,k,"dx",null);setSt(p,k,"dy",null);up()});
+        const tr=q("[data-tr]");if(tr)tr.addEventListener("click",()=>{if(p.st)delete p.st[k];if(p.st&&!Object.keys(p.st).length)delete p.st;if(p.k==="text"&&k==="body")delete p.center;up()});
+      });
     }
     /* a section stays outlined only while it's being worked on: clicking anywhere off the page and the style bar lets it go */
-    function marks(){box.querySelectorAll(".bb-hb").forEach(b=>b.classList.toggle("on",!!s.act&&b.dataset.k===s.sec))}
+    function marks(scroll){box.querySelectorAll(".bb-hb,.bb-tblk").forEach(b=>b.classList.toggle("on",!!s.act&&b.dataset.k===s.sec));
+      const t=scroll!==false&&s.act&&box.querySelector(`.bb-tblk[data-k="${s.sec}"]`);if(t)t.scrollIntoView({block:"nearest",behavior:"smooth"})}
     if(s.offA)document.removeEventListener("pointerdown",s.offA,true);
     s.offA=e=>{if(!box.isConnected||!s.act)return;if(e.target.closest&&e.target.closest(".bb-hb,.bb-tools"))return;
       s.act=false;marks();const a=document.activeElement;if(a&&a.classList&&a.classList.contains("bb-hb"))a.blur()};
@@ -875,7 +937,7 @@
     /* boxes over the preview, one per section, to drag */
     function overlay(boxes,k){
       const ov=box.querySelector(".bb-ov"),p=B.pages.find(x=>x.id===s.sel);if(!ov||!p)return;
-      const L=SECS[p.k];ov.innerHTML="";if(!canEdit||!L)return;
+      const L=secsOf(p);ov.innerHTML="";if(!canEdit||!L.length)return;
       const had=document.activeElement&&document.activeElement.classList.contains("bb-hb")?document.activeElement.dataset.k:null;
       for(const bx of boxes){const n=(L.find(x=>x[0]===bx.k)||[])[1];if(!n)continue;
         const d=document.createElement("div");d.className="bb-hb"+(s.act&&bx.k===s.sec?" on":"");d.dataset.k=bx.k;d.tabIndex=0;d.setAttribute("role","button");
@@ -913,17 +975,19 @@
       el.querySelectorAll("[data-f]").forEach(x=>x.addEventListener("input",()=>{const k=x.dataset.f;p[k]=x.tagName==="SELECT"||x.type==="number"?+x.value:x.value;
         if(k==="meets"||k==="label"){const h=el.querySelector(".bb-rule");if(h)h.innerHTML=ruleHint(p)}
         const sh=SHARED.find(([a])=>a===k),DXX=DX();if(sh&&p.dist&&DXX&&DXX.setDetails&&DXX.setDetails(p.dist,{[sh[1]]:p[k]}))quiet=true;
-        changed(["title","sponsor","month","plus","body"].includes(k))}));
+        changed(["title","sponsor","month","plus","body"].includes(k));if(k==="extra")tools(p)}));
       el.querySelectorAll("[data-b]").forEach(x=>x.addEventListener("input",()=>{B[x.dataset.b]=+x.value||0;changed(true)}));
       el.querySelectorAll("[data-c]").forEach(x=>x.addEventListener("change",()=>{p[x.dataset.c]=x.checked;changed()}));
       const ok=el.querySelector("[data-ok]");if(ok)ok.addEventListener("change",()=>{if(ok.checked)p.ok=B.year;else delete p.ok;changed(true)});
       el.querySelector("[data-kind]").addEventListener("change",e=>{const k=e.target.value;
         if(p.k==="picture"&&p.src&&k!=="cover"&&k!=="body"&&!confirm("This page's picture is removed when it becomes a "+KN[k].toLowerCase()+". Go ahead?")){e.target.value=p.k;return}
         if(k!=="picture"&&k!=="cover"&&k!=="body")delete p.src;
+        if(k==="duties"&&B.pages.some(x=>x!==p&&x.k==="duties")){msg("The book already has the District meetings table.",true);e.target.value=p.k;return}
+        const DD=window.LodgeNetDistrict;if(DD&&DD.setDutyBook&&(k==="duties"||p.k==="duties"))DD.setDutyBook(k==="duties");
         p.k=k;if(k==="body"&&!p.officers)p.officers=[];if(k==="calendar"&&p.month==null){p.month=0;p.plus=0}changed(true);drawPage()});
       el.querySelectorAll("[data-mv]").forEach(b=>b.addEventListener("click",()=>{const j=i+ +b.dataset.mv;if(j<0||j>=B.pages.length)return;[B.pages[i],B.pages[j]]=[B.pages[j],B.pages[i]];changed();re()}));
-      el.querySelector("[data-dup]").addEventListener("click",()=>{const c=clone(p);c.id="pg-"+uid();delete c.from;delete c.ok;B.pages.splice(i+1,0,c);s.sel=c.id;changed();re()});
-      el.querySelector("[data-del]").addEventListener("click",()=>{if(!confirm(`Delete “${label(p)}” from the book? This can't be undone.`))return;B.pages.splice(i,1);s.sel=(B.pages[i]||B.pages[i-1]||{}).id;changed();re()});
+      el.querySelector("[data-dup]").addEventListener("click",()=>{if(p.k==="duties")return;const c=clone(p);c.id="pg-"+uid();delete c.from;delete c.ok;B.pages.splice(i+1,0,c);s.sel=c.id;changed();re()});
+      el.querySelector("[data-del]").addEventListener("click",()=>{if(!confirm(`Delete “${label(p)}” from the book? This can't be undone.`))return;B.pages.splice(i,1);if(p.k==="duties"){const DD=window.LodgeNetDistrict;if(DD&&DD.setDutyBook)DD.setDutyBook(false)}s.sel=(B.pages[i]||B.pages[i-1]||{}).id;changed();re()});
       const pf=el.querySelector("[data-pic]");if(pf)pf.addEventListener("change",async e=>{const f=e.target.files[0];e.target.value="";if(!f)return;
         try{p.src=await shrink(f,p.k==="picture"?1400:700);changed();drawPage()}catch(err){msg("Couldn't add that picture: "+(err.message||err),true)}});
       const sp=el.querySelector("[data-spic]");if(sp)sp.addEventListener("change",async e=>{const f=e.target.files[0];e.target.value="";const x=sponsorOf(p);if(!f||!x)return;
@@ -951,7 +1015,8 @@
     /* officers typed on the District tab show up here */
     let quiet=false;
     if(s.off)document.removeEventListener("lodgenet:district",s.off);
-    s.off=()=>{if(quiet){quiet=false;return}if(!box.isConnected)return;if(pullDistrict(B)&&canEdit)save();head();const p=B.pages.find(x=>x.id===s.sel);
+    s.off=()=>{if(quiet){quiet=false;return}if(!box.isConnected)return;if(pullDistrict(B)&&canEdit)save();
+      if(canEdit&&syncDuties(B)){save();drawList();if(!B.pages.some(x=>x.id===s.sel)){s.sel=B.pages[0]&&B.pages[0].id;drawPage()}}head();const p=B.pages.find(x=>x.id===s.sel);
       const a=document.activeElement;if(p&&p.k==="body"&&!(a&&box.contains(a)&&a.matches("input,textarea,select")))drawPage();else preview()};
     document.addEventListener("lodgenet:district",s.off);
     if(s.offS)document.removeEventListener("lodgenet:sponsors",s.offS);
@@ -1038,7 +1103,19 @@
 .bb-hb.drag{cursor:grabbing;background:rgba(47,74,109,.1);z-index:2}
 .bb-hb span{position:absolute;top:-18px;left:-1px;font:600 10.5px/1 system-ui,sans-serif;background:var(--ct);color:#fff;padding:3px 5px;white-space:nowrap;display:none}
 .bb-hb:hover span,.bb-hb.on span,.bb-hb:focus-visible span{display:block}
-.bb-prev canvas{width:300px;max-width:100%;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.2),0 6px 18px rgba(0,0,0,.08)}`;
+.bb-prev canvas{width:300px;max-width:100%;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.2),0 6px 18px rgba(0,0,0,.08)}
+.bb-tools{max-height:none}
+.bb-tblk{display:grid;gap:6px;padding:8px;border:1px solid var(--line);background:var(--bg)}
+.bb-tblk.on{border-color:var(--ct);box-shadow:inset 3px 0 0 var(--ct)}
+.bb-tname{display:flex;gap:10px;align-items:baseline;flex-wrap:wrap;font-size:13px}.bb-tname b{margin-right:auto}
+.bb-extra{padding-top:10px;border-top:1px dashed var(--line)}
+/* each column scrolls on its own (Justin, 2026-12-17): the page list, the page's form and the preview */
+@media (min-width:1001px){
+  .bb-form,.bb-prev{position:sticky;top:calc(var(--topbar,0px) + 12px);align-self:start;max-height:calc(100vh - var(--topbar,0px) - 24px);max-height:calc(100dvh - var(--topbar,0px) - 24px);
+    overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin}
+  .bb-form{padding-right:6px;align-content:start}
+  .bb-list{max-height:none}
+}`;
   document.head.appendChild(css);
 
   window.LodgeNetBlueBook={mount,_test:{SIZES,sizeOf,setSize,parseRule,ruleDays,bumpYear,nextYear,monthItems,draw,syncDistrict,officersOf,syncSponsors,properSeats}};
