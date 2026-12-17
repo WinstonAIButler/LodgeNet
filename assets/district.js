@@ -77,7 +77,7 @@
   /* the Blue Book (assets/bluebook.js) listens so its pages follow what's typed here */
   function changedSoon(){clearTimeout(changedSoon.t);changedSoon.t=setTimeout(()=>document.dispatchEvent(new CustomEvent("lodgenet:district")),250)}
   function saveSoon(){clearTimeout(saveSoon.t);saveSoon.t=setTimeout(()=>{const a=A();if(a.save)a.save()},500)}
-  const offOpen={};let offYear=YEAR;
+  const offOpen={};
 
   /* ---------- the open officer form (officer-form.html, api/officer-form.js) ----------
      One link for the lodge: whoever has it picks a lodge or body, fills in the year's officers and sends them. They're saved
@@ -101,7 +101,7 @@
   const shareBtns=(y,url,b)=>`<a class="btn line sm" href="sms:?&body=${encodeURIComponent(askText(y,url,b))}">Text it</a>
     <a class="btn line sm" href="mailto:?subject=${encodeURIComponent(y+" officers"+(b?" for "+b.name:"")+" for the Blue Book")}&body=${encodeURIComponent(askText(y,url,b))}">Email it</a>`;
   const copy=(txt,btn,lab)=>(navigator.clipboard?navigator.clipboard.writeText(txt):Promise.reject()).then(()=>{btn.textContent="Copied";setTimeout(()=>btn.textContent=lab,1500)},()=>prompt("Copy this link:",txt));
-  function formBox(b){
+  function formBox(b,offYear){
     if(!canEdit())return "";
     const s=sentFor(b,offYear),url=cloud()&&formUrl(offYear,b);
     const last=s?`<p class="hint" style="margin:0">Sent in by ${esc(s.by)} on ${esc(when(s.at))} with the officer form.</p>`:"";
@@ -127,12 +127,14 @@
   window.addEventListener("focus",async()=>{const c=cloud();if(!c||Date.now()-pulled<20000)return;pulled=Date.now();
     try{const {data}=await c.sb.from("lodges").select("data").eq("id",c.lodgeId).single();if(data)adopt(data.data)}catch(e){}});
 
-  function offPanel(d,b,i){
+  /* both years side by side (Justin, 2026-12-17): this year's officers on the left, next year's on the right */
+  function offPanel(d,b){
+    return `<div class="dist-yrs">${YEARS.map(y=>`<section class="dist-yrcol" data-y="${y}" aria-label="${y} officers">${yearPane(d,b,y)}</section>`).join("")}</div>`;
+  }
+  function yearPane(d,b,offYear){
     const r=roster(key,b,offYear),ed=canEdit(),prev=roster(key,b,offYear-1);
     const rows=r||[];
-    return `<div class="dist-off-h">
-        <div class="dist-yr" role="group" aria-label="Officers for">${YEARS.map(y=>`<button type="button" data-yr="${y}" aria-pressed="${y===offYear}">${y}${y===YEAR?" · current":" · next year"}</button>`).join("")}</div>
-      </div>
+    return `<h5 class="dist-yrh">${offYear} officers <span class="hint">${offYear===YEAR?"current":"next year"}</span></h5>
       ${rows.length?`<table class="dist-off-t"><thead><tr><th>Office</th><th>Name</th><th>Phone</th><th>Email</th>${ed?'<th><span class="sr">Remove</span></th>':""}</tr></thead><tbody>
         ${rows.map((x,j)=>ed?`<tr><td><input data-o="${j}" data-f="t" value="${esc(x.t)}" aria-label="Office"></td><td><input data-o="${j}" data-f="n" value="${esc(x.n)}" placeholder="Name" aria-label="${esc(x.t)} name"></td><td><input data-o="${j}" data-f="p" value="${esc(x.p)}" placeholder="Phone" inputmode="tel" aria-label="${esc(x.t)} phone"></td><td><input data-o="${j}" data-f="e" value="${esc(x.e||"")}" placeholder="Email" type="email" inputmode="email" aria-label="${esc(x.t)} email"></td><td><button type="button" class="link-btn" data-orm="${j}" aria-label="Remove ${esc(x.t)}">✕</button></td></tr>`
           :`<tr><td>${esc(x.t)}</td><td>${esc(x.n)||'<span class="hint">Not entered</span>'}</td><td>${x.p?`<a href="${telHref(x.p)}">${esc(x.p)}</a>`:""}</td><td>${x.e?`<a href="mailto:${esc(x.e)}">${esc(x.e)}</a>`:""}</td></tr>`).join("")}
@@ -140,11 +142,11 @@
       ${ed?`<div class="row-acts">
         ${rows.length?'<button type="button" class="btn line sm" data-oadd>Add an office</button>':'<button type="button" class="btn sm" data-ostart>Start with the usual offices</button>'}
         ${prev&&filled(prev).length?`<button type="button" class="btn line sm" data-ocopy>Copy ${offYear-1}'s list</button>`:""}
-      </div>`:""}${formBox(b)}`;
+      </div>`:""}${formBox(b,offYear)}`;
   }
-  function wireOff(el,d,b,i){
-    const draw=()=>{el.innerHTML=offPanel(d,b,i);wireOff(el,d,b,i);const s=el.closest(".dist-card").querySelector(".dist-offsum");if(s)s.innerHTML=offSum(b)};
-    el.querySelectorAll("[data-yr]").forEach(x=>x.addEventListener("click",()=>{offYear=+x.dataset.yr;draw()}));
+  function wireOff(el,d,b){el.querySelectorAll(".dist-yrcol").forEach(c=>wireYear(c,d,b,+c.dataset.y))}
+  function wireYear(el,d,b,offYear){
+    const draw=()=>{el.innerHTML=yearPane(d,b,offYear);wireYear(el,d,b,offYear);const s=el.closest(".dist-card").querySelector(".dist-offsum");if(s)s.innerHTML=offSum(b)};
     const r=()=>roster(key,b,offYear)||[];
     el.querySelectorAll("[data-o]").forEach(inp=>inp.addEventListener("input",()=>{const rr=r();rr[+inp.dataset.o][inp.dataset.f]=inp.value;setRoster(key,b,offYear,rr);
       const s=el.closest(".dist-card").querySelector(".dist-offsum");if(s)s.innerHTML=offSum(b)}));
@@ -318,7 +320,7 @@
     el.querySelectorAll("[data-show]").forEach(btn=>btn.addEventListener("click",()=>{
       const b=all[+btn.dataset.show],m=pins[b.hall];if(!m||!map)return;
       map.setView(m.getLatLng(),14);m.openPopup();
-      $("#dist-map").scrollIntoView({behavior:"smooth",block:"nearest"})}));
+      $("#dist-map").scrollIntoView({behavior:"smooth",block:"center"})}));
     drawPins(d,L);
   }
 

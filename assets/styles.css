@@ -1176,9 +1176,10 @@ body.bx-dragging #bld-canvas .bx-txt,body.bx-dragging #bld-canvas iframe{pointer
 .dist-chips button b{font-family:var(--mono);font-weight:500;font-size:11px;color:var(--muted)}
 .dist-chips button[aria-pressed="true"]{border-color:var(--fg);background:var(--sunk)}
 .dist-bar input[type=search]{flex:1 1 220px;max-width:320px;padding:8px 10px;border:1px solid var(--line);background:var(--surface);color:var(--fg);font-size:14px}
-.dist-wrap{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:20px;align-items:start}
-.dist-map-box{position:sticky;top:calc(var(--top-h,110px) + 16px);border:1px solid var(--line)}
-#dist-map{height:min(calc(100vh - var(--top-h,110px) - 40px),640px);background:var(--sunk)}
+/* map on top, then every lodge and body the full width of the page (Justin, 2026-12-17) */
+.dist-wrap{display:grid;grid-template-columns:minmax(0,1fr);gap:20px;align-items:start}
+.dist-map-box{border:1px solid var(--line)}
+#dist-map{height:min(46vh,460px);min-height:320px;background:var(--sunk)}
 .dist-list{display:grid;gap:12px;min-width:0}
 .dist-card{border-left:3px solid var(--kc)}
 .dist-card h4{font-size:16px}
@@ -1191,7 +1192,12 @@ body.bx-dragging #bld-canvas .bx-txt,body.bx-dragging #bld-canvas iframe{pointer
 .dist-pop{list-style:none;margin:8px 0;padding:0;display:grid;gap:6px;max-height:220px;overflow:auto}
 .dist-pop li{padding-left:14px;position:relative}
 .dist-pop i{position:absolute;left:0;top:5px;width:8px;height:8px}
-@media (max-width:900px){.dist-wrap{grid-template-columns:1fr}.dist-map-box{position:static}#dist-map{height:360px}.dist-bar input[type=search]{max-width:none}}
+@media (max-width:900px){#dist-map{height:360px}.dist-bar input[type=search]{max-width:none}}
+.dist-yrs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:24px;align-items:start}
+.dist-yrcol{display:grid;gap:10px;align-content:start;min-width:0}
+.dist-yrcol+.dist-yrcol{border-left:1px solid var(--line);padding-left:24px}
+.dist-yrh{margin:0;font-size:14px;display:flex;gap:8px;align-items:baseline}
+@media (max-width:1100px){.dist-yrs{grid-template-columns:1fr}.dist-yrcol+.dist-yrcol{border-left:0;padding-left:0;border-top:1px solid var(--line);padding-top:12px}}
 .dist-offsum{display:flex;gap:14px;flex-wrap:wrap}
 .dist-off{display:grid;gap:10px;border-top:1px solid var(--line);padding-top:10px}
 .dist-yr{display:inline-flex;border:1px solid var(--line)}
