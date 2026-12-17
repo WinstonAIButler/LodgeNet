@@ -251,6 +251,55 @@
   }
   let drawTimer=0;
   function drawSoon(){clearTimeout(drawTimer);drawTimer=setTimeout(()=>{if(!$("#bld-canvas").contains(document.activeElement))draw()},140)}
+  /* ---------- match a branding guide (Justin, 2026-12-17) ----------
+     The officer uploads the guide (PDF or pictures); its pages become pictures here, api/brand-guide.js has Claude read them,
+     and the site takes the guide's colors, font style, buttons and header in one step that Undo takes back.
+     The logo Claude finds is cut out of its page and offered, never put in without asking. */
+  let brand={busy:false,msg:"",res:null,logo:""};
+  const brandBox=()=>{const r=brand.res;
+    return `<div class="bld-brand"><h3 class="bld-h">Match a branding guide</h3>
+      <p class="hint" style="margin:-4px 0 8px">Upload the organization's branding guide (PDF or pictures, up to 6 pages are read) and the site takes its colors, fonts and style.</p>
+      <span class="row-acts"><button type="button" class="btn sm" data-brand${brand.busy||!CLOUD||!CLOUD.canEdit?" disabled":""}>${brand.busy?"Reading the guide…":r?"Upload another guide":"Upload a branding guide"}</button></span>
+      ${!CLOUD?'<p class="hint">Sign in to the lodge account to use this.</p>':""}
+      ${brand.msg?`<p class="hint${brand.err?" bad":""}" role="status">${esc(brand.msg)}</p>`:""}
+      ${r?`<div class="bld-brand-sw">${(r.colors.length?r.colors:[{hex:r.color,name:"Main"}]).map(c=>`<span title="${esc(c.name)} ${esc(c.hex)}"><i style="background:${esc(c.hex)}"></i>${esc(c.name||c.hex)}</span>`).join("")}</div>
+        ${r.fonts_named.length?`<p class="hint">Guide fonts: ${esc(r.fonts_named.join(", "))} → site font: ${esc((L.FONTS[r.font]||{}).name||"unchanged")}</p>`:""}`:""}
+      ${brand.logo?`<div class="bld-logo"><img src="${esc(brand.logo)}" alt="Logo found in the guide"><span class="row-acts"><button type="button" class="btn line sm" data-brandlogo>Use this logo</button></span></div>`:""}</div>`};
+  const loadJs=src=>new Promise((ok,no)=>{if(document.querySelector(`script[src="${src}"]`))return ok();const sc=document.createElement("script");sc.src=src;sc.onload=ok;sc.onerror=no;document.head.appendChild(sc)});
+  const imgEl=u=>new Promise((ok,no)=>{const i=new Image();i.onload=()=>ok(i);i.onerror=no;i.src=u});
+  /* each page of the guide as a canvas about 1100 px wide */
+  async function guidePages(files){
+    const out=[];
+    for(const f of files){if(out.length>=6)break;
+      if(/pdf/i.test(f.type)||/\.pdf$/i.test(f.name)){
+        await loadJs("/assets/vendor/pdf.min.js");const P=window.pdfjsLib;P.GlobalWorkerOptions.workerSrc="/assets/vendor/pdf.worker.min.js";
+        const doc=await P.getDocument({data:new Uint8Array(await f.arrayBuffer())}).promise;
+        for(let n=1;n<=doc.numPages&&out.length<6;n++){const pg=await doc.getPage(n),v0=pg.getViewport({scale:1}),v=pg.getViewport({scale:1100/v0.width});
+          const c=document.createElement("canvas");c.width=Math.round(v.width);c.height=Math.round(v.height);const x=c.getContext("2d");x.fillStyle="#fff";x.fillRect(0,0,c.width,c.height);
+          await pg.render({canvasContext:x,viewport:v}).promise;out.push(c)}}
+      else if(/^image\//.test(f.type)){const im=await imgEl(await A.fileUrl(f)),k=Math.min(1,1400/Math.max(im.width,im.height));
+        const c=document.createElement("canvas");c.width=Math.round(im.width*k);c.height=Math.round(im.height*k);const x=c.getContext("2d");x.fillStyle="#fff";x.fillRect(0,0,c.width,c.height);x.drawImage(im,0,0,c.width,c.height);out.push(c)}}
+    return out}
+  async function matchGuide(){
+    const files=await new Promise(ok=>{const i=document.createElement("input");i.type="file";i.accept="application/pdf,.pdf,image/*";i.multiple=true;
+      i.addEventListener("change",()=>ok([...i.files]));i.click()});
+    if(!files.length)return;
+    brand={busy:true,msg:"Reading the guide… this takes about a minute.",res:null,logo:""};drawDesign();
+    try{
+      const pages=await guidePages(files);if(!pages.length)throw new Error("That file isn't a PDF or a picture LodgeNet can read.");
+      const s2=await window.LodgeNetAuth.session();
+      const r=await fetch("/api/brand-guide",{method:"POST",headers:{"Content-Type":"application/json",Authorization:"Bearer "+(s2&&s2.access_token)},
+        body:JSON.stringify({lodge_id:CLOUD.lodgeId,pages:pages.map(c=>c.toDataURL("image/jpeg",.72))})});
+      const d=await r.json().catch(()=>({}));if(!r.ok)throw new Error(d.error||"Couldn't read that guide.");
+      change(()=>{if(d.color)A.setColor(d.color);if(d.heading)layout.theme.hc=d.heading;if(d.text)layout.theme.tc=d.text;
+        if(d.font&&L.FONTS[d.font])layout.theme.font=d.font;layout.theme.btn=d.btn;layout.theme.header=d.header},{draw:false});
+      let logo="";const b=d.logo,c=b&&pages[b.page-1];
+      if(c){const W=c.width,H=c.height,cx=document.createElement("canvas");cx.width=Math.max(1,Math.round(b.w*W));cx.height=Math.max(1,Math.round(b.h*H));
+        cx.getContext("2d").drawImage(c,Math.round(b.x*W),Math.round(b.y*H),cx.width,cx.height,0,0,cx.width,cx.height);
+        try{logo=await A.shrinkPic(cx.toDataURL("image/png"),"logo")}catch(err){}}
+      brand={busy:false,res:d,logo,msg:(d.summary?d.summary+" ":"")+"The site now matches the guide. Undo takes it back."}}
+    catch(err){brand={busy:false,err:true,res:null,logo:"",msg:err.message||"Couldn't read that guide."}}
+    drawAll()}
   function drawAll(){draw();drawPagePick();drawPanel();drawTools();drawOverview()}
 
   /* ---------- reading and writing a section's fields: "heading", "button.label", "items.1.title" ---------- */
@@ -558,7 +607,7 @@
     $("#bld-color").value=/^#[0-9a-f]{6}$/i.test(A.siteColor||"")?A.siteColor:"#1c3a75";
     const tcol=(k,label,dflt)=>`<div class="field bld-colrow"><label for="th-${k}">${label}</label><span class="row-acts"><input type="color" id="th-${k}" data-thcolor="${k}" value="${esc(L.okColor(th[k])||dflt)}">
       <span class="hint">${L.okColor(th[k])?esc(th[k]):"Default"}</span>${L.okColor(th[k])?`<button type="button" class="link-btn" data-threset="${k}">Reset</button>`:""}</span></div>`;
-    $("#bld-design").innerHTML=`<h3 class="bld-h">Text colors</h3><p class="hint" style="margin:-4px 0 8px">For the whole site, on white and cream sections. To color one section, click it and use Text style.</p>
+    $("#bld-design").innerHTML=`${brandBox()}<h3 class="bld-h">Text colors</h3><p class="hint" style="margin:-4px 0 8px">For the whole site, on white and cream sections. To color one section, click it and use Text style.</p>
       ${tcol("hc","Headings",/^#[0-9a-f]{6}$/i.test(A.siteColor||"")?A.siteColor:"#1c3a75")}${tcol("tc","Paragraphs","#2a2a2a")}
       <h3 class="bld-h">Fonts</h3><p class="hint" style="margin:-4px 0 8px">Headings and text for the whole site. A section can pick its own under Text style.</p><div class="bld-opts">${Object.entries(L.FONTS).map(([k,f])=>opt("font",k,f.name,`<b style="font-family:${esc(f.head)}">Aa</b>`)).join("")}</div>
       <h3 class="bld-h">Buttons</h3><div class="bld-opts bld-opts-2">${opt("btn","rounded","Rounded",'<i class="bld-btn-demo"></i>')}${opt("btn","square","Square",'<i class="bld-btn-demo sq"></i>')}</div>
@@ -575,6 +624,8 @@
     if(b.dataset.theme){const k=b.dataset.theme,v=b.dataset.v;change(()=>{layout.theme[k]=v});return}
     if(b.dataset.threset){const k=b.dataset.threset;change(()=>{delete layout.theme[k]});return}
     if("logo" in b.dataset){const f=await pickFiles(false);if(!f.length)return;try{A.pics.logo=await A.shrinkPic(await A.fileUrl(f[0]),"logo")}catch(err){return alert("That file isn't a picture LodgeNet can read.")}drawAll();if(A.orgLogo)A.orgLogo();A.save();return}
+    if("brand" in b.dataset){matchGuide();return}
+    if("brandlogo" in b.dataset&&brand.logo){A.pics.logo=brand.logo;brand.logo="";drawAll();if(A.orgLogo)A.orgLogo();A.save();return}
     if("unlogo" in b.dataset){A.pics.logo="";drawAll();if(A.orgLogo)A.orgLogo();A.save()}
   });
   $("#bld-color").addEventListener("input",e=>A.setColor(e.target.value));
