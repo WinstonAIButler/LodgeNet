@@ -90,8 +90,8 @@ ${ribbonCSS(b)}
 .nl-hd{display:flex;align-items:center;justify-content:space-between;padding-bottom:8px;border-bottom:2px solid ${b.dark}}
 .nl-hd b{font:700 19px Oswald,'Arial Narrow',sans-serif;letter-spacing:.08em;text-transform:uppercase}.nl-hd img{width:54px;height:54px;object-fit:contain}
 .nl-hd span{font:600 12px Oswald,'Arial Narrow',sans-serif;letter-spacing:.18em;text-transform:uppercase;color:#3C5A78}
-.nl-g{display:grid;grid-template-columns:1fr 1fr;gap:16px 28px;margin-top:18px;align-items:start}
-.nl-full{grid-column:1/-1}.nl-pair{display:grid;grid-template-columns:1fr 1fr;gap:30px;align-items:start}
+.nl-g{display:flex;flex-wrap:wrap;gap:16px 28px;margin-top:18px;align-items:flex-start}
+.nl-g>*{width:calc(50% - 14px);min-width:0}.nl-g>.nl-full{width:100%}.nl-pair{display:grid;grid-template-columns:1fr 1fr;gap:30px;align-items:start}
 .nl-h{font:700 20px/1.15 Oswald,'Arial Narrow',sans-serif;letter-spacing:.04em;text-transform:uppercase;margin:0 0 4px;color:${b.dark}}
 .nl-r{height:3px;width:46px;background:${b.accent};margin:0 0 10px}
 .nl-b p{margin:0 0 7px}.nl-b a{color:#2E7BA6}
@@ -156,7 +156,10 @@ ${ribbonCSS(b)}
     return P.map((secs,n)=>`<div class="nl-pg">${n===0?`<div class="nl-top"><span>${when}</span><span class="c">${esc(b.name)}</span><span class="r">${no}</span></div>
       ${ribbonHTML(I,b,logo)}`
       :`<div class="nl-hd"><b>${esc(b.name)}</b><span>${[when,no].filter(Boolean).join(" · ")}</span><img src="${esc(logo)}" alt=""></div>`}
-      <div class="nl-g">${secs.map(x=>{const h=section(x,b,I);return o.edit?h.replace(/^(<\w+)/,`$1 data-nid="${esc(x.id)}"`):h}).join("")}</div>
+      <div class="nl-g">${secs.map(x=>{const h=section(x,b,I),sw=num(x.sw,20,100,0),st=sw?` style="width:calc(${sw}% - ${(28*(1-sw/100)).toFixed(2)}px)"`:"";
+        /* a section that already has a style (a picture's figure) gets the width added to it, not a second style */
+        const tag=(h.match(/^<[^>]*>/)||[""])[0];if(sw&&/ style="/.test(tag))return (o.edit?h.replace(/^(<\w+)/,`$1 data-nid="${esc(x.id)}"`):h).replace(/ style="/,` style="width:calc(${sw}% - ${(28*(1-sw/100)).toFixed(2)}px);`);
+        return h.replace(/^(<\w+)/,`$1${o.edit?` data-nid="${esc(x.id)}"`:""}${st}`)}).join("")}</div>
       <div class="nl-foot"><span>${esc(b.name)}</span><span>${esc(I.title||"Newsletter")}${when?" · "+when:""}</span><span>${n+1}${P.length>1?" of "+P.length:""}</span></div><div class="nl-bar"></div></div>`).join("");
   }
 
@@ -396,6 +399,7 @@ ${ribbonCSS(b)}
         const pf=li.querySelector("[data-pic]");if(pf)pf.addEventListener("change",async()=>{const f=pf.files[0];if(!f)return;msg("Adding the picture…");
           try{x.pic=await shrink(f,x.k==="brother"?700:PIC_W);changed();editor();msg("")}catch(e){msg(e.message)}});
         const rp=li.querySelector("[data-unpic]");if(rp)rp.addEventListener("click",()=>{delete x.pic;changed();editor()});
+        const swr=li.querySelector("[data-swreset]");if(swr)swr.addEventListener("click",()=>{delete x.sw;changed();editor()});
         const del=li.querySelector("[data-delsec]");if(del)del.addEventListener("click",()=>{if(!confirm(`Remove "${x.h||KN[x.k]}" from this issue?`))return;I.blocks.splice(i,1);changed();editor()});
       });
       E.querySelectorAll("[data-add]").forEach(btn=>btn.addEventListener("click",()=>{const x=blank(btn.dataset.add);I.blocks.push(x);s.open=x.id;changed();editor()}));
@@ -424,6 +428,9 @@ ${ribbonCSS(b)}
           <div class="field"><label>Layout</label>${sel("lay",[["grid","A month calendar"],["list","A list of dates"]])}</div>`+f("body","Note under it (optional)",x.body,"area")
           +'<p class="hint">Filled in from the Event Calendar tab each time the issue is shown or printed, so it stays up to date.</p>'}
       if(x.k==="photo")body=P+H+f("cap","Caption",x.cap)+`<label class="check"><input type="checkbox" data-f="wide"${x.wide?" checked":""}> Full width</label>`;
+      const defW=x.k==="cal"||x.k==="dates"||(x.k==="story"&&x.pic)||x.wide?100:50,sw=num(x.sw,20,100,0)||defW;
+      body+=`<div class="field nl-rng"><label>Section width <output data-u="%">${sw}%</output>${x.sw?' <button type="button" class="link-btn" data-swreset>Back to the usual width</button>':""}</label><input type="range" data-f="sw" min="20" max="100" step="1" value="${sw}">
+        <p class="hint" style="margin:2px 0 0">Or drag the section's right edge on the page. Sections side by side share a row when their widths add up to 100%.</p></div>`;
       return `<div class="nl-sf">${body}<label class="check"><input type="checkbox" data-f="pb"${x.pb?" checked":""}${i?"":" disabled"}> Start a new page with this section</label>
         <p class="hint">Blank line = new paragraph. **Two stars** for bold, *one* for italic. Web addresses become links.</p>
         <button type="button" class="link-btn" data-delsec>Remove this section</button></div>`;
@@ -456,6 +463,16 @@ ${ribbonCSS(b)}
     /* on the pages: click a section to open it, drag it onto another section to move it there */
     function dragOnPage(V,I){
       V.querySelectorAll(".nl-sec[data-nid]").forEach(el=>{el.classList.add("nl-dragme");el.title="Drag to move this section. Click to edit it.";
+        const hd=document.createElement("i");hd.className="nl-rs";hd.title="Drag to make this section wider or narrower";el.appendChild(hd);
+        hd.addEventListener("pointerdown",e=>{if(e.button)return;e.preventDefault();e.stopPropagation();hd.setPointerCapture(e.pointerId);
+          const x=I.blocks.find(b=>b.id===el.dataset.nid),g=el.parentNode,G=g.offsetWidth,k=el.getBoundingClientRect().width/el.offsetWidth||1,w0=el.offsetWidth,x0=e.clientX;let pct=null;
+          const out=document.createElement("b");out.className="nl-rsv";el.appendChild(out);
+          const mv=ev=>{const w=Math.max(G*.18,Math.min(G,w0+(ev.clientX-x0)/k));pct=Math.round((w+28)/(G+28)*100);
+            if(Math.abs(pct-50)<=2)pct=50;if(Math.abs(pct-100)<=2)pct=100;if(Math.abs(pct-33)<=2)pct=33;
+            el.style.width=`calc(${pct}% - ${(28*(1-pct/100)).toFixed(2)}px)`;out.textContent=pct+"%"};
+          const up=()=>{hd.removeEventListener("pointermove",mv);hd.removeEventListener("pointerup",up);hd.removeEventListener("pointercancel",up);out.remove();
+            if(pct!=null&&x){x.sw=pct;changed();editor()}};
+          hd.addEventListener("pointermove",mv);hd.addEventListener("pointerup",up);hd.addEventListener("pointercancel",up)});
         el.addEventListener("pointerdown",e=>{if(e.button||e.target.closest("a"))return;e.preventDefault();
           const id=el.dataset.nid,x0=e.clientX,y0=e.clientY;let on=false,tgt=null,after=false;
           const clear=()=>V.querySelectorAll(".nl-dropb,.nl-dropa,.nl-lift").forEach(z=>z.classList.remove("nl-dropb","nl-dropa","nl-lift"));
@@ -501,6 +518,11 @@ ${ribbonCSS(b)}
 .nl-sb{display:flex;gap:4px}
 .nl-grip{cursor:grab;color:var(--muted,#5b6b7c);font-size:16px;line-height:1;padding:4px 2px;user-select:none}.nl-grip:active{cursor:grabbing}
 .nl-si.nl-lift{opacity:.45}.nl-si.nl-dropb{box-shadow:0 -3px 0 var(--nl-main)}.nl-si.nl-dropa{box-shadow:0 3px 0 var(--nl-main)}
+.nl-prev .nl-dragme{position:relative}
+.nl-rs{position:absolute;top:0;bottom:0;right:-16px;width:12px;cursor:ew-resize;display:none;z-index:2}
+.nl-rs::after{content:"";position:absolute;top:50%;left:4px;width:5px;height:34px;margin-top:-17px;border-radius:3px;background:var(--nl-main)}
+.nl-prev .nl-dragme:hover>.nl-rs{display:block}
+.nl-rsv{position:absolute;top:-22px;right:-8px;background:var(--nl-main);color:#fff;font:600 13px system-ui,sans-serif;padding:2px 6px;border-radius:4px;z-index:3}
 .nl-prev .nl-dragme{cursor:grab;outline:1px dashed transparent;outline-offset:4px;transition:outline-color .1s}
 .nl-prev .nl-dragme:hover{outline-color:color-mix(in srgb,var(--nl-main) 55%,transparent)}
 .nl-prev .nl-lift{opacity:.45;cursor:grabbing}

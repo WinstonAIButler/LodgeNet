@@ -168,11 +168,11 @@
   /* each page's sections: [key, name, which style controls it takes (f font, b bold, i italic, s size, a align)] */
   /* l = line spacing (Justin, 2026-12-17: every section has its own font, size and spacing) */
   /* w = the text box's width, dragged by its edges on the page or picked in its style area (Justin, 2026-12-17) */
-  const SECS={cover:[["title","Title lines","fbialw"],["edition","Edition","fbisaw"],["picture","Picture",""]],
+  const SECS={cover:[["title","Title lines","fbialw"],["edition","Edition","fbisaw"],["picture","Picture","d"]],
     text:[["header","Heading","fbisalw"],["body","Text","fbisalw"]],
-    body:[["header","Name","fbisal"],["info","Location and meetings","fsl"],["officers","Officers","fsl"],["notes","Note at the bottom","fbisalw"],["emblem","Emblem",""]],
-    sponsors:[["header","Heading","fbisalw"],["body","Thank-you line","fbisalw"],["table","Table","fsl"]],
-    duties:[["header","Heading","fbisalw"],["table","Table","fsl"]]};
+    body:[["header","Name","fbisalw"],["info","Location and meetings","fslw"],["officers","Officers","fslw"],["notes","Note at the bottom","fbisalw"],["emblem","Emblem","d"]],
+    sponsors:[["header","Heading","fbisalw"],["body","Thank-you line","fbisalw"],["table","Table","fslw"]],
+    duties:[["header","Heading","fbisalw"],["table","Table","fslw"]]};
   /* any page can carry one more block of text of its own (p.extra), placed and styled like the rest */
   const EXTRA_SEC=["extra","Added text","fbisalw"];
   const secsOf=p=>(SECS[p.k]||[]).concat(String(p.extra||"").trim()?[EXTRA_SEC]:[]);
@@ -189,8 +189,9 @@
   const lhOf=(p,k,def)=>{const v=+stOf(p,k).l;return v?v*1.15:def};
   /* a text box's width in points: saved as a share of the width between the margins (1 = margin to margin), so it
      follows the book's page size; it can run past the margins up to near the page's edge */
-  const WMIN=.2,wMax=()=>(PW-12)/(PW-2*M);
-  const wOf=(p,k)=>{const f=+stOf(p,k).w;return f?Math.max(WMIN,Math.min(wMax(),f))*(PW-2*M):PW-2*M};
+  const WMIN=.1,wMax=()=>(PW-12)/(PW-2*M);
+  /* def: the section's own width when none is set (a picture's, the emblem's) */
+  const wOf=(p,k,def)=>{const f=+stOf(p,k).w;return f?Math.max(WMIN,Math.min(wMax(),f))*(PW-2*M):def!=null?def:PW-2*M};
   /* draw one section moved by its own offset, and note the box it covers so it can be dragged on the preview */
   function sec(doc,p,k,fn,frame){
     const o=stOf(p,k),dx=+o.dx||0,dy=+o.dy||0,bx=[1e9,1e9,-1e9,-1e9];
@@ -217,7 +218,7 @@
       let y=Math.max(M+30,(PH-h)/2);const a=alignOf(p,"title","center"),tl=lhOf(p,"title",1.3),TW=wOf(p,"title");
       sec(doc,p,"title",()=>lines.forEach((l,i)=>{font(doc,p,"title","times",i===0||sizes[i]>14,false);doc.setFontSize(sizes[i]);
         doc.splitTextToSize(pdfText(l),TW).forEach(x=>{doc.text(x,ax(a,M,M+TW),y+sizes[i],{align:a});y+=sizes[i]*tl})}),[M,TW]);
-      if(p.src){sec(doc,p,"picture",()=>image(doc,p.src,M+30,y+10,PW-2*M-60,130));y+=150}
+      if(p.src){const d0=PW-2*M-60,pw=wOf(p,"picture",d0),ph=130*pw/d0;sec(doc,p,"picture",()=>image(doc,p.src,(PW-pw)/2,y+10,pw,ph));y+=ph+20}
       if(ed){const EW=wOf(p,"edition");sec(doc,p,"edition",()=>{const a2=alignOf(p,"edition","center");font(doc,p,"edition","times",true,false);doc.setFontSize(sizeOf2(p,"edition")||16);doc.text(ed,ax(a2,M,M+EW),y+24,{align:a2})},[M,EW])}
     },
     picture(doc,p){
@@ -236,17 +237,18 @@
     },
     body(doc,p,B){
       doc.setTextColor(26,26,26);
-      const emb=p.src?64:0,TW=PW-2*M-(emb?emb+6:0);
+      const emb=p.src?Math.round(wOf(p,"emblem",64)):0,TW=stOf(p,"header").w?wOf(p,"header"):PW-2*M-(emb?emb+6:0);
       let y=M+2;
-      if(p.src)sec(doc,p,"emblem",()=>image(doc,p.src,PW-M-emb,M,emb,emb));
+      if(p.src)sec(doc,p,"emblem",()=>image(doc,p.src,PW-M-emb,M,emb,emb),[PW-M-emb,emb]);
       sec(doc,p,"header",()=>{const z=sizeOf2(p,"header"),a=alignOf(p,"header","center");font(doc,p,"header","times",true,false);
         const hl=lhOf(p,"header",1.12),tt=fit(doc,pdfText(p.title||"Lodge or body"),TW,z?PH:92,z||24,z||13,hl);
         /* centred on the page itself; a long line slides left only as far as it must to clear the emblem */
-        tt.L.forEach(l=>{if(a==="center"&&emb){const w=doc.getTextWidth(l),R=PW-M-emb-6;doc.text(l,Math.max(M+w/2,Math.min(PW/2,R-w/2)),y+tt.s,{align:"center"})}
-          else doc.text(l,ax(a,M,PW-M-(emb?emb+6:0)),y+tt.s,{align:a});y+=tt.s*hl})});
+        const own=!!stOf(p,"header").w;
+        tt.L.forEach(l=>{if(a==="center"&&emb&&!own){const w=doc.getTextWidth(l),R=PW-M-emb-6;doc.text(l,Math.max(M+w/2,Math.min(PW/2,R-w/2)),y+tt.s,{align:"center"})}
+          else doc.text(l,own?ax(a,M,M+TW):ax(a,M,PW-M-(emb?emb+6:0)),y+tt.s,{align:a});y+=tt.s*hl})},[M,TW]);
       y=Math.max(y+6,emb?M+emb+4:0);
       /* two columns: location and correspondence | stated communications */
-      const CW=(PW-2*M)/2-4,X2=M+CW+8;
+      const IW=wOf(p,"info"),CW=IW/2-4,X2=M+CW+8;
       const IF=famOf(p,"info"),IZ=sizeOf2(p,"info"),IL=lhOf(p,"info",1.18);
       const col=(x,y0,head,text,sz)=>{let yy=y0;sz=IZ||sz||10.5;const hz=IZ?IZ*1.1:11.5;
         if(head){doc.setFont(IF,"bold");doc.setFontSize(hz);doc.splitTextToSize(head,CW).forEach(l=>{doc.text(l,x,yy+hz);yy+=hz*IL/1.18*1.13})}
@@ -263,14 +265,15 @@
       /* the QR code to the body's own website (QR codes tab → On its Blue Book page) */
       const qu=p.qr?webOf(p):"";
       if(qu){const Q=Math.round(Math.min(66,Math.max(46,PW*.17)));const y0=yr2+2;
-        if(qrPdf(doc,qu,X2,y0,Q)){doc.setFont(IF,"normal");doc.setFontSize(7);doc.text("Scan for our website",X2+Q+6,y0+Q/2+2.5);yr2=y0+Q+4}}});
+        if(qrPdf(doc,qu,X2,y0,Q)){doc.setFont(IF,"normal");doc.setFontSize(7);doc.text("Scan for our website",X2+Q+6,y0+Q/2+2.5);yr2=y0+Q+4}}},[M,IW]);
       y=Math.max(yl,yr2)+2;
       const offs=officersOf(p,B).filter(o=>o&&(o.t||o.n||o.p));
       const OF=famOf(p,"officers"),nk=stOf(p,"notes");
       const notes=pdfText(yr(B,p.notes||"")),noteH=notes&&!(+nk.dx||+nk.dy)?Math.min(80,doc.splitTextToSize(notes,PW-2*M).length*11+6):0;
+      const OW=wOf(p,"officers"),OR=M+OW;
       sec(doc,p,"officers",()=>{
-      doc.setLineWidth(1.6);doc.line(M-6,y,PW-M+6,y);y+=4;
-      doc.setFont(OF,"bold");doc.setFontSize(12.5);doc.text("Officers for "+B.year,PW/2,y+13,{align:"center"});y+=22;
+      doc.setLineWidth(1.6);doc.line(M-6,y,OR+6,y);y+=4;
+      doc.setFont(OF,"bold");doc.setFontSize(12.5);doc.text("Officers for "+B.year,M+OW/2,y+13,{align:"center"});y+=22;
       const OZ=sizeOf2(p,"officers"),OL=+stOf(p,"officers").l,room=PH-30-noteH-y;
       let step=offs.length?Math.max(10,Math.min(26,room/offs.length)):0;const sz=OZ||Math.min(10.5,Math.max(6.5,step*.62));
       if(OL)step=sz*OL*1.15*1.35;else if(OZ)step=Math.max(step,sz*1.3);
@@ -280,10 +283,10 @@
         const ty=y+sz,rt=pdfText(o.t);
         if(doc.getTextWidth(rt)>RW)doc.setFontSize(Math.max(5.5,sz*RW/doc.getTextWidth(rt)));
         doc.text(rt,M+4,ty);doc.setFontSize(sz);
-        const ph=pdfText(o.p),nm=pdfText(o.n),room=PW-M-2-(ph?doc.getTextWidth(ph)+6:0)-NX;
+        const ph=pdfText(o.p),nm=pdfText(o.n),room=OR-2-(ph?doc.getTextWidth(ph)+6:0)-NX;
         if(doc.getTextWidth(nm)>room)doc.setFontSize(Math.max(6,sz*room/doc.getTextWidth(nm)));
         doc.text(nm,NX,ty);doc.setFontSize(sz);
-        if(ph)doc.text(ph,PW-M-2,ty,{align:"right"});
+        if(ph)doc.text(ph,OR-2,ty,{align:"right"});
         y+=step})});
       if(notes)sec(doc,p,"notes",()=>{const z=sizeOf2(p,"notes")||8.5,a=alignOf(p,"notes","left"),nl=lhOf(p,"notes",1.3),NW=wOf(p,"notes");font(doc,p,"notes","times",false,false);doc.setFontSize(z);
         doc.splitTextToSize(notes,NW).slice(0,Math.max(7,Math.round(60/z))).forEach(l=>{doc.text(l,ax(a,M,M+NW),y+z+.5,{align:a});y+=z*nl})},[M,wOf(p,"notes")]);
@@ -296,7 +299,7 @@
       if(p.body)sec(doc,p,"body",()=>{const z=sizeOf2(p,"body")||10,a=alignOf(p,"body","left");font(doc,p,"body","times",false,false);doc.setFontSize(z);
         doc.splitTextToSize(pdfText(yr(B,p.body)),SB).forEach(l=>{doc.text(l,ax(a,M,M+SB),y+z,{align:a});y+=z*lhOf(p,"body",1.15)});y+=6},[M,SB]);
       const rows=sponsorRows(B,nos),min=Math.max(rows.length,+p.rows||0);
-      const TZ=sizeOf2(p,"table")||10,x1=M,x2=PW-M-46,x3=PW-M,rh=TZ*1.5*(+stOf(p,"table").l||1);
+      const TZ=sizeOf2(p,"table")||10,x1=M,x3=M+wOf(p,"table"),x2=x3-46,rh=TZ*1.5*(+stOf(p,"table").l||1);
       const TF=famOf(p,"table");sec(doc,p,"table",()=>{
       doc.setFont(TF,"bold");doc.setFontSize(TZ*1.2);doc.text("Business",(x1+x2)/2,y+TZ*1.1,{align:"center"});doc.text("Page",(x2+x3)/2,y+TZ*1.1,{align:"center"});y+=TZ*1.5;
       doc.setLineWidth(.6);doc.setFont(TF,"normal");doc.setFontSize(TZ);
@@ -315,7 +318,7 @@
         [t.title,t.sub].filter(Boolean).forEach(x=>doc.splitTextToSize(pdfText(yr(B,x)),DW).forEach(l=>{doc.text(l,ax(a,M,M+DW),y+z,{align:a});y+=z*hl}));y+=10},[M,DW]);
       const TF=famOf(p,"table"),rows=t.rows||[],n=rows.length;
       sec(doc,p,"table",()=>{
-        const W=PW-2*M,LW=Math.round(W*.3),CW=(W-LW)/6,hh=30,room=PH-34-y-hh,TL=+stOf(p,"table").l;
+        const W=wOf(p,"table"),LW=Math.round(W*.3),CW=(W-LW)/6,hh=30,room=PH-34-y-hh,TL=+stOf(p,"table").l;
         const rh=Math.min(28,Math.max(11,room/Math.max(1,n)))*(TL||1),z=sizeOf2(p,"table")||Math.min(11,Math.max(6,rh*.55/(TL||1)));
         doc.setLineWidth(1.2);doc.rect(M,y,W,hh+rh*n);doc.setLineWidth(.5);
         doc.setFont(TF,"bold");doc.setFontSize(z);doc.text("Lodge",M+LW/2,y+hh/2+z*.35,{align:"center"});
@@ -915,7 +918,7 @@
       const blk=([k,name,can])=>{const o=stOf(p,k),has=c=>can.includes(c),a=o.a||defAOf(k),moved=+o.dx||+o.dy,eff=key=>o[key]!=null?o[key]:key==="b"&&defBOf(k);
         return `<div class="bb-tblk${s.act&&k===s.sec?" on":""}" data-k="${k}" role="group" aria-label="${esc(name)}">
           <div class="bb-tname"><b>${esc(name)}</b>${moved?'<button type="button" class="link-btn" data-tm>Put back in place</button>':""}${p.st&&p.st[k]?'<button type="button" class="link-btn" data-tr>Reset</button>':""}</div>
-          ${can?`<div class="bb-trow">
+          ${can&&can!=="d"?`<div class="bb-trow">
           ${has("f")?`<select data-tf aria-label="${esc(name)} font"><option value="">Font: as printed</option>${FONTS.map(([v,n])=>`<option value="${v}"${o.f===v?" selected":""}>${n}</option>`).join("")}</select>`:""}
           ${has("b")?`<button type="button" class="bb-tb bb-b" data-tb="b" aria-pressed="${!!eff("b")}" title="Bold" aria-label="${esc(name)} bold">B</button>`:""}
           ${has("i")?`<button type="button" class="bb-tb bb-i" data-tb="i" aria-pressed="${!!eff("i")}" title="Italic" aria-label="${esc(name)} italic">I</button>`:""}
@@ -924,7 +927,7 @@
           ${has("w")?`<select data-tw aria-label="${esc(name)} width"><option value="">Width: margin to margin</option>${(()=>{const W=[.5,.6,.7,.8,.9,wMax()],c=+o.w;
             return (c&&!W.some(v=>Math.abs(v-c)<.005)?[c]:[]).concat(W).sort((a,b)=>a-b).map(v=>`<option value="${v}"${c&&Math.abs(v-c)<.005?" selected":""}>Width ${v===wMax()?"edge to edge":Math.round(v*100)+"%"}</option>`).join("")})()}</select>`:""}
           ${has("a")?`<span class="bb-tsec" role="group" aria-label="${esc(name)} alignment">${[["left","Left","M3 4h14M3 8h9M3 12h14M3 16h9"],["center","Center","M3 4h14M6 8h8M3 12h14M6 16h8"],["right","Right","M3 4h14M8 8h9M3 12h14M8 16h9"]].map(([v,n,d])=>`<button type="button" class="bb-tb" data-ta="${v}" aria-pressed="${a===v}" title="Align ${n.toLowerCase()}" aria-label="Align ${n.toLowerCase()}"><svg width="18" height="18" viewBox="0 0 20 20" aria-hidden="true"><path d="${d}" stroke="currentColor" stroke-width="1.8" fill="none" stroke-linecap="round"/></svg></button>`).join("")}</span>`:""}
-          </div>`:'<p class="hint" style="margin:0">Drag it on the page to move it.</p>'}</div>`};
+          </div>`:""}${!can||can==="d"?`<p class="hint" style="margin:0">Drag it on the page to move it${can==="d"?"; drag its side edges to make it bigger or smaller":""}.</p>`:""}</div>`};
       T.innerHTML=`<p class="hint bb-th">Each section has its own style here. Drag any section on the page to move it; arrow keys nudge it (Shift for bigger steps).</p>${L.map(blk).join("")}`;
       const up=()=>{tools(p);changed(false)};
       T.querySelectorAll(".bb-tblk").forEach(el=>{const k=el.dataset.k,o=stOf(p,k),defA=defAOf(k),defB=defBOf(k),eff=key=>o[key]!=null?o[key]:key==="b"&&defB;
@@ -957,22 +960,29 @@
         d.setAttribute("aria-label",`${n}: drag to move, or use the arrow keys`);d.title=n;
         Object.assign(d.style,{left:(bx.x*k-3)+"px",top:(bx.y*k-3)+"px",width:(bx.w*k+6)+"px",height:(bx.h*k+6)+"px"});
         const can=(L.find(x=>x[0]===bx.k)||[])[2]||"";
-        d.innerHTML=`<span>${esc(n)}</span>${can.includes("w")?'<i class="bb-hw l" data-e="l" title="Drag to change the width"></i><i class="bb-hw r" data-e="r" title="Drag to change the width"></i>':""}`;ov.appendChild(d);
+        d.innerHTML=`<span>${esc(n)}</span>${/[wd]/.test(can)?'<i class="bb-hw l" data-e="l" title="Drag to change the width"></i><i class="bb-hw r" data-e="r" title="Drag to change the width"></i>':""}`;ov.appendChild(d);
         /* drag either side edge to make the box wider or narrower; the left edge moves the box so the right edge stays put */
         d.querySelectorAll(".bb-hw").forEach(h=>h.addEventListener("pointerdown",e=>{if(e.button)return;e.preventDefault();e.stopPropagation();
           s.act=true;s.sec=bx.k;marks(false);h.setPointerCapture(e.pointerId);
-          const x0=e.clientX,left=h.dataset.e==="l",w0=wOf(p,bx.k),T=PW-2*M;let mx=0;d.classList.add("drag");
+          const x0=e.clientX,left=h.dataset.e==="l",w0=stOf(p,bx.k).w||/w/.test(can)?wOf(p,bx.k):bx.w,T=PW-2*M;let mx=0;d.classList.add("drag");
           const mv=ev=>{mx=ev.clientX-x0;const nw=Math.max(WMIN*T,Math.min(wMax()*T,w0+(left?-mx:mx)/k));const dpx=(nw-w0)*k;
             d.style.width=(bx.w*k+6+dpx)+"px";if(left)d.style.transform=`translateX(${-dpx}px)`};
           const end=()=>{h.removeEventListener("pointermove",mv);h.removeEventListener("pointerup",end);h.removeEventListener("pointercancel",end);d.classList.remove("drag");
             if(Math.abs(mx)<2)return;const nw=Math.max(WMIN*T,Math.min(wMax()*T,w0+(left?-mx:mx)/k)),o=stOf(p,bx.k);
-            setSt(p,bx.k,"w",Math.abs(nw-T)<1?null:+(nw/T).toFixed(3));if(left)setSt(p,bx.k,"dx",Math.round((+o.dx||0)-(nw-w0))||null);tools(p);changed(false)};
+            setSt(p,bx.k,"w",/w/.test(can)&&Math.abs(nw-T)<1?null:+(nw/T).toFixed(3));/* keep the edge that wasn't dragged where it was: the emblem is pinned on the right, the cover picture is centred */
+            const an=bx.k==="emblem"?"r":p.k==="cover"&&bx.k==="picture"?"c":"l",dw=nw-w0,shift=an==="l"?(left?-dw:0):an==="r"?(left?0:dw):(left?-dw/2:dw/2);
+            if(shift)setSt(p,bx.k,"dx",Math.round((+o.dx||0)+shift)||null);tools(p);changed(false)};
           h.addEventListener("pointermove",mv);h.addEventListener("pointerup",end);h.addEventListener("pointercancel",end)}));
         const move=(ddx,ddy)=>{const o=stOf(p,bx.k);setSt(p,bx.k,"dx",Math.round((+o.dx||0)+ddx)||null);setSt(p,bx.k,"dy",Math.round((+o.dy||0)+ddy)||null);s.sec=bx.k;tools(p);changed(false)};
         d.addEventListener("pointerdown",e=>{if(e.button)return;e.preventDefault();s.act=true;s.sec=bx.k;marks();d.setPointerCapture(e.pointerId);d.focus();
           const x0=e.clientX,y0=e.clientY;let mx=0,my=0;d.classList.add("drag");
-          const mv=ev=>{mx=ev.clientX-x0;my=ev.clientY-y0;d.style.transform=`translate(${mx}px,${my}px)`};
-          const end=()=>{d.removeEventListener("pointermove",mv);d.removeEventListener("pointerup",end);d.removeEventListener("pointercancel",end);d.classList.remove("drag");
+          const gv=document.createElement("i"),gh=document.createElement("i");gv.className="bb-guide v";gh.className="bb-guide h";ov.append(gv,gh);
+          const cx0=(bx.x+bx.w/2)*k,cy0=(bx.y+bx.h/2)*k,PX=PW/2*k,PY=PH/2*k,SNAP=4;
+          const mv=ev=>{mx=ev.clientX-x0;my=ev.clientY-y0;
+            const onV=Math.abs(cx0+mx-PX)<=SNAP,onH=Math.abs(cy0+my-PY)<=SNAP;if(onV)mx=PX-cx0;if(onH)my=PY-cy0;
+            gv.style.left=PX+"px";gh.style.top=PY+"px";gv.classList.toggle("on",onV);gh.classList.toggle("on",onH);
+            d.style.transform=`translate(${mx}px,${my}px)`};
+          const end=()=>{d.removeEventListener("pointermove",mv);d.removeEventListener("pointerup",end);d.removeEventListener("pointercancel",end);d.classList.remove("drag");gv.remove();gh.remove();
             if(Math.abs(mx)+Math.abs(my)>3)move(mx/k,my/k);else{d.style.transform="";s.sec=bx.k;tools(p);marks()}};
           d.addEventListener("pointermove",mv);d.addEventListener("pointerup",end);d.addEventListener("pointercancel",end)});
         d.addEventListener("keydown",e=>{const st=e.shiftKey?10:1,m={ArrowLeft:[-st,0],ArrowRight:[st,0],ArrowUp:[0,-st],ArrowDown:[0,st]}[e.key];
@@ -1133,6 +1143,8 @@
 .bb-tblk.on{border-color:var(--ct);box-shadow:inset 3px 0 0 var(--ct)}
 .bb-tname{display:flex;gap:10px;align-items:baseline;flex-wrap:wrap;font-size:13px}.bb-tname b{margin-right:auto}
 .bb-extra{padding-top:10px;border-top:1px dashed var(--line)}
+.bb-guide{position:absolute;pointer-events:none;display:none;background:#e0262b;z-index:3}
+.bb-guide.v{top:0;bottom:0;width:1px;margin-left:-.5px}.bb-guide.h{left:0;right:0;height:1px;margin-top:-.5px}.bb-guide.on{display:block}
 .bb-hw{position:absolute;top:0;bottom:0;width:10px;cursor:ew-resize;display:none;touch-action:none}
 .bb-hw.l{left:-6px}.bb-hw.r{right:-6px}
 .bb-hw::after{content:"";position:absolute;top:50%;left:3px;width:4px;height:22px;margin-top:-11px;background:var(--ct);border-radius:2px}
