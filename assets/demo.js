@@ -672,7 +672,9 @@
   /* ---------- minutes: short form in, Stated Communication write-up out ----------
      Each section is a plugin: the fields the Secretary fills in, and how they read in the
      long form. Anything left blank is left out of the write-up and the PDF. */
-  const DEG=["third","second","first"];
+  /* Scottish Rite Valleys and Clubs open on the 32nd degree; Valleys can pick the body's degree too */
+  const SRITE=ORGX.key==="sr"||ORGX.key==="club";
+  const DEG=ORGX.key==="sr"?["32nd","30th","18th","14th","4th"]:ORGX.key==="club"?["32nd"]:["third","second","first"];
   const FOR=["the degrees","affiliation","reinstatement"];
   const RESULT=["carried","failed","tabled","referred to committee"];
   const MS=[
@@ -759,7 +761,7 @@
   function longForm(m){
     const B=[],L=lodgeParts(),P=(runs,o)=>B.push({t:"p",runs:typeof runs==="string"?[[runs,""]]:runs,...(o||{})});
     const H=(title,rest,o)=>P([[title,"bu"],[rest?": "+rest:":",""]],o);
-    const deg=val(m,"opening.degree")||"third";
+    const deg=DEG.includes(val(m,"opening.degree"))?val(m,"opening.degree"):DEG[0];
     const proTem=k=>m.seats[k]&&officers[k]&&+m.seats[k]!==+officers[k];
     B.push({t:"lh",L});
     P(longDate(m.date),{gap:24});
@@ -773,7 +775,7 @@
     if(rows.length)B.push({t:"seats",rows});
     const head0=SEATS[0].k,wm=member(m.seats[head0]),t=val(m,"opening.time");
     if(BLUE)P(`The Worshipful Master${wm?`, ${named(wm)}${proTem("WM")?" (pro tem)":""},`:""} opened the Lodge${t?` at ${timeLC(t)}`:""} in due form on the ${deg} degree of Masonry.`,{align:"justify"});
-    else P(`The ${SEATS[0].t.replace(/,.*$/,"")}${wm?`, ${named(wm)}${proTem(head0)?" (pro tem)":""},`:""} opened the ${ORGX.meeting}${t?` at ${timeLC(t)}`:""}.`,{align:"justify"});
+    else P(`The ${SEATS[0].t.replace(/,.*$/,"")}${wm?`, ${named(wm)}${proTem(head0)?" (pro tem)":""},`:""} opened the ${ORGX.meeting}${t?` at ${timeLC(t)}`:""}${SRITE?` on the ${deg} degree`:""}.`,{align:"justify"});
     const tot=val(m,"attend.total"),vis=val(m,"attend.visitors"),pms=val(m,"attend.pms"),vl=list(m,"attend.vlist");
     if(tot||vis||pms||vl.length){
       let s=vis||pms||vl.length?"The Worshipful Master welcomed visiting brothers and the Past Masters visiting and of the Lodge.":"";
@@ -819,7 +821,8 @@
       if(go||gn||gr)P(`${go||"Grand Lodge Officer"}${gn?`, ${gn}`:""}${gr?` – ${gr}`:""}`,{gap:10,align:"justify"});
     }
     const ct=val(m,"closing.time");
-    P(`There being no further business, the Lodge was closed in due form${ct?` at ${timeLC(ct)}`:""} on the ${deg} degree of Masonry.`,{gap:18,align:"justify"});
+    P(BLUE?`There being no further business, the Lodge was closed in due form${ct?` at ${timeLC(ct)}`:""} on the ${deg} degree of Masonry.`
+      :`There being no further business, the ${ORGX.meeting} was closed${ct?` at ${timeLC(ct)}`:""}${SRITE?` on the ${deg} degree`:""}.`,{gap:18,align:"justify"});
     const coll=[["dinner","Dinner"],["wo","W & O"]].filter(([k])=>val(m,"closing."+k)).map(([k,n])=>`${n}: $${money2(val(m,"closing."+k))}`);
     B.push({t:"sig",sec:fullName(m.seats.SEC),wm:named(wm),coll,approved:m.status==="Approved"});
     return B;
