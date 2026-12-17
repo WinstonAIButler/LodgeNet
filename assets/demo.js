@@ -926,7 +926,7 @@
   }
   function shortForm(m,locked){
     const dis=locked?"disabled":"";
-    const seatRows=SEATS.map(x=>`<label class="sf-seat"><span title="${x.t}">${x.ab}</span>${seatSelect("data-seat",x,m.seats[x.k]).replace("<select ",`<select ${dis} `)}</label>`).join("");
+    const seatRows=SEATS.map(x=>`<label class="sf-seat"><span>${esc(SEAT_LABEL[x.k]||x.t)}</span>${seatSelect("data-seat",x,m.seats[x.k]).replace("<select ",`<select ${dis} `)}</label>`).join("");
     let h=`<fieldset class="sf-sec"><legend>Meeting</legend><div class="sf-grid">
       <label class="sf-f"><span>Date of the ${esc(ORGX.meeting)}</span><input type="date" data-date value="${m.date}" ${dis}></label></div>
       <p class="hint" style="margin-top:10px">Officers in the chairs. Anyone filling in for the regular officer is marked "pro tem".</p>
