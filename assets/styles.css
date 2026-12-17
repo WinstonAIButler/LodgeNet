@@ -1353,3 +1353,8 @@ body.bx-dragging #bld-canvas .bx-txt,body.bx-dragging #bld-canvas iframe{pointer
 .dd-t tbody th input{min-width:9em}
 .dist-duty .row-acts{align-items:center}.dd-book{margin:0 0 0 auto}
 @media (max-width:1000px){.dist-top{grid-template-columns:1fr}.dist-top #dist-map{flex:none;height:360px;min-height:0}}
+
+/* District tab: Save (Justin, 2026-12-17) */
+.dist-savebar{position:sticky;top:calc(var(--topbar,0px) + 6px);z-index:5;display:flex;align-items:center;justify-content:flex-end;gap:12px;margin:0 0 12px;padding:8px 12px;border:1px solid var(--line);background:var(--surface);font-size:14px}
+.dist-savebar [data-dsave-st]{color:#2f6b4f;font-weight:600}.dist-savebar [data-dsave-st].bad{color:#a3302b}
+[data-dsave]:disabled{opacity:.5;cursor:default}
