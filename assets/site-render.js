@@ -29,6 +29,7 @@
     traditional:{name:"Traditional",head:'"Libre Baskerville",Georgia,serif',body:'"Libre Baskerville",Georgia,serif',q:"family=Libre+Baskerville:wght@400;700"},
     clean:{name:"Clean",head:"Inter,system-ui,sans-serif",body:"Inter,system-ui,sans-serif",q:"family=Inter:wght@400;600;700;800"},
     storybook:{name:"Storybook",head:"Lora,Georgia,serif",body:"Raleway,system-ui,sans-serif",q:"family=Lora:wght@600;700&family=Raleway:wght@400;600"},
+    badge:{name:"Oswald + Serif",head:"Oswald,Impact,sans-serif",body:'"Source Serif 4",Georgia,serif',q:"family=Oswald:wght@500;600;700&family=Source+Serif+4:ital,wght@0,400;0,600;0,700;1,400"},
     western:{name:"Old West",head:'"Rye",Georgia,serif',body:'"Source Serif 4",Georgia,serif',q:"family=Rye&family=Source+Serif+4:wght@400;600"}
   };
   /* colors picked in the builder: #rrggbb only */
@@ -197,6 +198,11 @@
     return /^\/site\//.test(link)?"":safeHref(link);
   }
 
+  /* a light main color (Rite Blue, say) takes dark text on it, and where the main color is used as text on white
+     it's the heading color or a deeper shade of itself, so it stays readable */
+  const lumOf=h=>{const c=[1,3,5].map(i=>parseInt(h.slice(i,i+2),16)/255).map(v=>v<=.03928?v/12.92:Math.pow((v+.055)/1.055,2.4));return .2126*c[0]+.7152*c[1]+.0722*c[2]};
+  const onC=h=>lumOf(h)>.45?"#0b1320":"#fff";
+  const cText=(h,th)=>lumOf(h)<=.3?h:okColor(th.hc)&&lumOf(th.hc)<.3?th.hc:`color-mix(in srgb,${h} 55%,#000)`;
   /* ---------- the page ---------- */
   function render(site,o){
     o=o||{};wire();
@@ -346,7 +352,7 @@
     const nav=navTop().map(p=>navItem(p,0)).join("");
     const logo=okImg((site.images||{}).logo)?`<img class="ls-logo" src="${esc(site.images.logo)}" alt="">`:`<span class="ls-crest">${CREST}</span>`;
     const soc=(site.social||[]).filter(x=>safeHref(x.url));
-    return `<div class="lsite" data-font="${esc(th.font)}" data-btn="${th.btn==="square"?"square":"rounded"}" data-head="${th.header==="left"?"left":"center"}" style="--c:${color};--hf:${esc(F.head)};--bf:${esc(F.body)}">
+    return `<div class="lsite" data-font="${esc(th.font)}" data-btn="${th.btn==="square"?"square":"rounded"}" data-head="${th.header==="left"?"left":"center"}" style="--c:${color};--on-c:${onC(color)};--c-txt:${cText(color,th)};--hf:${esc(F.head)};--bf:${esc(F.body)}">
       <header class="ls-head"><div class="ls-wrap ls-head-in"><a class="ls-brand" href="${esc(root||"/")}"${E?' data-goto="home"':""}>${logo}<span><b>${esc(full)}</b>${site.jur||site.grandLodge?`<small>${esc([site.jur,site.grandLodge].filter(Boolean).join(" · "))}</small>`:""}</span></a>
         ${nav&&navTop().length>1?`<nav class="ls-nav" aria-label="Site">${nav}</nav>`:""}</div></header>
       <main>${body}</main>
