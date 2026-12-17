@@ -96,6 +96,7 @@ ${ribbonCSS(b)}
 .nl-r{height:3px;width:46px;background:${b.accent};margin:0 0 10px}
 .nl-b p{margin:0 0 7px}.nl-b a{color:#2E7BA6}
 .nl-pic{width:100%;display:block;object-fit:cover;border:1px solid #dde3ea}
+.nl-wrap{display:flow-root}.nl-fl{float:right;margin:2px 0 8px 22px}.nl-fl.left{float:left;margin:2px 22px 8px 0}
 .nl-cap{font:italic 12.5px/1.4 'Source Serif 4',Georgia,serif;color:#3C5A78;margin-top:5px}
 .nl-bro{border-top:3px solid ${b.main};background:#F7F9FB;padding:12px 14px}
 .nl-bro .por{float:right;width:104px;height:128px;object-fit:cover;margin:0 0 8px 14px;border:3px solid #fff;box-shadow:0 0 0 1px #dde3ea}
@@ -134,6 +135,9 @@ ${ribbonCSS(b)}
     if(x.k==="story"){
       const text=`<div>${H}<div class="nl-b">${prose(x.body)}</div></div>`;
       if(!x.pic)return `<div class="${x.wide?"nl-full ":""}nl-sec">${text}</div>`;
+      if(x.lay!=="beside"){const pw=num(x.pw,25,70,45);
+        /* the picture floats in the corner and the heading and writing flow around it (Justin, 2026-12-17) */
+        return `<div class="nl-full nl-wrap nl-sec"><figure class="nl-fl${x.side==="left"?" left":""}" style="width:${pw}%">${pic(x,+x.ph||260)}${x.cap?`<figcaption class="nl-cap">${esc(x.cap)}</figcaption>`:""}</figure>${H}<div class="nl-b">${prose(x.body)}</div></div>`}
       const ph=`<figure style="margin:0">${pic(x,+x.ph||260)}${x.cap?`<figcaption class="nl-cap">${esc(x.cap)}</figcaption>`:""}</figure>`;
       return `<div class="nl-full nl-pair nl-sec">${x.side==="left"?ph+text:text+ph}</div>`;
     }
@@ -152,7 +156,7 @@ ${ribbonCSS(b)}
     return P.map((secs,n)=>`<div class="nl-pg">${n===0?`<div class="nl-top"><span>${when}</span><span class="c">${esc(b.name)}</span><span class="r">${no}</span></div>
       ${ribbonHTML(I,b,logo)}`
       :`<div class="nl-hd"><b>${esc(b.name)}</b><span>${[when,no].filter(Boolean).join(" · ")}</span><img src="${esc(logo)}" alt=""></div>`}
-      <div class="nl-g">${secs.map(x=>section(x,b,I)).join("")}</div>
+      <div class="nl-g">${secs.map(x=>{const h=section(x,b,I);return o.edit?h.replace(/^(<\w+)/,`$1 data-nid="${esc(x.id)}"`):h}).join("")}</div>
       <div class="nl-foot"><span>${esc(b.name)}</span><span>${esc(I.title||"Newsletter")}${when?" · "+when:""}</span><span>${n+1}${P.length>1?" of "+P.length:""}</span></div><div class="nl-bar"></div></div>`).join("");
   }
 
@@ -364,7 +368,7 @@ ${ribbonCSS(b)}
           <div class="field nl-wide"><label>Title on the banner</label><input data-i="title" value="${esc(I.title)}" placeholder="29th Masonic District"></div>
           <div class="field nl-wide"><label>Under the title</label><input data-i="sub" value="${esc(I.sub)}" placeholder="Newsletter"></div></div>
         <ol class="nl-secs">${I.blocks.map((x,i)=>`<li class="nl-si${s.open===x.id?" open":""}" data-s="${esc(x.id)}">
-          <div class="nl-sh"><button type="button" class="nl-st" data-open aria-expanded="${s.open===x.id}"><small>${esc(KN[x.k])}${x.pb&&i?" · new page":""}</small><b>${esc(x.h||x.name||x.cap||"(no heading)")}</b></button>
+          <div class="nl-sh"><span class="nl-grip" draggable="true" title="Drag to move" aria-hidden="true">⠿</span><button type="button" class="nl-st" data-open aria-expanded="${s.open===x.id}"><small>${esc(KN[x.k])}${x.pb&&i?" · new page":""}</small><b>${esc(x.h||x.name||x.cap||"(no heading)")}</b></button>
           <span class="nl-sb"><button type="button" class="btn line sm" data-mv="-1"${i?"":" disabled"} aria-label="Move up">↑</button><button type="button" class="btn line sm" data-mv="1"${i<I.blocks.length-1?"":" disabled"} aria-label="Move down">↓</button></span></div>
           ${s.open===x.id?fields(x,i):""}</li>`).join("")}</ol>
         <div class="nl-adds">${KINDS.map(([k,n])=>`<button type="button" class="btn line sm" data-add="${k}">+ ${n}</button>`).join("")}</div>
@@ -372,10 +376,19 @@ ${ribbonCSS(b)}
       E.querySelectorAll("[data-i]").forEach(el=>el.addEventListener("input",()=>{I[el.dataset.i]=el.value;changed();if(el.dataset.i!=="title"&&el.dataset.i!=="sub")picker()}));
       E.querySelectorAll(".nl-si").forEach(li=>{const x=I.blocks.find(b=>b.id===li.dataset.s),i=I.blocks.indexOf(x);
         li.querySelector("[data-open]").addEventListener("click",()=>{s.open=s.open===x.id?null:x.id;editor()});
+        const gr=li.querySelector(".nl-grip");
+        gr.addEventListener("dragstart",e=>{e.dataTransfer.effectAllowed="move";e.dataTransfer.setData("text/plain",x.id);li.classList.add("nl-lift");s.dragId=x.id});
+        gr.addEventListener("dragend",()=>{li.classList.remove("nl-lift");E.querySelectorAll(".nl-dropb,.nl-dropa").forEach(z=>z.classList.remove("nl-dropb","nl-dropa"));s.dragId=null});
+        li.addEventListener("dragover",e=>{if(!s.dragId||s.dragId===x.id)return;e.preventDefault();const r=li.getBoundingClientRect(),a=e.clientY>r.top+r.height/2;
+          li.classList.toggle("nl-dropa",a);li.classList.toggle("nl-dropb",!a)});
+        li.addEventListener("dragleave",()=>li.classList.remove("nl-dropb","nl-dropa"));
+        li.addEventListener("drop",e=>{if(!s.dragId)return;e.preventDefault();const a=li.classList.contains("nl-dropa");li.classList.remove("nl-dropb","nl-dropa");
+          if(moveSec(I,s.dragId,x.id,a)){s.dragId=null;changed();editor()}});
         li.querySelectorAll("[data-mv]").forEach(btn=>btn.addEventListener("click",()=>{const j=i+ +btn.dataset.mv;[I.blocks[i],I.blocks[j]]=[I.blocks[j],I.blocks[i]];changed();editor()}));
         li.querySelectorAll("[data-f]").forEach(el=>el.addEventListener(el.type==="checkbox"||el.tagName==="SELECT"?"change":"input",()=>{
           const f=el.dataset.f;x[f]=el.type==="checkbox"?el.checked:el.type==="range"?+el.value:el.value;changed();
-          const o=el.type==="range"&&el.parentNode.querySelector("output");if(o)o.textContent=el.value+"px";
+          const o=el.type==="range"&&el.closest(".field").querySelector("output");if(o)o.textContent=el.value+(o.dataset.u||"px");
+          if(el.hasAttribute("data-re"))editor();
           if(["h","name","cap"].includes(f)){const t2=li.querySelector(".nl-st b");if(t2)t2.textContent=x.h||x.name||x.cap||"(no heading)"}}));
         li.querySelectorAll("[data-d]").forEach(el=>el.addEventListener("input",()=>{const [r,f]=el.dataset.d.split(":");x.items[+r][f]=el.value;changed()}));
         const ad=li.querySelector("[data-adddate]");if(ad)ad.addEventListener("click",()=>{(x.items=x.items||[]).push({d:"",w:""});changed();editor()});
@@ -395,7 +408,9 @@ ${ribbonCSS(b)}
       const H=["story","dates","photo"].includes(x.k)?`<div class="field"><label>Picture height</label><select data-f="ph">${(()=>{const O=[["200","Short"],["260","Medium"],["320","Tall"],["400","Very tall"]],v0=+x.ph||260,near=O.reduce((m,o)=>Math.abs(+o[0]-v0)<Math.abs(+m[0]-v0)?o:m)[0];
         return O.map(([v,n])=>`<option value="${v}"${near===v?" selected":""}>${n}</option>`).join("")})()}</select></div>`:"";
       let body="";
-      if(x.k==="story")body=f("h","Heading",x.h)+f("body","Writing",x.body,"area")+P+(x.pic?`<div class="nl-two"><div class="field"><label>Picture goes</label><select data-f="side"><option value="right"${x.side!=="left"?" selected":""}>On the right</option><option value="left"${x.side==="left"?" selected":""}>On the left</option></select></div>${H.replace('data-f="ph"','data-f="ph"')}</div>`+f("cap","Caption (optional)",x.cap):`<label class="check"><input type="checkbox" data-f="wide"${x.wide?" checked":""}> Full width (without a picture, a story takes half the page)</label>`);
+      if(x.k==="story")body=f("h","Heading",x.h)+f("body","Writing",x.body,"area")+P+(x.pic?`<div class="field"><label>Picture and writing</label><select data-f="lay" data-re><option value="wrap"${x.lay!=="beside"?" selected":""}>Writing flows around the picture</option><option value="beside"${x.lay==="beside"?" selected":""}>Picture beside the writing, in two columns</option></select></div>
+          <div class="nl-two"><div class="field"><label>Picture goes</label><select data-f="side"><option value="right"${x.side!=="left"?" selected":""}>On the right</option><option value="left"${x.side==="left"?" selected":""}>On the left</option></select></div>${H}</div>
+          ${x.lay!=="beside"?`<div class="field nl-rng"><label>Picture width <output data-u="%">${num(x.pw,25,70,45)}%</output></label><input type="range" data-f="pw" min="25" max="70" step="1" value="${num(x.pw,25,70,45)}"></div>`:""}`+f("cap","Caption (optional)",x.cap):`<label class="check"><input type="checkbox" data-f="wide"${x.wide?" checked":""}> Full width (without a picture, a story takes half the page)</label>`);
       if(x.k==="brother")body=f("h","Heading",x.h)+f("name","Name",x.name)+f("lodge","Lodge",x.lodge)+f("bio","Bio",x.bio,"area")+f("words","In his own words",x.words,"area")+P;
       if(x.k==="dates")body=f("h","Heading",x.h)+`<div class="nl-dates-ed">${(x.items||[]).map((r,j)=>`<div class="nl-dr"><input data-d="${j}:d" value="${esc(r.d)}" placeholder="Tue, Jan 12" aria-label="Date"><input data-d="${j}:w" value="${esc(r.w)}" placeholder="What and where" aria-label="What"><button type="button" class="link-btn" data-deldate="${j}" aria-label="Remove this date">×</button></div>`).join("")}<button type="button" class="btn line sm" data-adddate>+ Add a date</button></div>`
         +`<div class="nl-two"><div class="field nl-rng"><label>Space between date and details <output>${num(x.dgap,4,120,16)}px</output></label><input type="range" data-f="dgap" min="4" max="120" value="${num(x.dgap,4,120,16)}"></div>
@@ -420,13 +435,39 @@ ${ribbonCSS(b)}
       box.querySelector(".nl").style.setProperty("--nl-main",b.main);
       const fl=document.getElementById("nl-fonts");if(fl&&fl.href!==fontsURL(b))fl.href=fontsURL(b);
       if(!I){V.innerHTML="";return}
-      V.innerHTML=`<style>${CSS(b)}</style><div class="nl-pages">${issueHTML(I,b)}</div>`;
+      V.innerHTML=`<style>${CSS(b)}</style><div class="nl-pages">${issueHTML(I,b,{edit:canEdit})}</div>`;
+      if(canEdit)dragOnPage(V,I);
       const fit=()=>{const w=V.clientWidth||PAGE_W,k=Math.min(1,w/PAGE_W);V.querySelectorAll(".nl-pg").forEach(p=>{p.style.transform=`scale(${k})`;p.style.transformOrigin="top left";p.style.marginBottom=`${(k-1)*PAGE_H+16}px`;p.style.marginRight=`${(k-1)*PAGE_W}px`})};
       fit();
       const long=[...V.querySelectorAll(".nl-pg")].map((p,n)=>{const g=p.querySelector(".nl-g");return g&&g.offsetTop+g.scrollHeight>PAGE_H-52?n+1:0}).filter(Boolean);
       const note=V.querySelector(".nl-long")||V.appendChild(document.createElement("p"));note.className="hint nl-long";
       note.textContent=long.length?`Page ${long.join(" and ")} runs past the bottom. Shorten the writing, make a picture shorter, or tick "Start a new page" on a section lower down.`:"";
       V.prepend(note);
+    }
+    /* move a section before or after another. A section that started a page hands that to the one after it, and one
+       dropped in front of a page's first section takes that page's start, so it lands on the page it was dropped on. */
+    function moveSec(I,id,toId,after){
+      const L=I.blocks,i=L.findIndex(b=>b.id===id);if(i<0||id===toId)return false;const x=L[i];
+      L.splice(i,1);if(x.pb&&L[i]&&!L[i].pb)L[i].pb=true;x.pb=false;
+      let j=L.findIndex(b=>b.id===toId);if(j<0){L.splice(i,0,x);return false}
+      if(after)j++;else if(L[j].pb){L[j].pb=false;x.pb=true}
+      L.splice(j,0,x);if(L[0])L[0].pb=false;return true;
+    }
+    /* on the pages: click a section to open it, drag it onto another section to move it there */
+    function dragOnPage(V,I){
+      V.querySelectorAll(".nl-sec[data-nid]").forEach(el=>{el.classList.add("nl-dragme");el.title="Drag to move this section. Click to edit it.";
+        el.addEventListener("pointerdown",e=>{if(e.button||e.target.closest("a"))return;e.preventDefault();
+          const id=el.dataset.nid,x0=e.clientX,y0=e.clientY;let on=false,tgt=null,after=false;
+          const clear=()=>V.querySelectorAll(".nl-dropb,.nl-dropa,.nl-lift").forEach(z=>z.classList.remove("nl-dropb","nl-dropa","nl-lift"));
+          const mv=ev=>{if(!on&&Math.hypot(ev.clientX-x0,ev.clientY-y0)<6)return;on=true;el.classList.add("nl-lift");
+            const u=document.elementFromPoint(ev.clientX,ev.clientY),t=u&&u.closest(".nl-sec[data-nid]");
+            V.querySelectorAll(".nl-dropb,.nl-dropa").forEach(z=>z.classList.remove("nl-dropb","nl-dropa"));tgt=null;
+            if(t&&t!==el){const r=t.getBoundingClientRect(),full=r.width>V.clientWidth*.6;
+              after=full?ev.clientY>r.top+r.height/2:ev.clientX>r.left+r.width/2;tgt=t.dataset.nid;t.classList.add(after?"nl-dropa":"nl-dropb")}};
+          const up=()=>{document.removeEventListener("pointermove",mv);document.removeEventListener("pointerup",up);document.removeEventListener("pointercancel",up);clear();
+            if(!on){s.open=id;editor();const li=box.querySelector(`.nl-si[data-s="${id}"]`);if(li)li.scrollIntoView({block:"nearest",behavior:"smooth"});return}
+            if(tgt&&moveSec(I,id,tgt,after)){changed();editor()}};
+          document.addEventListener("pointermove",mv);document.addEventListener("pointerup",up);document.addEventListener("pointercancel",up)})});
     }
     function draw(){picker();editor();look();preview()}
     draw();
@@ -457,7 +498,13 @@ ${ribbonCSS(b)}
 .nl-secs{list-style:none;margin:8px 0;padding:0;display:grid;gap:6px}.nl-si{border:1px solid var(--line,#dde3ea);border-radius:8px;background:var(--card,#fff)}
 .nl-si.open{border-color:var(--nl-main)}.nl-sh{display:flex;align-items:center;gap:6px;padding:6px 8px}.nl-st{flex:1;min-width:0;background:none;border:0;text-align:left;cursor:pointer;color:inherit;font:inherit;padding:2px}
 .nl-st small{display:block;font-size:11px;letter-spacing:.08em;text-transform:uppercase;opacity:.7}.nl-st b{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.nl-sb{display:flex;gap:4px}.nl-sf{padding:4px 10px 12px;display:grid;gap:6px}.nl-two{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.nl-sb{display:flex;gap:4px}
+.nl-grip{cursor:grab;color:var(--muted,#5b6b7c);font-size:16px;line-height:1;padding:4px 2px;user-select:none}.nl-grip:active{cursor:grabbing}
+.nl-si.nl-lift{opacity:.45}.nl-si.nl-dropb{box-shadow:0 -3px 0 var(--nl-main)}.nl-si.nl-dropa{box-shadow:0 3px 0 var(--nl-main)}
+.nl-prev .nl-dragme{cursor:grab;outline:1px dashed transparent;outline-offset:4px;transition:outline-color .1s}
+.nl-prev .nl-dragme:hover{outline-color:color-mix(in srgb,var(--nl-main) 55%,transparent)}
+.nl-prev .nl-lift{opacity:.45;cursor:grabbing}
+.nl-prev .nl-dropb{box-shadow:-6px 0 0 -2px var(--nl-main),0 -6px 0 -2px var(--nl-main)}.nl-prev .nl-dropa{box-shadow:6px 0 0 -2px var(--nl-main),0 6px 0 -2px var(--nl-main)}.nl-sf{padding:4px 10px 12px;display:grid;gap:6px}.nl-two{display:grid;grid-template-columns:1fr 1fr;gap:8px}
 .nl-pf{display:flex;align-items:center;gap:10px;flex-wrap:wrap}.nl-pf img{width:72px;height:56px;object-fit:cover;border-radius:4px}
 .nl-dr{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.4fr) auto;gap:6px;margin-bottom:6px}.nl-adds{display:flex;flex-wrap:wrap;gap:6px}.nl-del{margin-top:10px;color:#b23a26}
 .nl-cgrid{display:grid;grid-template-columns:2fr 1fr 1fr;gap:10px}.nl-cgrid .field{margin:0}.nl-cparts{display:flex;flex-wrap:wrap;gap:6px 16px;margin-top:8px}.nl-cparts .check{display:flex;align-items:center;gap:6px;margin:0}.nl-cparts input{width:auto;margin:0}
