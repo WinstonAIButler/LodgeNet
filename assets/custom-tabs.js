@@ -7,6 +7,8 @@
   const esc=v=>A.esc(v==null?"":v),CFG=A.CFG,CLOUD=A.CLOUD;
   const canEdit=!CLOUD||!!CLOUD.canEdit;
   const officer=!CLOUD||CLOUD.role==="owner"||CLOUD.role==="officer";
+  /* page builders (Blue Book, booklet, newsletter) always use the whole width: they hold a list, settings and a page preview side by side */
+  const FULL=["bluebook","booklet","newsletter"];
   const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,6);
   const $=s=>document.querySelector(s);
   let tabs=Array.isArray(CFG.customTabs)?CFG.customTabs.filter(t=>t&&t.id):[];
@@ -222,7 +224,7 @@
     const t=byId(id),box=document.getElementById("ct-"+id);if(!t||!box)return;
     const ed=canEdit&&editing.has(id);
     box.style.setProperty("--ct",t.color||COLORS[0]);
-    box.className="panel ct"+(t.width==="wide"?" wide":"");
+    box.className="panel ct"+(t.width==="wide"||FULL.includes(t.layout)?" wide":"");
     const head=`<div class="ct-head"><div><h2>${esc(t.name||"New tab")}</h2>${!ed&&t.intro?`<p class="ct-intro">${inline(t.intro)}</p>`:""}</div>
       ${canEdit?`<button type="button" class="btn sm" data-edit>${ed?"Done editing":"Edit this tab"}</button>`:""}</div>`;
     if(!ed){box.innerHTML=head+viewBody(t);wireView(box,t);return}
@@ -273,7 +275,7 @@
       if(k==="name"){const n=document.querySelector(`.nav-i[data-sec="${t.id}"] span`);if(n)n.textContent=t.name||"New tab";box.querySelector(".ct-head h2").textContent=t.name||"New tab";const st=document.getElementById("sec-title");if(st)st.textContent=t.name||"New tab"}
       if(k==="color"){box.style.setProperty("--ct",t.color);box.querySelectorAll("[data-color]").forEach(b=>b.setAttribute("aria-pressed",String(b.dataset.color===t.color)))}
       if(k==="who"){drawNav();settingsCard()}
-      if(k==="width")box.classList.toggle("wide",t.width==="wide");
+      if(k==="width")box.classList.toggle("wide",t.width==="wide"||FULL.includes(t.layout));
       changed();
     }));
     box.querySelectorAll("select[data-k]").forEach(el=>el.addEventListener("change",()=>el.dispatchEvent(new Event("input"))));
