@@ -30,6 +30,10 @@
   const ZK="lodgenet.bb.zoom",PK="lodgenet.bb.ppi",CARD=[3.370,2.125];
   const zoomOn=()=>{try{return localStorage.getItem(ZK)==="actual"}catch(e){return false}};
   const ppi=()=>{try{const v=+localStorage.getItem(PK);return v>=60&&v<=250?v:96}catch(e){return 96}};
+  /* column widths of the Blue Book editor, dragged on the dividers (Justin, 2026-12-19); saved per computer */
+  const CK="lodgenet.bb.cols",COLD={side:260,form:380};
+  const cols=()=>{try{return Object.assign({},COLD,JSON.parse(localStorage.getItem(CK)||"{}"))}catch(e){return Object.assign({},COLD)}};
+  const colVars=()=>{const c=cols();return `--bb-side:${c.side}px;--bb-form:${c.form}px`};
   function setSize(B){const z=sizeOf(B);PW=z.w;PH=z.h;return z}
   const PIC_W=640,PIC_Q=.78,WARN_BYTES=8e6;
   const MONTHS=["January","February","March","April","May","June","July","August","September","October","November","December"];
@@ -765,9 +769,9 @@
       </div>
       <p class="hint bb-msg" role="status"></p>
       ${canEdit?`<div class="bb-box bb-sizes" id="bb-sz-${esc(t.id)}" hidden></div>`:""}
-      <div class="bb-main"><div class="bb-side"><ol class="bb-list" aria-label="Pages"></ol>
+      <div class="bb-main" style="${colVars()}"><div class="bb-side"><ol class="bb-list" aria-label="Pages"></ol>
         ${canEdit?'<div class="bb-adds"><button type="button" class="btn line sm" data-addp>+ Add a section</button><button type="button" class="btn line sm" data-adds>+ Add a sponsor</button></div><div class="bb-slot"></div>':""}</div>
-        <div class="bb-page"></div></div>
+        <div class="bb-dv" data-dv="side" role="separator" aria-orientation="vertical" aria-label="Drag to change the width of the page list" tabindex="0" title="Drag to resize. Double-click to reset."></div><div class="bb-page"></div></div>
     </div>`;
     const msg=(m,err)=>{s.msg=m||"";s.err=!!err;const p=$(".bb-msg");if(p){p.textContent=s.msg;p.classList.toggle("bb-err",s.err)}};
     msg(s.msg,s.err);
@@ -927,7 +931,7 @@
           <select data-kind aria-label="Kind of page">${KINDS.map(([k,n])=>`<option value="${k}"${p.k===k?" selected":""}>${n}</option>`).join("")}</select>
           <button type="button" class="btn line sm" data-mv="-1"${i?"":" disabled"} aria-label="Move page up">↑</button><button type="button" class="btn line sm" data-mv="1"${i<B.pages.length-1?"":" disabled"} aria-label="Move page down">↓</button>
           <button type="button" class="btn line sm" data-dup>Copy</button><button type="button" class="btn line sm" data-del>Delete</button></div>`:""}
-        <div class="bb-cols"><div class="bb-form">${canEdit?'<div class="bb-tools"></div>':""}${form}</div><figure class="bb-prev${zoomOn()?" actual":""}"><div class="bb-zm" role="group" aria-label="Preview size"><button type="button" class="bb-tb" data-zm="fit" aria-pressed="${!zoomOn()}">Fit</button><button type="button" class="bb-tb" data-zm="actual" aria-pressed="${zoomOn()}">Actual size</button><button type="button" class="bb-tb" data-zm="cal" aria-expanded="false" title="Make an inch on screen a real inch">Match my screen</button></div><div class="bb-cal" hidden></div><div class="bb-cv"><canvas></canvas><div class="bb-ov"></div></div><figcaption class="hint">As printed, ${sizeName(sizeOf(B))}</figcaption></figure></div>
+        <div class="bb-cols"><div class="bb-form">${canEdit?'<div class="bb-tools"></div>':""}${form}</div><div class="bb-dv" data-dv="form" role="separator" aria-orientation="vertical" aria-label="Drag to change the width of the settings" tabindex="0" title="Drag to resize. Double-click to reset."></div><figure class="bb-prev${zoomOn()?" actual":""}"><div class="bb-zm" role="group" aria-label="Preview size"><button type="button" class="bb-tb" data-zm="fit" aria-pressed="${!zoomOn()}">Fit</button><button type="button" class="bb-tb" data-zm="actual" aria-pressed="${zoomOn()}">Actual size</button><button type="button" class="bb-tb" data-zm="cal" aria-expanded="false" title="Make an inch on screen a real inch">Match my screen</button></div><div class="bb-cal" hidden></div><div class="bb-cv"><canvas></canvas><div class="bb-ov"></div></div><figcaption class="hint">As printed, ${sizeName(sizeOf(B))}</figcaption></figure></div>
       </div>`;
       wire(el,p,i);tools(p);preview();
     }
@@ -1091,6 +1095,17 @@
       const p=B.pages.find(x=>x.id===s.sel);if(!p){s.sel=B.pages[0]&&B.pages[0].id}drawPage()};
     document.addEventListener("lodgenet:sponsors",s.offS);
     let run=0,pt=0;
+    /* dividers: drag, arrow keys, double-click to reset */
+    const setCol=(k,v)=>{const c=cols(),lim=k==="side"?[160,480]:[260,760];c[k]=Math.round(Math.max(lim[0],Math.min(lim[1],v)));
+      try{localStorage.setItem(CK,JSON.stringify(c))}catch(_){}const m=box.querySelector(".bb-main");if(m)m.style.setProperty("--bb-"+k,c[k]+"px")};
+    box.addEventListener("pointerdown",e=>{const d=e.target.closest(".bb-dv");if(!d||!box.contains(d))return;e.preventDefault();
+      const k=d.dataset.dv,x0=e.clientX,w0=cols()[k];d.setPointerCapture(e.pointerId);d.classList.add("drag");document.body.classList.add("bb-resizing");
+      const mv=ev=>setCol(k,w0+ev.clientX-x0),up=()=>{d.removeEventListener("pointermove",mv);d.removeEventListener("pointerup",up);d.removeEventListener("pointercancel",up);d.classList.remove("drag");document.body.classList.remove("bb-resizing");preview()};
+      d.addEventListener("pointermove",mv);d.addEventListener("pointerup",up);d.addEventListener("pointercancel",up)});
+    box.addEventListener("dblclick",e=>{const d=e.target.closest(".bb-dv");if(!d)return;setCol(d.dataset.dv,COLD[d.dataset.dv]);preview()});
+    box.addEventListener("keydown",e=>{const d=e.target.closest(".bb-dv");if(!d||!/^Arrow(Left|Right)$/.test(e.key))return;e.preventDefault();
+      setCol(d.dataset.dv,cols()[d.dataset.dv]+(e.key==="ArrowLeft"?-1:1)*(e.shiftKey?40:10));preview()});
+    if(window.ResizeObserver){const ro=new ResizeObserver(()=>{if(!document.body.classList.contains("bb-resizing"))preview()});const w=()=>{const f=box.querySelector(".bb-cols");if(f){ro.disconnect();ro.observe(f)}};w();new MutationObserver(w).observe(box,{childList:true,subtree:true})}
     box.addEventListener("click",e=>{const b=e.target.closest("[data-zm]");if(!b||!box.contains(b))return;const k=b.dataset.zm,f=b.closest(".bb-prev");
       if(k==="cal"){const c=f.querySelector(".bb-cal"),open=c.hidden;c.hidden=!open;b.setAttribute("aria-expanded",String(open));if(open){calUI(c);if(!f.classList.contains("actual"))f.querySelector("[data-zm=actual]").click()}return}
       try{localStorage.setItem(ZK,k)}catch(_){}
@@ -1105,7 +1120,7 @@
       const c=box.querySelector(".bb-prev canvas"),id=s.sel,me=++run;if(!c||!id)return;
       try{const doc=await draw(B,[id]),lib=await pdfjs(),pdf=await lib.getDocument({data:doc.output("arraybuffer")}).promise;
         if(me!==run){pdf.destroy();return}
-        const act=!!c.closest(".bb-prev.actual"),page=await pdf.getPage(1),dpr=Math.min(window.devicePixelRatio||1,act?3:2),w=act?PW/72*ppi():Math.min(300,(c.parentElement.clientWidth||300),675*PW/PH),vp=page.getViewport({scale:w/PW*dpr});
+        const act=!!c.closest(".bb-prev.actual"),page=await pdf.getPage(1),dpr=Math.min(window.devicePixelRatio||1,act?3:2),fw=(c.closest(".bb-prev").clientWidth||300)-2,fh=Math.max(320,window.innerHeight-(parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--topbar"))||0)-170),w=act?PW/72*ppi():Math.max(180,Math.min(fw,fh*PW/PH)),vp=page.getViewport({scale:w/PW*dpr});
         c.width=Math.round(vp.width);c.height=Math.round(vp.height);c.style.width=w+"px";
         await page.render({canvasContext:c.getContext("2d"),viewport:vp}).promise;pdf.destroy();
         if(me===run){overlay(doc._boxes||[],w/PW);const f=box.querySelector(".bb-prev figcaption");if(f)f.textContent=(act?"Actual size, ":"As printed, ")+sizeName(sizeOf(B))+(act&&!localStorage.getItem(PK)?". Click Match my screen so an inch here is a real inch.":"")}
@@ -1127,8 +1142,8 @@
 .bb-msg{margin:0}.bb-msg:empty{display:none}.bb-err{color:#b3261e}
 .bb-box{display:grid;gap:10px;border:1px dashed var(--line);padding:14px;background:var(--surface)}.bb-kinds{display:flex;flex-wrap:wrap;gap:8px}
 .bb-empty{display:grid;gap:4px;padding:28px 20px;border:1px dashed var(--line);text-align:center}
-.bb-main{display:grid;grid-template-columns:minmax(200px,260px) minmax(0,1fr);gap:16px;align-items:start}
-@media(max-width:900px){.bb-main{grid-template-columns:1fr}.bb-list{max-height:280px}}
+.bb-main{display:grid;grid-template-columns:var(--bb-side,260px) 12px minmax(0,1fr);gap:4px;align-items:start}
+@media(max-width:900px){.bb-main{grid-template-columns:1fr}.bb-main>.bb-dv{display:none}.bb-list{max-height:280px}}
 .bb-note{margin:0;padding:8px 10px;border-left:3px solid #b08d2e;background:var(--surface);font-size:13.5px}.bb-note.ok{border-left-color:#2f6b4f}
 .bb-side{display:grid;gap:8px;min-width:0}.bb-adds{display:flex;flex-wrap:wrap;gap:6px}.bb-adds .btn{flex:1;white-space:nowrap}
 .bb-side .bb-box .field input{width:100%;font:inherit;padding:7px 9px;border:1px solid var(--line);background:var(--bg);color:var(--fg)}
@@ -1141,8 +1156,14 @@
 .bb-pg{display:grid;gap:12px;min-width:0}.bb-pgh{display:flex;gap:10px;align-items:baseline;flex-wrap:wrap}.bb-pgh h3{margin:0;font-family:var(--display)}
 .bb-pga{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.bb-pga select{padding:6px 8px;border:1px solid var(--line);background:var(--bg);color:var(--fg);font:inherit;font-size:13px}
 .bb-chk{font-weight:600}
-.bb-cols{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:18px;align-items:start}
-@media(max-width:1100px){.bb-cols{grid-template-columns:1fr}}
+.bb-cols{display:grid;grid-template-columns:min(var(--bb-form,380px),55%) 12px minmax(0,1fr);gap:4px;align-items:start}
+@media(max-width:1100px){.bb-cols{grid-template-columns:1fr}.bb-cols>.bb-dv{display:none}}
+.bb-dv{align-self:stretch;min-height:200px;cursor:col-resize;touch-action:none;position:relative;outline:none;z-index:1}
+.bb-dv::before{content:"";position:absolute;top:0;bottom:0;left:50%;width:1px;margin-left:-.5px;background:var(--muted);opacity:.35}
+.bb-dv::after{content:"";position:absolute;top:40px;left:50%;width:6px;height:36px;margin-left:-3px;border-radius:3px;background:var(--muted);opacity:.55}
+.bb-dv:hover::before,.bb-dv.drag::before,.bb-dv:focus-visible::before{width:3px;margin-left:-1.5px;background:var(--ct);opacity:1}
+.bb-dv:hover::after,.bb-dv.drag::after,.bb-dv:focus-visible::after{background:var(--ct);opacity:1}
+body.bb-resizing{cursor:col-resize;user-select:none}
 .bb-form{display:grid;gap:10px;min-width:0}
 .bb-form input,.bb-form textarea,.bb-form select{width:100%;font:inherit;padding:8px 10px;border:1px solid var(--line);background:var(--bg);color:var(--fg)}
 .bb-form textarea{line-height:1.5;resize:vertical}
@@ -1180,8 +1201,8 @@
 .bb-hb.drag{cursor:grabbing;background:rgba(47,74,109,.1);z-index:2}
 .bb-hb span{position:absolute;top:-18px;left:-1px;font:600 10.5px/1 system-ui,sans-serif;background:var(--ct);color:#fff;padding:3px 5px;white-space:nowrap;display:none}
 .bb-hb:hover span,.bb-hb.on span,.bb-hb:focus-visible span{display:block}
-.bb-prev{min-width:0;max-width:100%}.bb-zm{display:flex;gap:4px;flex-wrap:wrap;justify-content:center}
-.bb-prev.actual{justify-items:start;overflow:auto;max-width:min(100%,62vw)}.bb-prev.actual canvas{max-width:none}.bb-prev.actual .bb-zm,.bb-prev.actual figcaption{position:sticky;left:0}
+.bb-prev{min-width:0;max-width:100%;width:100%}.bb-zm{display:flex;gap:4px;flex-wrap:wrap;justify-content:center}
+.bb-prev.actual{justify-items:start;overflow:auto}.bb-prev.actual canvas{max-width:none}.bb-prev.actual .bb-zm,.bb-prev.actual figcaption{position:sticky;left:0}
 .bb-cal{display:grid;gap:8px;padding:10px;border:1px solid var(--line);background:var(--surface);font-size:13px;line-height:1.4;max-width:420px}.bb-cal p{margin:0}.bb-cal[hidden]{display:none}
 .bb-card{background:rgba(47,74,109,.18);border:2px solid var(--ct);border-radius:10px;box-sizing:border-box}
 .bb-prev canvas{width:300px;max-width:100%;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.2),0 6px 18px rgba(0,0,0,.08)}
