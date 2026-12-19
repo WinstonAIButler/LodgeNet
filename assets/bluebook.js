@@ -26,6 +26,10 @@
   const sizeOf=B=>SIZES.find(x=>x.id===(B&&B.size))||SIZES[0];
   const inch=pt=>String(+(pt/72).toFixed(2));
   const sizeName=z=>`${inch(z.w)} × ${inch(z.h)} in`;
+  /* preview size: "fit" or "actual" (true inches), and how many CSS pixels make a real inch on this screen (set by matching a bank card) */
+  const ZK="lodgenet.bb.zoom",PK="lodgenet.bb.ppi",CARD=[3.370,2.125];
+  const zoomOn=()=>{try{return localStorage.getItem(ZK)==="actual"}catch(e){return false}};
+  const ppi=()=>{try{const v=+localStorage.getItem(PK);return v>=60&&v<=250?v:96}catch(e){return 96}};
   function setSize(B){const z=sizeOf(B);PW=z.w;PH=z.h;return z}
   const PIC_W=640,PIC_Q=.78,WARN_BYTES=8e6;
   const MONTHS=["January","February","March","April","May","June","July","August","September","October","November","December"];
@@ -923,7 +927,7 @@
           <select data-kind aria-label="Kind of page">${KINDS.map(([k,n])=>`<option value="${k}"${p.k===k?" selected":""}>${n}</option>`).join("")}</select>
           <button type="button" class="btn line sm" data-mv="-1"${i?"":" disabled"} aria-label="Move page up">↑</button><button type="button" class="btn line sm" data-mv="1"${i<B.pages.length-1?"":" disabled"} aria-label="Move page down">↓</button>
           <button type="button" class="btn line sm" data-dup>Copy</button><button type="button" class="btn line sm" data-del>Delete</button></div>`:""}
-        <div class="bb-cols"><div class="bb-form">${canEdit?'<div class="bb-tools"></div>':""}${form}</div><figure class="bb-prev"><div class="bb-cv"><canvas></canvas><div class="bb-ov"></div></div><figcaption class="hint">As printed, ${sizeName(sizeOf(B))}</figcaption></figure></div>
+        <div class="bb-cols"><div class="bb-form">${canEdit?'<div class="bb-tools"></div>':""}${form}</div><figure class="bb-prev${zoomOn()?" actual":""}"><div class="bb-zm" role="group" aria-label="Preview size"><button type="button" class="bb-tb" data-zm="fit" aria-pressed="${!zoomOn()}">Fit</button><button type="button" class="bb-tb" data-zm="actual" aria-pressed="${zoomOn()}">Actual size</button><button type="button" class="bb-tb" data-zm="cal" aria-expanded="false" title="Make an inch on screen a real inch">Match my screen</button></div><div class="bb-cal" hidden></div><div class="bb-cv"><canvas></canvas><div class="bb-ov"></div></div><figcaption class="hint">As printed, ${sizeName(sizeOf(B))}</figcaption></figure></div>
       </div>`;
       wire(el,p,i);tools(p);preview();
     }
@@ -1087,14 +1091,24 @@
       const p=B.pages.find(x=>x.id===s.sel);if(!p){s.sel=B.pages[0]&&B.pages[0].id}drawPage()};
     document.addEventListener("lodgenet:sponsors",s.offS);
     let run=0,pt=0;
+    box.addEventListener("click",e=>{const b=e.target.closest("[data-zm]");if(!b||!box.contains(b))return;const k=b.dataset.zm,f=b.closest(".bb-prev");
+      if(k==="cal"){const c=f.querySelector(".bb-cal"),open=c.hidden;c.hidden=!open;b.setAttribute("aria-expanded",String(open));if(open){calUI(c);if(!f.classList.contains("actual"))f.querySelector("[data-zm=actual]").click()}return}
+      try{localStorage.setItem(ZK,k)}catch(_){}
+      f.classList.toggle("actual",k==="actual");f.querySelectorAll("[data-zm=fit],[data-zm=actual]").forEach(x=>x.setAttribute("aria-pressed",String(x.dataset.zm===k)));preview()});
+    function calUI(c){const v=ppi(),sz=n=>`width:${(CARD[0]*n).toFixed(1)}px;height:${(CARD[1]*n).toFixed(1)}px`;
+      c.innerHTML=`<p>Hold a bank card or driver's license flat against the screen, then slide until the blue box is exactly the same size. Every card is 3⅜ × 2⅛ inches. This is saved for this computer.</p><div class="bb-card" style="${sz(v)}"></div><input type="range" min="60" max="250" step="0.5" value="${v}" aria-label="Match the box to a card"><div class="bb-trow"><button type="button" class="bb-tb" data-cal="done">Done</button><button type="button" class="bb-tb" data-cal="reset">Reset</button></div>`;
+      const rg=c.querySelector("input"),cd=c.querySelector(".bb-card");
+      rg.addEventListener("input",()=>{cd.style.cssText=sz(+rg.value);try{localStorage.setItem(PK,rg.value)}catch(_){}preview()});
+      c.querySelector("[data-cal=reset]").onclick=()=>{try{localStorage.removeItem(PK)}catch(_){}calUI(c);preview()};
+      c.querySelector("[data-cal=done]").onclick=()=>{c.hidden=true;const b=c.parentElement.querySelector("[data-zm=cal]");if(b)b.setAttribute("aria-expanded","false")}}
     function preview(){clearTimeout(pt);pt=setTimeout(async()=>{
       const c=box.querySelector(".bb-prev canvas"),id=s.sel,me=++run;if(!c||!id)return;
       try{const doc=await draw(B,[id]),lib=await pdfjs(),pdf=await lib.getDocument({data:doc.output("arraybuffer")}).promise;
         if(me!==run){pdf.destroy();return}
-        const page=await pdf.getPage(1),dpr=Math.min(window.devicePixelRatio||1,2),w=Math.min(300,(c.parentElement.clientWidth||300),675*PW/PH),vp=page.getViewport({scale:w/PW*dpr});
+        const act=!!c.closest(".bb-prev.actual"),page=await pdf.getPage(1),dpr=Math.min(window.devicePixelRatio||1,act?3:2),w=act?PW/72*ppi():Math.min(300,(c.parentElement.clientWidth||300),675*PW/PH),vp=page.getViewport({scale:w/PW*dpr});
         c.width=Math.round(vp.width);c.height=Math.round(vp.height);c.style.width=w+"px";
         await page.render({canvasContext:c.getContext("2d"),viewport:vp}).promise;pdf.destroy();
-        if(me===run)overlay(doc._boxes||[],w/PW);
+        if(me===run){overlay(doc._boxes||[],w/PW);const f=box.querySelector(".bb-prev figcaption");if(f)f.textContent=(act?"Actual size, ":"As printed, ")+sizeName(sizeOf(B))+(act&&!localStorage.getItem(PK)?". Click Match my screen so an inch here is a real inch.":"")}
       }catch(e){if(me===run){const f=box.querySelector(".bb-prev figcaption");if(f)f.textContent="Couldn't draw this page: "+(e.message||e)}}
     },250)}
     drawList();drawPage();
@@ -1166,6 +1180,10 @@
 .bb-hb.drag{cursor:grabbing;background:rgba(47,74,109,.1);z-index:2}
 .bb-hb span{position:absolute;top:-18px;left:-1px;font:600 10.5px/1 system-ui,sans-serif;background:var(--ct);color:#fff;padding:3px 5px;white-space:nowrap;display:none}
 .bb-hb:hover span,.bb-hb.on span,.bb-hb:focus-visible span{display:block}
+.bb-prev{min-width:0;max-width:100%}.bb-zm{display:flex;gap:4px;flex-wrap:wrap;justify-content:center}
+.bb-prev.actual{justify-items:start;overflow:auto;max-width:min(100%,62vw)}.bb-prev.actual canvas{max-width:none}.bb-prev.actual .bb-zm,.bb-prev.actual figcaption{position:sticky;left:0}
+.bb-cal{display:grid;gap:8px;padding:10px;border:1px solid var(--line);background:var(--surface);font-size:13px;line-height:1.4;max-width:420px}.bb-cal p{margin:0}.bb-cal[hidden]{display:none}
+.bb-card{background:rgba(47,74,109,.18);border:2px solid var(--ct);border-radius:10px;box-sizing:border-box}
 .bb-prev canvas{width:300px;max-width:100%;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.2),0 6px 18px rgba(0,0,0,.08)}
 .bb-tools{max-height:none}
 .bb-tblk{display:grid;gap:6px;padding:8px;border:1px solid var(--line);background:var(--bg)}
