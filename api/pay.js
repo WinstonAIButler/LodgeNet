@@ -74,7 +74,7 @@ module.exports=async(req,res)=>{
       success_url:`${SITE}/api/pay?done=1&l=${lid}&r=${encodeURIComponent(back)}`,cancel_url:back});
     res.statusCode=303;res.setHeader("Location",s.url);res.setHeader("Cache-Control","no-store");return res.end();
   }catch(err){
-    console.error("pay:",err.message);
+    console.error("pay:",String(err.message).replace(/rk_(live|test)_[^'\s]*/g,"rk_…"));
     return html(502,"Payment","<h1>Card payments didn't start.</h1><p>Please try again in a minute, or use another way to pay.</p>");
   }
 };
