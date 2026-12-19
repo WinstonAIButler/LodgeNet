@@ -197,12 +197,29 @@ async function draft(body){
   return {subject:clean(out.subject,200),body:String(out.body||"").slice(0,8000)};
 }
 
+/* ---------- newsletter pictures for the email edition ----------
+   Gmail and Outlook don't show pictures kept inside an email, so the email edition links each newsletter picture
+   through a signed address: GET /api/mail?p=<signed {l,t,i,b}> serves only that one picture from the lodge's data. */
+async function nlPicture(res,q){
+  const t=unsign(q.get("p"));
+  const no=()=>{res.statusCode=404;res.setHeader("Cache-Control","no-store");res.end("")};
+  if(!t||!/^[0-9a-f-]{36}$/i.test(t.l||""))return no();
+  const [row]=await sb(`/rest/v1/lodges?select=data&id=eq.${t.l}`);
+  const tab=row&&row.data&&(row.data.customTabs||[]).find(x=>x&&x.id===t.t);
+  const iss=tab&&tab.c&&tab.c.newsletter&&(tab.c.newsletter.issues||[]).find(x=>x&&x.id===t.i);
+  const blk=iss&&(iss.blocks||[]).find(x=>x&&x.id===t.b);
+  const m=blk&&String(blk.pic||"").match(/^data:(image\/(?:jpeg|png|webp|gif));base64,(.+)$/);
+  if(!m)return no();
+  res.statusCode=200;res.setHeader("Content-Type",m[1]);res.setHeader("Cache-Control","public, max-age=86400");res.end(Buffer.from(m[2],"base64"));
+}
+
 module.exports=async(req,res)=>{
   const send=(status,d)=>{res.statusCode=status;res.setHeader("Content-Type","application/json");res.setHeader("Cache-Control","no-store");res.end(JSON.stringify(d))};
   const q=new URL(req.url,"https://x").searchParams;
   try{
     if(!SB_URL||!SB_SERVICE)return send(503,{error:"Email isn't set up on this site yet."});
     if(q.has("u"))return await unsubscribe(req,res,q);
+    if(q.has("p"))return await nlPicture(res,q);
     if(req.method==="GET"&&(q.has("state")||q.has("code")))return await oauthReturn(req,res,q);
     if(req.method!=="POST")return send(405,{error:"Use POST."});
     const body=req.body&&typeof req.body==="object"?req.body:JSON.parse(await readBody(req)||"{}");
@@ -251,6 +268,14 @@ module.exports=async(req,res)=>{
     }
 
     if(body.action==="draft")return send(200,await draft(body));
+
+    /* signed picture addresses for a newsletter issue's email edition */
+    if(body.action==="nlpics"){
+      const t=String(body.tab||"").slice(0,80),i=String(body.issue||"").slice(0,80);
+      const ids=(Array.isArray(body.ids)?body.ids:[]).slice(0,60).map(x=>String(x).slice(0,80));
+      const urls={};ids.forEach(b=>{urls[b]=SITE+"/api/mail?p="+sign({l:lid,t,i,b})});
+      return send(200,{urls});
+    }
 
     if(body.action==="send"){
       const kind=body.kind==="personal"?"personal":"list";
