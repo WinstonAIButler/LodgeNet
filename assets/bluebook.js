@@ -116,6 +116,7 @@
       const p=list[i];doc._boxes=[];
       try{PAGE[p.k]?PAGE[p.k](doc,p,B,nos):PAGE.text(doc,p,B,nos)}catch(e){doc.setFontSize(9);doc.text("Couldn't draw this page: "+pdfText(e.message||e),M,M+10)}
       try{extraText(doc,p,B)}catch(e){}
+      try{morePics(doc,p)}catch(e){}
       if(nos[p.id]&&p.k!=="calendar"&&p.k!=="picture"&&p.k!=="cover"){doc.setFont(bookFont("times"),"normal");doc.setFontSize(10);doc.setTextColor(26,26,26);doc.text(String(nos[p.id]),PW/2,PH-14,{align:"center"})}
     }
     if(!list.length){doc.setFontSize(11);doc.text("No pages yet.",M,M+12)}
@@ -130,6 +131,11 @@
       const L=[];t.split("\n").forEach(par=>L.push(...(par.trim()?doc.splitTextToSize(par,W):[""])));
       let y=Math.max(M,PH-30-L.length*z*l);L.forEach(x=>{doc.text(x,ax(a,M,M+W),y+z,{align:a});y+=z*l})},[M,W]);
   }
+  /* more pictures on any page (Justin, 2026-12-19): each one is its own section, img<id>, sized and dragged like the rest.
+     They start centred on the page at 40% of its width, each a little lower than the one before so they don't hide each other. */
+  const PICS=p=>Array.isArray(p.pics)?p.pics.filter(x=>x&&x.src):[];
+  function morePics(doc,p){PICS(p).forEach((x,j)=>{const k="img"+x.id,w=picW(p,k,PW*.4),h=w*aspOf(doc,x.src),x0=(PW-w)/2,y0=Math.max(4,(PH-h)/2+j*18-((PICS(p).length-1)*9));
+    sec(doc,p,k,()=>image(doc,x.src,x0,y0,w,h),[x0,w])})}
   /* a body's website (District tab, or typed on the QR codes tab) and its QR code drawn as squares, so it prints sharp */
   const webOf=p=>{const X=window.LodgeNetDistrict;return p.dist&&X&&X.web?X.web(p.dist):""};
   function qrPdf(doc,text,x,y,size){
@@ -175,7 +181,7 @@
   function image(doc,src,x,y,w,h){
     if(!src)return;
     const fmt=/^data:image\/png/.test(src)?"PNG":"JPEG",pr=doc.getImageProperties(src),k=Math.min(w/pr.width,h/pr.height);
-    const iw=pr.width*k,ih=pr.height*k;doc.addImage(src,fmt,x+(w-iw)/2,y+(h-ih)/2,iw,ih);
+    const iw=pr.width*k,ih=pr.height*k;if(fmt==="PNG")doc.addImage(src,fmt,x+(w-iw)/2,y+(h-ih)/2,iw,ih,undefined,"FAST");else doc.addImage(src,fmt,x+(w-iw)/2,y+(h-ih)/2,iw,ih);
   }
   /* each page's sections: [key, name, which style controls it takes (f font, b bold, i italic, s size, a align)] */
   /* l = line spacing (Justin, 2026-12-17: every section has its own font, size and spacing) */
@@ -188,7 +194,7 @@
     picture:[["picture","Picture","d"]]};
   /* any page can carry one more block of text of its own (p.extra), placed and styled like the rest */
   const EXTRA_SEC=["extra","Added text","fbisalw"];
-  const secsOf=p=>(SECS[p.k]||[]).concat(String(p.extra||"").trim()?[EXTRA_SEC]:[]);
+  const secsOf=p=>(SECS[p.k]||[]).concat(String(p.extra||"").trim()?[EXTRA_SEC]:[],PICS(p).map((x,j)=>["img"+x.id,"Added picture "+(j+1),"d"]));
   const SPACINGS=[1,1.15,1.5,2];
   const FONTS=[["times","Times (serif)"],["helvetica","Helvetica (sans serif)"],["courier","Courier (typewriter)"]];
   const stOf=(p,k)=>(p.st&&p.st[k])||{};
@@ -219,7 +225,7 @@
   const picFrac=(p,k)=>{const o=stOf(p,k);return +o.pz?+o.pz:+o.w?+o.w*(PW-2*M)/PW:0};
   const picW=(p,k,def)=>{const f=picFrac(p,k);return f?Math.max(PMIN,Math.min(1,f))*PW:def};
   const aspOf=(doc,src)=>{try{const r=doc.getImageProperties(src);return r.height/r.width||1}catch(e){return 1}};
-  const picDef=(p,k)=>k==="emblem"?64/PW:p.k==="cover"?(PW-2*M-60)/PW:1;
+  const picDef=(p,k)=>/^img/.test(k)?.4:k==="emblem"?64/PW:p.k==="cover"?(PW-2*M-60)/PW:1;
   /* draw one section moved by its own offset, and note the box it covers so it can be dragged on the preview */
   function sec(doc,p,k,fn,frame){
     const o=stOf(p,k),dx=+o.dx||0,dy=+o.dy||0,bx=[1e9,1e9,-1e9,-1e9];
@@ -924,6 +930,11 @@
       else form=`${F("title","Heading")}${F("body","Text",14)}`;
       /* every page: one more text section of its own (Justin, 2026-12-17) */
       if(canEdit)form+=`<div class="bb-extra">${F("extra","Added text on this page (optional)",3,"Anything else to print on this page. It starts near the bottom: drag it on the page to place it, and style it above.")}</div>`;
+      /* every page: as many more pictures as it needs (Justin, 2026-12-19) */
+      if(canEdit)form+=`<div class="field bb-more"><label>More pictures on this page (optional)</label>
+        ${PICS(p).length?`<div class="bb-pics">${PICS(p).map((x,j)=>`<figure class="bb-mp"><img src="${esc(x.src)}" alt="Added picture ${j+1}"><figcaption>Picture ${j+1}</figcaption><button type="button" class="link-btn" data-mpx="${esc(x.id)}" aria-label="Remove added picture ${j+1}">Remove</button></figure>`).join("")}</div>`:""}
+        <span class="ct-adds"><label class="btn line sm">Add pictures<input type="file" accept="image/*" multiple hidden data-mpic></label></span>
+        <p class="hint" style="margin:4px 0 0">Add as many as you need. Each one shows up on the page to drag into place; drag its side edges or use its size slider above to make it bigger or smaller.</p></div>`;
       el.innerHTML=`<div class="bb-pg">
         <div class="bb-pgh"><h3>${esc(label(p))}</h3><span class="hint">${esc(KN[p.k])}${p.from?` · page ${p.from} of ${esc(B.source||"the imported PDF")}`:""}</span></div>
         ${canEdit?`<div class="bb-pga">
@@ -959,7 +970,7 @@
             return (c&&!W.some(v=>Math.abs(v-c)<.005)?[c]:[]).concat(W).sort((a,b)=>a-b).map(v=>`<option value="${v}"${c&&Math.abs(v-c)<.005?" selected":""}>Width ${v===wMax()?"edge to edge":Math.round(v*100)+"%"}</option>`).join("")})()}</select>`:""}
           ${has("a")?`<span class="bb-tsec" role="group" aria-label="${esc(name)} alignment">${[["left","Left","M3 4h14M3 8h9M3 12h14M3 16h9"],["center","Center","M3 4h14M6 8h8M3 12h14M6 16h8"],["right","Right","M3 4h14M8 8h9M3 12h14M8 16h9"]].map(([v,n,d])=>`<button type="button" class="bb-tb" data-ta="${v}" aria-pressed="${a===v}" title="Align ${n.toLowerCase()}" aria-label="Align ${n.toLowerCase()}"><svg width="18" height="18" viewBox="0 0 20 20" aria-hidden="true"><path d="${d}" stroke="currentColor" stroke-width="1.8" fill="none" stroke-linecap="round"/></svg></button>`).join("")}</span>`:""}
           </div>`:""}${can==="d"?(()=>{const v=Math.round((picFrac(p,k)||picDef(p,k))*100),mx=100;
-            return `<div class="bb-psz"><label>Picture size <output>${v}%</output><small class="hint"> of the page width</small></label><input type="range" data-tz min="${Math.round(PMIN*100)}" max="${mx}" value="${Math.min(v,mx)}" aria-label="${esc(name)} size"></div>`})():""}${!can||can==="d"?`<p class="hint" style="margin:0">Drag it on the page to move it${can==="d"?"; drag its side edges, or use the slider, to make it bigger or smaller. It keeps its shape":""}.</p>`:""}</div>`};
+            return `<div class="bb-psz"><label>Picture size <output>${v}% · ${(v/100*PW/72).toFixed(2)} in wide</output><small class="hint"> of the page width</small></label><input type="range" data-tz min="${Math.round(PMIN*100)}" max="${mx}" value="${Math.min(v,mx)}" aria-label="${esc(name)} size"></div>`})():""}${!can||can==="d"?`<p class="hint" style="margin:0">Drag it on the page to move it${can==="d"?"; drag its side edges, or use the slider, to make it bigger or smaller. It keeps its shape":""}.</p>`:""}</div>`};
       T.innerHTML=`<p class="hint bb-th">Each section has its own style here. Drag any section on the page to move it; arrow keys nudge it (Shift for bigger steps).</p>${L.map(blk).join("")}`;
       const up=()=>{tools(p);changed(false)};
       T.querySelectorAll(".bb-tblk").forEach(el=>{const k=el.dataset.k,o=stOf(p,k),defA=defAOf(k),defB=defBOf(k),eff=key=>o[key]!=null?o[key]:key==="b"&&defB;
@@ -970,7 +981,7 @@
         const tl=q("[data-tl]");if(tl)tl.addEventListener("change",()=>{setSt(p,k,"l",+tl.value||null);up()});
         const tw=q("[data-tw]");if(tw)tw.addEventListener("change",()=>{setSt(p,k,"w",+tw.value||null);up()});
         /* picture size: the number moves as you slide, the page redraws when you let go */
-        const tz=q("[data-tz]");if(tz){const out=tz.parentNode.querySelector("output");tz.addEventListener("input",()=>{out.textContent=tz.value+"%"});
+        const tz=q("[data-tz]");if(tz){const out=tz.parentNode.querySelector("output");tz.addEventListener("input",()=>{out.textContent=tz.value+"% · "+(tz.value/100*PW/72).toFixed(2)+" in wide"});
           tz.addEventListener("change",()=>{setSt(p,k,"w",null);setSt(p,k,"pz",+tz.value/100);up()})}
         el.querySelectorAll("[data-tb]").forEach(b=>b.addEventListener("click",()=>{const key=b.dataset.tb,nv=!eff(key),dv=key==="b"&&defB;setSt(p,k,key,nv===dv?null:nv);up()}));
         el.querySelectorAll("[data-ta]").forEach(b=>b.addEventListener("click",()=>{setSt(p,k,"a",b.dataset.ta===defA?null:b.dataset.ta);up()}));
@@ -1006,7 +1017,7 @@
           const end=()=>{h.removeEventListener("pointermove",mv);h.removeEventListener("pointerup",end);h.removeEventListener("pointercancel",end);d.classList.remove("drag");
             if(Math.abs(mx)<2)return;const nw=Math.max(lo,Math.min(hi,w0+(left?-mx:mx)/k)),o=stOf(p,bx.k);
             if(isPic){setSt(p,bx.k,"w",null);setSt(p,bx.k,"pz",+(nw/PW).toFixed(3))}else setSt(p,bx.k,"w",Math.abs(nw-T)<1?null:+(nw/T).toFixed(3));/* keep the edge that wasn't dragged where it was: the emblem is pinned on the right, the cover picture is centred */
-            const an=bx.k==="emblem"?"r":bx.k==="picture"&&(p.k==="cover"||p.k==="picture")?"c":"l",dw=nw-w0,shift=an==="l"?(left?-dw:0):an==="r"?(left?0:dw):(left?-dw/2:dw/2);
+            const an=bx.k==="emblem"?"r":/^img/.test(bx.k)||bx.k==="picture"&&(p.k==="cover"||p.k==="picture")?"c":"l",dw=nw-w0,shift=an==="l"?(left?-dw:0):an==="r"?(left?0:dw):(left?-dw/2:dw/2);
             if(shift)setSt(p,bx.k,"dx",Math.round((+o.dx||0)+shift)||null);tools(p);changed(false)};
           h.addEventListener("pointermove",mv);h.addEventListener("pointerup",end);h.addEventListener("pointercancel",end)}));
         const move=(ddx,ddy)=>{const o=stOf(p,bx.k);setSt(p,bx.k,"dx",Math.round((+o.dx||0)+ddx)||null);setSt(p,bx.k,"dy",Math.round((+o.dy||0)+ddy)||null);s.sec=bx.k;tools(p);changed(false)};
@@ -1062,6 +1073,13 @@
         try{p.src=await shrink(f,p.k==="picture"?1400:700);changed();drawPage()}catch(err){msg("Couldn't add that picture: "+(err.message||err),true)}});
       const sp=el.querySelector("[data-spic]");if(sp)sp.addEventListener("change",async e=>{const f=e.target.files[0];e.target.value="";const x=sponsorOf(p);if(!f||!x)return;
         try{x.ad=await shrink(f,1400);save();drawPage()}catch(err){msg("Couldn't add that picture: "+(err.message||err),true)}});
+      /* more pictures: add several at once, remove one */
+      const mp=el.querySelector("[data-mpic]");if(mp)mp.addEventListener("change",async e=>{const fs=[...e.target.files];e.target.value="";if(!fs.length)return;
+        p.pics=Array.isArray(p.pics)?p.pics:[];let last=null;
+        for(const f of fs){try{const x={id:uid(),src:await shrink(f,1400,true)};p.pics.push(x);last="img"+x.id}catch(err){msg("Couldn't add "+f.name+": "+(err.message||err),true)}}
+        if(last){s.sec=last;s.act=true}changed();drawPage()});
+      el.querySelectorAll("[data-mpx]").forEach(b=>b.addEventListener("click",()=>{const id=b.dataset.mpx;p.pics=(p.pics||[]).filter(x=>x.id!==id);if(!p.pics.length)delete p.pics;
+        if(p.st){delete p.st["img"+id];if(!Object.keys(p.st).length)delete p.st}changed();drawPage()}));
       const up=el.querySelector("[data-unpic]");if(up)up.addEventListener("click",()=>{delete p.src;changed();drawPage()});
       /* officers */
       const offChanged=()=>{const X=DX();if(p.dist&&X){quiet=true;X.putRoster(p.dist,B.year,p.officers)}changed()};
@@ -1131,10 +1149,13 @@
     },250)}
     drawList();drawPage();
   }
-  function shrink(file,max){return new Promise((ok,no)=>{const img=new Image(),url=URL.createObjectURL(file);
+  /* alpha: a PNG keeps its see-through background (an added picture laid over the page), unless that makes it too big to save */
+  function shrink(file,max,alpha){return new Promise((ok,no)=>{const img=new Image(),url=URL.createObjectURL(file);
     img.onload=()=>{const k=Math.min(1,max/Math.max(img.width,img.height)),c=document.createElement("canvas");
       c.width=Math.max(1,Math.round(img.width*k));c.height=Math.max(1,Math.round(img.height*k));
-      const x=c.getContext("2d");x.fillStyle="#fff";x.fillRect(0,0,c.width,c.height);x.drawImage(img,0,0,c.width,c.height);URL.revokeObjectURL(url);ok(c.toDataURL("image/jpeg",.82))};
+      const x=c.getContext("2d");URL.revokeObjectURL(url);
+      if(alpha&&/png/i.test(file.type)){x.drawImage(img,0,0,c.width,c.height);const d=c.toDataURL("image/png");if(d.length<1.2e6)return ok(d);x.clearRect(0,0,c.width,c.height)}
+      x.fillStyle="#fff";x.fillRect(0,0,c.width,c.height);x.drawImage(img,0,0,c.width,c.height);ok(c.toDataURL("image/jpeg",.82))};
     img.onerror=()=>{URL.revokeObjectURL(url);no(new Error("that file isn't a picture this browser can read"))};img.src=url})}
 
   const css=document.createElement("style");
@@ -1178,6 +1199,7 @@ body.bb-resizing{cursor:col-resize;user-select:none}
 @media(max-width:560px){.bb-off{grid-template-columns:1fr 1fr}.bb-off input[data-of=n]{grid-column:span 2}}
 .bb-old ol{margin:6px 0 0;padding-left:20px;font-size:13px;color:var(--muted)}
 .bb-pic{display:block;max-width:160px;max-height:240px;border:1px solid var(--line);margin-bottom:6px}
+.bb-pics{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:6px}.bb-mp{margin:0;display:grid;justify-items:start;gap:2px;font-size:12px}.bb-mp img{display:block;max-width:96px;max-height:96px;border:1px solid var(--line);background:repeating-conic-gradient(#eee 0 25%,#fff 0 50%) 0 0/12px 12px}.bb-mp figcaption{color:var(--muted)}
 .bb-prev{margin:0;display:grid;gap:6px;justify-items:center;position:sticky;top:12px}
 .bb-szh{display:grid;gap:2px}
 .bb-szw{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:16px;align-items:start}@media(max-width:760px){.bb-szw{grid-template-columns:1fr}}
