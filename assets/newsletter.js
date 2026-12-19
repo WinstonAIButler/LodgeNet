@@ -26,7 +26,7 @@
   const GZF="Playfair+Display:ital,wght@0,400;0,700;0,900;1,400;1,700";
   const fontsURL=b=>{const x=[...new Set([b.rtf,b.rsf])].map(n=>FACES[n]&&FACES[n][0]).concat(b.fq?b.fq.replace(/^family=/,"").split("&family="):[],b.gz?[GZF]:[]).filter(Boolean);return x.length?FONTS.replace("&display",x.map(s=>"&family="+s).join("")+"&display"):FONTS};
   const MONTHS=["January","February","March","April","May","June","July","August","September","October","November","December"];
-  const KINDS=[["story","Story"],["brother","Meet Your Brother"],["dates","Dates & events"],["cal","Calendar month"],["photo","Picture"]];
+  const KINDS=[["story","Story"],["brother","Meet Your Brother"],["dates","Dates & events"],["cal","Calendar month"],["photo","Picture"],["quote","Pull quote"]];
   const KN=Object.fromEntries(KINDS);
   const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,6);
   const esc=v=>String(v==null?"":v).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
@@ -62,7 +62,7 @@
       ralign:["left","center","right"].includes(L.ralign)?L.ralign:"left",rpad:num(L.rpad,4,48,12),rstripe:hex(L.rstripe),rsth:num(L.rsth,0,16,5),
       rtop:num(L.rtop,0,30,10),
       /* the Gazette style (Justin, 2026-12-19): an old-newspaper page, the emblem centred over a one-line title */
-      gz:L.style==="gazette",gzlogo:typeof L.gzlogo==="string"?L.gzlogo:"",gzts:num(L.gzts,18,64,0),gzline:typeof L.gzline==="string"?L.gzline:"",gzlsize:num(L.gzlsize,50,180,104)};
+      gz:L.style==="gazette",gzlogo:typeof L.gzlogo==="string"?L.gzlogo:"",gzts:num(L.gzts,18,64,0),gzline:typeof L.gzline==="string"?L.gzline:"",gzlsize:num(L.gzlsize,50,180,104),gzemail:typeof L.gzemail==="string"?L.gzemail:"",gzmotto:typeof L.gzmotto==="string"?L.gzmotto:""};
   }
   /* dates & events: space between the date and the details, the date column's width (fixed widths let long dates wrap),
      and the space between one date and the next */
@@ -87,7 +87,10 @@
       :`<div class="nl-ban">${b.rbadge?`<img src="${esc(lg)}" alt="">`:""}<div><div class="t">${esc(I.title||"Newsletter")}</div>${I.sub?`<div class="s">${esc(I.sub)}</div>`:""}</div></div>`)+`<div class="nl-gold"></div>`;
   }
   /* the Gazette title stays on one line: once the fonts are in, shrink any title that runs past its line */
-  const GZFIT=`function gzFit(r){(r||document).querySelectorAll(".gz-t").forEach(t=>{if(t.dataset.fixed)return;let z=parseFloat(t.style.fontSize)||36;while(z>14&&t.scrollWidth>t.parentNode.clientWidth+1){z-=.5;t.style.fontSize=z+"px"}})}`;
+  const GZFIT=`function gzFit(r){r=r||document;r.querySelectorAll(".nl-g").forEach(g=>{const K=[...g.children].filter(c=>c.offsetHeight),rows=[];K.forEach(c=>{c.classList.remove("gz-colr","gz-rowt","gz-first","gz-last");const t=c.offsetTop,w=rows.find(z=>Math.abs(z.t-t)<6);w?w.c.push(c):rows.push({t,c:[c]})});
+    rows.forEach((w,i)=>{const hh=Math.max(...w.c.map(c=>c.offsetHeight)),L=Math.min(...w.c.map(c=>c.offsetLeft)),Rr=Math.max(...w.c.map(c=>c.offsetLeft));
+      w.c.forEach(c=>{if(c.offsetLeft>L+4){c.classList.add("gz-colr");c.style.setProperty("--gzrh",hh+"px")}if(i&&rows[i-1].c.length>1){c.classList.add("gz-rowt");if(c.offsetLeft<=L+4)c.classList.add("gz-first");if(c.offsetLeft>=Rr-4)c.classList.add("gz-last")}})})});
+  r.querySelectorAll(".gz-t").forEach(t=>{if(t.dataset.fixed)return;let z=parseFloat(t.style.fontSize)||36;while(z>14&&t.scrollWidth>t.parentNode.clientWidth+1){z-=.5;t.style.fontSize=z+"px"}})}`;
   const gzFit=new Function("r",GZFIT+";gzFit(r)");
   const abs=u=>{try{return new URL(u,location.href).href}catch(e){return u}};
 
@@ -120,24 +123,39 @@ ${ribbonCSS(b)}
 .nl-cal>i{font:600 10.5px ${b.hf};letter-spacing:.14em;text-transform:uppercase;font-style:normal;text-align:center;padding:4px 0;background:${b.main};color:#fff;border-right:1px solid #c9d3dd}
 .nl-cal>div{min-height:64px;padding:3px 4px;border-right:1px solid #c9d3dd;border-bottom:1px solid #c9d3dd;display:flex;flex-direction:column;gap:1px;min-width:0}
 .nl-cal>div>b{font:600 11px ${b.hf}}.nl-cal>div>span{font-size:9.5px;line-height:1.2;border-left:2px solid ${b.main};padding-left:3px;overflow-wrap:anywhere}
+.nl-k{font:700 11px ${b.hf};letter-spacing:.14em;text-transform:uppercase;color:${b.main};margin:0 0 2px}
+.nl-deck{font-style:italic;margin:0 0 6px;font-size:1.08em}.nl-by{display:flex;align-items:center;gap:10px;font-size:11px;letter-spacing:.12em;text-transform:uppercase;margin:0 0 10px}.nl-by::before,.nl-by::after{content:"";flex:1;border-top:1px solid currentColor;opacity:.6}
+.nl-hs-l>.nl-h,.nl-hs-l .nl-h{font-size:26px}.nl-hs-xl>.nl-h,.nl-hs-xl .nl-h{font-size:36px;text-align:center}.nl-hs-xl .nl-deck,.nl-hs-xl .nl-k{text-align:center}
+.nl-dc .nl-b>p:first-child::first-letter{float:left;font:700 3.4em/.8 ${b.hf};padding:4px 6px 0 0;color:${b.main}}
+.nl-quote{margin:0;padding:10px 4px;border-top:1px solid ${b.dark};border-bottom:1px solid ${b.dark};text-align:center}.nl-quote p{font:italic 600 17px/1.3 ${b.hf};margin:0 0 4px}.nl-quote cite{font:600 11px ${b.bf};font-style:normal;letter-spacing:.12em;text-transform:uppercase}
+.nl-boxed{border:1.5px solid ${b.dark};padding:0 12px 8px}.nl-boxed>div>.nl-h{margin:0 -12px 8px;background:${b.dark};color:#fff;text-align:center;font-size:14px;padding:5px 0}.nl-boxed .nl-r{display:none}
+.nl-col{display:flex;flex-direction:column;gap:14px;min-width:0}.nl-g>.nl-col>*{width:100%}
 .nl-bar{position:absolute;left:0;right:0;bottom:0;height:8px;background:linear-gradient(90deg,${b.main} 0 75%,${b.accent} 75%)}`+(b.gz?GZ(b):"");
   /* the Gazette: cream newsprint, Playfair headlines, thin rules between items, boxed notices, a ruled footer */
   const GZ=b=>{const ink="#1d1416",rule="#b7a98c",H="'Playfair Display','Bodoni 72',Didot,Georgia,serif";return `
-.nl-pg{background:#F5EFE1;background-image:radial-gradient(rgba(120,90,40,.05) 1px,transparent 1.2px),radial-gradient(rgba(120,90,40,.035) 1px,transparent 1.2px);background-size:7px 7px,11px 11px;background-position:0 0,3px 5px;color:${ink};padding:30px 44px 46px}
+.nl-pg{background:#F5EFE1;background-image:radial-gradient(rgba(120,90,40,.05) 1px,transparent 1.2px),radial-gradient(rgba(120,90,40,.035) 1px,transparent 1.2px);background-size:7px 7px,11px 11px;background-position:0 0,3px 5px;color:${ink};padding:22px 44px 52px}
 .gz-top{display:grid;grid-template-columns:1fr auto 1fr;gap:10px;font:12px ${b.bf};font-variant:small-caps;letter-spacing:.08em;padding-bottom:4px;border-bottom:1px solid ${ink}}.gz-top .r{text-align:right}
-.gz-mast{display:grid;justify-items:center;gap:3px;padding:8px 0 0}.gz-mast img{width:${b.gzlsize}px;height:auto;display:block}
+.gz-mast{display:grid;justify-items:center;gap:1px;padding:4px 0 0}.gz-mast img{width:${b.gzlsize}px;height:auto;display:block}
 .gz-t{font-family:${H};font-weight:700;line-height:1.02;color:${b.dark};white-space:nowrap;letter-spacing:-.005em;text-align:center}
 .gz-s{font:italic 14px ${b.bf};text-align:center;padding:2px 0 6px}
 .gz-rule{border-top:3px solid ${b.dark};border-bottom:1px solid ${b.dark};height:6px;margin-bottom:4px}
-.nl-g{gap:14px 26px;margin-top:12px}
-.nl-sec{border-top:1px solid ${rule};padding-top:9px}
-.nl-h{font:700 20px/1.12 ${H};letter-spacing:0;text-transform:none;color:${ink};margin:0 0 6px}.nl-r{display:none}
-.nl-b p{text-align:justify;hyphens:auto}.nl-b a{color:${b.dark}}
-.nl-g>.nl-sec:first-child{border-top:0;padding-top:0}.nl-pg:first-child .nl-g>.nl-sec:first-child .nl-h{font-size:28px;text-align:center}
-.nl-pg:first-child .nl-g>.nl-sec:first-child .nl-b>p:first-child::first-letter{float:left;font:700 46px/.8 ${H};padding:5px 6px 0 0;color:${b.dark}}
-.nl-pic{border:1px solid ${ink};padding:3px;background:#fff;filter:sepia(.25) saturate(.9)}.nl-cap{color:#3a2c30;font-size:11.5px}
+.nl-g{gap:12px 26px;margin-top:8px}.nl-col{gap:10px}
+.nl-sec{position:relative}.nl-col{position:relative}
+.gz-colr::before{content:"";position:absolute;left:-13.5px;top:0;height:var(--gzrh,100%);border-left:1px solid ${rule}}
+.gz-rowt::after{content:"";position:absolute;left:-13px;right:-13px;top:-8px;border-top:1px solid ${rule}}.gz-rowt.gz-first::after{left:0}.gz-rowt.gz-last::after{right:0}
+.nl-k{font:700 12px ${b.bf};font-variant:small-caps;text-transform:none;letter-spacing:.1em;color:color-mix(in srgb,${b.dark} 65%,#b0569f)}
+.nl-deck{font:italic 15px/1.3 ${b.bf};color:${ink}}.nl-by{font:12px ${b.bf};font-variant:small-caps;text-transform:none;letter-spacing:.1em;color:${ink}}
+.nl-hs-xl>.nl-h,.nl-hs-xl .nl-h{font:700 35px/1.05 ${H};letter-spacing:-.01em;margin-bottom:3px}.nl-hs-l>.nl-h,.nl-hs-l .nl-h{font:700 26px/1.1 ${H}}
+.nl-dc .nl-b>p:first-child::first-letter{font:700 46px/.8 ${H};color:${b.dark}}
+.nl-quote{border-color:${ink}}.nl-quote p{font:italic 600 17px/1.3 ${H};color:${b.dark}}.nl-quote cite{font:12px ${b.bf};font-variant:small-caps;text-transform:none;letter-spacing:.1em;color:color-mix(in srgb,${b.dark} 65%,#b0569f)}
+.nl-dates .nl-dl{row-gap:0!important}.nl-dates .nl-dl>*{padding:3px 0;border-bottom:1px dotted ${rule}}.nl-dates .nl-dl>:nth-last-child(-n+2){border-bottom:0}
+.gz-foot{display:grid;grid-template-columns:auto 1fr auto 1fr auto;align-items:center;gap:14px;bottom:10px;border-top:3px solid ${b.dark};padding-top:4px}.gz-foot img{width:30px;height:30px;object-fit:contain}.gz-foot b{font:700 18px ${H};letter-spacing:0;color:${b.dark};text-align:center}.gz-foot span{text-align:center}
+.nl-h{font:700 19px/1.12 ${H};letter-spacing:0;text-transform:none;color:${ink};margin:0 0 5px}.nl-r{display:none}
+.nl-pg{font-size:12px;line-height:1.36}.nl-b p{text-align:justify;hyphens:auto;margin:0 0 5px}.nl-dl b{white-space:normal}.nl-b a{color:${b.dark}}
+.nl-pic{border:1px solid ${ink};padding:4px;background:#fff;box-sizing:border-box}.nl-cap{color:#3a2c30;font-size:11.5px}
 .nl-bro{border:1.5px solid ${b.dark};border-top:1.5px solid ${b.dark};background:rgba(255,255,255,.4);padding:0 12px 10px}
-.nl-bro>.nl-h,.nl-dates>.nl-h,.nl-calsec>.nl-h{margin:0 -12px 9px;background:${b.dark};color:#fff;text-align:center;font:600 13px ${b.bf};font-variant:small-caps;letter-spacing:.1em;padding:5px 0}
+.nl-boxed{border:1.5px solid ${b.dark};background:rgba(255,255,255,.35)}.nl-boxed .nl-b p{text-align:left;hyphens:manual}
+.nl-bro>.nl-h,.nl-dates>.nl-h,.nl-calsec>.nl-h,.nl-boxed>div>.nl-h{margin:0 -12px 9px;background:${b.dark};color:#fff;text-align:center;font:600 13px ${b.bf};font-variant:small-caps;letter-spacing:.1em;padding:5px 0}
 .nl-dates{border:1.5px solid ${b.dark};background:rgba(255,255,255,.35);padding:0 12px 8px}.nl-dl b{font:700 13px ${b.bf};letter-spacing:0;text-transform:none;color:${b.dark}}
 .nl-calsec{border:1.5px solid ${b.dark};padding:0 12px 10px}.nl-calm{font:700 16px ${H};letter-spacing:0;text-transform:none}.nl-cal>i{background:${b.dark}}.nl-cal>div>span{border-left-color:${b.accent}}
 .nl-hd{border-bottom:0;padding-bottom:0}.nl-hd b{font:700 22px ${H};letter-spacing:0;text-transform:none;color:${b.dark}}.nl-hd span{font:12px ${b.bf};font-variant:small-caps;letter-spacing:.08em;text-transform:none;color:${ink}}
@@ -163,11 +181,14 @@ ${ribbonCSS(b)}
     for(let i=(first+len)%7;i%7;i++)h+="<div></div>";
     return cap+h+"</div>"}
   function section(x,b,I){
-    const H=x.h?`<h3 class="nl-h">${esc(x.h)}</h3><div class="nl-r"></div>`:"";
+    /* a small label over the heading, the heading, a line under it and a byline (Justin, 2026-12-19) */
+    const H=(x.kick?`<div class="nl-k">${esc(x.kick)}</div>`:"")+(x.h?`<h3 class="nl-h">${esc(x.h)}</h3><div class="nl-r"></div>`:"")
+      +(x.deck?`<p class="nl-deck">${inline(x.deck)}</p>`:"")+(x.by?`<div class="nl-by"><span>${esc(x.by)}</span></div>`:"");
+    if(x.k==="quote")return `<blockquote class="nl-sec nl-quote">${H}<p>${inline(x.body||"")}</p>${x.who?`<cite>${esc(x.who)}</cite>`:""}</blockquote>`;
     if(x.k==="cal")return `<div class="nl-full nl-sec nl-calsec">${H}${calHTML(I,x)}${x.body?`<div class="nl-b">${prose(x.body)}</div>`:""}</div>`;
     if(x.k==="story"){
       const text=`<div>${H}<div class="nl-b">${prose(x.body)}</div></div>`;
-      if(!x.pic)return `<div class="${x.wide?"nl-full ":""}nl-sec">${text}</div>`;
+      if(!x.pic)return `<div class="${x.wide?"nl-full ":""}${x.box?"nl-boxed ":""}nl-sec">${text}</div>`;
       if(x.lay!=="beside"){const pw=num(x.pw,15,70,45);
         /* the picture floats in the corner and the heading and writing flow around it (Justin, 2026-12-17) */
         return `<div class="nl-full nl-wrap nl-sec"><figure class="nl-fl${x.side==="left"?" left":""}" style="width:${pw}%">${pic(x,0)}${x.cap?`<figcaption class="nl-cap">${esc(x.cap)}</figcaption>`:""}</figure>${H}<div class="nl-b">${prose(x.body)}</div></div>`}
@@ -185,19 +206,29 @@ ${ribbonCSS(b)}
   }
   /* sections split into pages wherever one is marked "starts a new page" */
   function pagesOf(I){const P=[[]];(I.blocks||[]).forEach((x,i)=>{if(x.pb&&P[P.length-1].length)P.push([]);P[P.length-1].push(x)});return P}
+  /* a section marked "under" stacks below the one before it, in the same column */
+  function cols(secs){const G=[];secs.forEach((x,i)=>{if(x.under&&i&&G.length)G[G.length-1].push(x);else G.push([x])});return G}
   function issueHTML(I,b,o={}){
-    const logo=o.abs?abs(b.logo):b.logo,P=pagesOf(I),when=esc(I.when||""),no=I.no?`Issue No. ${esc(I.no)}`:"";
+    const logo=o.abs?abs(b.logo):b.logo,P=pagesOf(I),when=esc(I.when||""),no=I.no?(/^\d+$/.test(String(I.no).trim())?`Issue No. ${esc(I.no)}`:esc(I.no)):"";
     const gzt=I.title||"Newsletter",gzs=b.gzts||Math.max(20,Math.min(56,Math.floor(CONTENT_W/(gzt.length*.47))));
     const gzHead=()=>`<div class="gz-top"><span>${no}</span><span>${esc(b.gzline||b.name)}</span><span class="r">${when}</span></div>
       <div class="gz-mast">${b.rbadge?`<img src="${esc(o.abs?abs(b.gzlogo||b.logo):b.gzlogo||b.logo)}" alt="">`:""}<div class="gz-t" style="font-size:${gzs}px"${b.gzts?' data-fixed="1"':""}>${esc(gzt)}</div>${I.sub?`<div class="gz-s">${esc(I.sub)}</div>`:""}</div><div class="gz-rule"></div>`;
     return P.map((secs,n)=>`<div class="nl-pg">${n===0&&b.gz?gzHead():n===0?`<div class="nl-top"><span>${when}</span><span class="c">${esc(b.name)}</span><span class="r">${no}</span></div>
       ${ribbonHTML(I,b,logo)}`
       :`<div class="nl-hd"><b>${esc(b.name)}</b><span>${[when,no].filter(Boolean).join(" · ")}</span><img src="${esc(logo)}" alt=""></div>`}
-      <div class="nl-g">${secs.map(x=>{const h=section(x,b,I),sw=num(x.sw,20,100,0)||(x.k==="photo"&&x.pic&&+x.pw>50&&!x.wide?Math.min(100,+x.pw):0),st=sw?` style="width:calc(${sw}% - ${(28*(1-sw/100)).toFixed(2)}px)"`:"";
-        /* a section that already has a style (a picture's figure) gets the width added to it, not a second style */
-        const tag=(h.match(/^<[^>]*>/)||[""])[0];if(sw&&/ style="/.test(tag))return (o.edit?h.replace(/^(<\w+)/,`$1 data-nid="${esc(x.id)}"`):h).replace(/ style="/,` style="width:calc(${sw}% - ${(28*(1-sw/100)).toFixed(2)}px);`);
-        return h.replace(/^(<\w+)/,`$1${o.edit?` data-nid="${esc(x.id)}"`:""}${st}`)}).join("")}</div>
-      <div class="nl-foot"><span>${esc(b.name)}</span><span>${esc(I.title||"Newsletter")}${when?" · "+when:""}</span><span>${n+1}${P.length>1?" of "+P.length:""}</span></div><div class="nl-bar"></div></div>`).join("");
+      <div class="nl-g">${cols(secs).map(G=>{const one=x=>{const h=section(x,b,I),sw=G.length>1?0:num(x.sw,20,100,0)||(x.k==="photo"&&x.pic&&+x.pw>50&&!x.wide?Math.min(100,+x.pw):0);
+          /* width, a set height (never shorter than the writing: the type keeps its size and the words re-flow), heading size, drop cap */
+          const css=[sw?`width:calc(${sw}% - ${(28*(1-sw/100)).toFixed(2)}px)`:"",+x.sh?`min-height:${num(x.sh,20,1000,0)}px`:""].filter(Boolean).join(";");
+          const cls=[x.hs==="l"?"nl-hs-l":x.hs==="xl"?"nl-hs-xl":"",x.dc?"nl-dc":""].filter(Boolean).join(" ");
+          let t=h;if(cls)t=t.replace(/^(<\w+[^>]*?class=")/,`$1${cls} `);
+          const tag=(t.match(/^<[^>]*>/)||[""])[0];
+          if(css&&/ style="/.test(tag))t=t.replace(/ style="/,` style="${css};`);else if(css)t=t.replace(/^(<\w+)/,`$1 style="${css}"`);
+          return o.edit?t.replace(/^(<\w+)/,`$1 data-nid="${esc(x.id)}"`):t};
+        if(G.length===1)return one(G[0]);
+        /* sections stacked in one column share the first one's width */
+        const sw=num(G[0].sw,20,100,0)||50;
+        return `<div class="nl-col"${o.edit?` data-cw="${esc(G[0].id)}"`:""} style="width:calc(${sw}% - ${(28*(1-sw/100)).toFixed(2)}px)">${G.map(one).join("")}</div>`}).join("")}</div>
+      ${b.gz&&(b.gzemail||b.gzmotto)?`<div class="nl-foot gz-foot"><img src="${esc(logo)}" alt=""><span>${b.gzemail?"Connect with us":esc(b.name)}</span><b>${esc(b.gzemail)}</b><span>${esc(b.gzmotto)}${P.length>1?` · Page ${n+1} of ${P.length}`:""}</span><img src="${esc(logo)}" alt=""></div>`:`<div class="nl-foot"><span>${esc(b.name)}</span><span>${esc(I.title||"Newsletter")}${when?" · "+when:""}</span><span>${n+1}${P.length>1?" of "+P.length:""}</span></div>`}<div class="nl-bar"></div></div>`).join("");
   }
 
   /* ---------- pictures: shrunk to a small JPEG so the lodge's data stays light ---------- */
@@ -285,7 +316,7 @@ ${ribbonCSS(b)}
 
     function picker(){
       const p=$(".nl-pick");
-      p.innerHTML=N.issues.length?N.issues.slice().reverse().map(i=>`<option value="${esc(i.id)}"${i.id===s.sel?" selected":""}>${esc(i.when||"Undated")}${i.no?" · Issue No. "+esc(i.no):""}</option>`).join(""):'<option>No issues yet</option>';
+      p.innerHTML=N.issues.length?N.issues.slice().reverse().map(i=>`<option value="${esc(i.id)}"${i.id===s.sel?" selected":""}>${esc(i.when||"Undated")}${i.no?" · "+(/^\d+$/.test(String(i.no).trim())?"Issue No. ":"")+esc(i.no):""}</option>`).join(""):'<option>No issues yet</option>';
       p.disabled=!N.issues.length;$("[data-print]").disabled=!N.issues.length;
     }
     $(".nl-pick").addEventListener("change",e=>{s.sel=e.target.value;s.open=null;draw()});
@@ -393,6 +424,8 @@ ${ribbonCSS(b)}
           <div class="field nl-rng"><label>Title size <output>${b.gzts?b.gzts+"px":"fits the line"}</output></label><input type="range" data-gzn="gzts" min="18" max="64" value="${b.gzts||36}"></div>
           ${b.gzts?'<button type="button" class="link-btn" data-gzfit>Fit the title to the line</button>':""}</div>
           <div class="field" style="max-width:520px"><label>Line across the top, between the issue number and the date</label><input data-l="gzline" value="${esc(L.gzline||"")}" placeholder="${esc(b.name)}"></div>
+          <div class="nl-two" style="max-width:640px"><div class="field"><label>Email in the footer</label><input data-l="gzemail" value="${esc(L.gzemail||"")}" placeholder="club@example.com"></div>
+          <div class="field"><label>Motto in the footer</label><input data-l="gzmotto" value="${esc(L.gzmotto||"")}" placeholder="Spes mea in Deo est"></div></div>
           <p class="hint">The title and the line under it are typed per issue (Title on the banner, Under the title). The title stays on one line.</p>`
         :`<h4 class="nl-lkh">Ribbon at the top</h4>
         <div class="nl-rprev" aria-label="Ribbon preview"></div>
@@ -418,7 +451,7 @@ ${ribbonCSS(b)}
       if(!I){E.innerHTML='<p class="hint">No issues yet. Choose <b>+ New issue</b> to start the first one.</p>';return}
       E.innerHTML=`<div class="nl-mast">
           <div class="field"><label>Month</label><input data-i="when" value="${esc(I.when)}" placeholder="April 2026"></div>
-          <div class="field nl-no"><label>Issue No.</label><input data-i="no" inputmode="numeric" value="${esc(I.no)}"></div>
+          <div class="field nl-no"><label>Issue No.</label><input data-i="no" title="A number, or your own wording such as Vol. I · No. 1" value="${esc(I.no)}"></div>
           <div class="field nl-wide"><label>Title on the banner</label><input data-i="title" value="${esc(I.title)}" placeholder="29th Masonic District"></div>
           <div class="field nl-wide"><label>Under the title</label><input data-i="sub" value="${esc(I.sub)}" placeholder="Newsletter"></div></div>
         <ol class="nl-secs">${I.blocks.map((x,i)=>`<li class="nl-si${s.open===x.id?" open":""}" data-s="${esc(x.id)}">
@@ -441,7 +474,8 @@ ${ribbonCSS(b)}
         li.querySelectorAll("[data-mv]").forEach(btn=>btn.addEventListener("click",()=>{const j=i+ +btn.dataset.mv;[I.blocks[i],I.blocks[j]]=[I.blocks[j],I.blocks[i]];changed();editor()}));
         li.querySelectorAll("[data-f]").forEach(el=>el.addEventListener(el.type==="checkbox"||el.tagName==="SELECT"?"change":"input",()=>{
           const f=el.dataset.f;x[f]=el.type==="checkbox"?el.checked:el.type==="range"?+el.value:el.value;changed();
-          const o=el.type==="range"&&el.closest(".field").querySelector("output");if(o)o.textContent=el.value+(o.dataset.u||"px");
+          const o=el.type==="range"&&el.closest(".field").querySelector("output");if(o)o.textContent=f==="sh"&&!+el.value?"fits the writing":el.value+(o.dataset.u||"px");
+          if(f==="sh"&&!+el.value)delete x.sh;
           if(el.hasAttribute("data-re"))editor();
           if(["h","name","cap"].includes(f)){const t2=li.querySelector(".nl-st b");if(t2)t2.textContent=x.h||x.name||x.cap||"(no heading)"}}));
         li.querySelectorAll("[data-d]").forEach(el=>el.addEventListener("input",()=>{const [r,f]=el.dataset.d.split(":");x.items[+r][f]=el.value;changed()}));
@@ -462,19 +496,22 @@ ${ribbonCSS(b)}
       const P=`<div class="nl-pf">${x.pic?`<img src="${x.pic}" alt="">`:""}<label class="btn line sm">${x.pic?"Change":"Add"} the ${x.k==="brother"?"portrait":"picture"}<input type="file" accept="image/*" hidden data-pic></label>${x.pic?'<button type="button" class="link-btn" data-unpic>Remove</button>':""}</div>`;
       const H=["story","dates","photo"].includes(x.k)?`<div class="field"><label>Picture height</label><select data-f="ph">${(()=>{const O=[["200","Short"],["260","Medium"],["320","Tall"],["400","Very tall"]],v0=+x.ph||260,near=O.reduce((m,o)=>Math.abs(+o[0]-v0)<Math.abs(+m[0]-v0)?o:m)[0];
         return O.map(([v,n])=>`<option value="${v}"${near===v?" selected":""}>${n}</option>`).join("")})()}</select></div>`:"";
+      const HF=()=>f("kick","Small label over the heading (optional)",x.kick)+f("h","Heading",x.h)
+        +(x.k==="story"||x.k==="quote"?f("deck","Line under the heading (optional)",x.deck)+f("by","Byline, between two rules (optional)",x.by):"");
       let body="";
-      if(x.k==="story")body=f("h","Heading",x.h)+f("body","Writing",x.body,"area")+P+(x.pic?`<div class="field"><label>Picture and writing</label><select data-f="lay" data-re><option value="wrap"${x.lay!=="beside"?" selected":""}>Writing flows around the picture</option><option value="beside"${x.lay==="beside"?" selected":""}>Picture beside the writing, in two columns</option></select></div>
+      if(x.k==="quote")body=HF()+f("body","The quote",x.body,"area")+f("who","Who said it",x.who);
+      if(x.k==="story")body=HF()+f("body","Writing",x.body,"area")+P+(x.pic?`<div class="field"><label>Picture and writing</label><select data-f="lay" data-re><option value="wrap"${x.lay!=="beside"?" selected":""}>Writing flows around the picture</option><option value="beside"${x.lay==="beside"?" selected":""}>Picture beside the writing, in two columns</option></select></div>
           <div class="nl-two"><div class="field"><label>Picture goes</label><select data-f="side"><option value="right"${x.side!=="left"?" selected":""}>On the right</option><option value="left"${x.side==="left"?" selected":""}>On the left</option></select></div></div>
           ${x.lay!=="beside"?`<div class="field nl-rng"><label>Picture size <output data-u="%">${num(x.pw,15,70,45)}%</output></label><input type="range" data-f="pw" min="15" max="70" step="1" value="${num(x.pw,15,70,45)}"><p class="hint" style="margin:2px 0 0">The whole picture grows or shrinks and keeps its shape; nothing is cut off or squashed.</p></div>`:`<div class="field nl-rng"><label>Picture size <output data-u="%">${num(x.pw,15,70,50)}%</output></label><input type="range" data-f="pw" min="15" max="70" step="1" value="${num(x.pw,15,70,50)}"><p class="hint" style="margin:2px 0 0">The whole picture grows or shrinks and keeps its shape; nothing is cut off or squashed.</p></div>`}`+f("cap","Caption (optional)",x.cap):`<label class="check"><input type="checkbox" data-f="wide"${x.wide?" checked":""}> Full width (without a picture, a story takes half the page)</label>`);
-      if(x.k==="brother")body=f("h","Heading",x.h)+f("name","Name",x.name)+f("lodge","Lodge",x.lodge)+f("bio","Bio",x.bio,"area")+f("words","In his own words",x.words,"area")+P+(x.pic?`<div class="field nl-rng"><label>Portrait size <output data-u="px">${num(x.pz,60,320,104)}px</output></label><input type="range" data-f="pz" min="60" max="320" step="1" value="${num(x.pz,60,320,104)}"><p class="hint" style="margin:2px 0 0">The whole picture grows or shrinks and keeps its shape; nothing is cut off or squashed.</p></div>`:"");
-      if(x.k==="dates")body=f("h","Heading",x.h)+`<div class="nl-dates-ed">${(x.items||[]).map((r,j)=>`<div class="nl-dr"><input data-d="${j}:d" value="${esc(r.d)}" placeholder="Tue, Jan 12" aria-label="Date"><input data-d="${j}:w" value="${esc(r.w)}" placeholder="What and where" aria-label="What"><button type="button" class="link-btn" data-deldate="${j}" aria-label="Remove this date">×</button></div>`).join("")}<button type="button" class="btn line sm" data-adddate>+ Add a date</button></div>`
+      if(x.k==="brother")body=HF()+f("name","Name",x.name)+f("lodge","Lodge",x.lodge)+f("bio","Bio",x.bio,"area")+f("words","In his own words",x.words,"area")+P+(x.pic?`<div class="field nl-rng"><label>Portrait size <output data-u="px">${num(x.pz,60,320,104)}px</output></label><input type="range" data-f="pz" min="60" max="320" step="1" value="${num(x.pz,60,320,104)}"><p class="hint" style="margin:2px 0 0">The whole picture grows or shrinks and keeps its shape; nothing is cut off or squashed.</p></div>`:"");
+      if(x.k==="dates")body=HF()+`<div class="nl-dates-ed">${(x.items||[]).map((r,j)=>`<div class="nl-dr"><input data-d="${j}:d" value="${esc(r.d)}" placeholder="Tue, Jan 12" aria-label="Date"><input data-d="${j}:w" value="${esc(r.w)}" placeholder="What and where" aria-label="What"><button type="button" class="link-btn" data-deldate="${j}" aria-label="Remove this date">×</button></div>`).join("")}<button type="button" class="btn line sm" data-adddate>+ Add a date</button></div>`
         +`<div class="nl-two"><div class="field nl-rng"><label>Space between date and details <output>${num(x.dgap,4,120,16)}px</output></label><input type="range" data-f="dgap" min="4" max="120" value="${num(x.dgap,4,120,16)}"></div>
           <div class="field nl-rng"><label>Space between dates <output>${num(x.drow,2,40,4)}px</output></label><input type="range" data-f="drow" min="2" max="40" value="${num(x.drow,2,40,4)}"></div></div>
           <div class="field"><label>Date lines up with the details</label><select data-f="dal"><option value="middle"${x.dal!=="top"?" selected":""}>In the middle (even space above and below)</option><option value="top"${x.dal==="top"?" selected":""}>At the top line</option></select></div>
           <div class="field"><label>Date column</label><select data-f="dw">${[["0","As wide as the longest date"],["120","Narrow (long dates wrap)"],["170","Medium"],["220","Wide"],["280","Extra wide"]].map(([v,n])=>`<option value="${v}"${String(num(x.dw,80,360,0))===v?" selected":""}>${n}</option>`).join("")}</select></div>`
         +f("body","Note under the dates",x.body,"area");
       if(x.k==="cal"){const sel=(k,o)=>`<select data-f="${k}">${o.map(([v,n])=>`<option value="${v}"${(x[k]||o[0][0])===v?" selected":""}>${n}</option>`).join("")}</select>`;
-        body=f("h","Heading",x.h)+`<div class="nl-two"><div class="field"><label>Month</label>${sel("mon",[["next","The month after this issue"],["this","This issue's month"]])}</div>
+        body=HF()+`<div class="nl-two"><div class="field"><label>Month</label>${sel("mon",[["next","The month after this issue"],["this","This issue's month"]])}</div>
           <div class="field"><label>Show</label>${sel("show",[["all","Everything on the Event Calendar"],["ours","Only our lodge's own events"]])}</div></div>
           <div class="field"><label>Layout</label>${sel("lay",[["grid","A month calendar"],["list","A list of dates"]])}</div>`+f("body","Note under it (optional)",x.body,"area")
           +'<p class="hint">Filled in from the Event Calendar tab each time the issue is shown or printed, so it stays up to date.</p>'}
@@ -482,6 +519,10 @@ ${ribbonCSS(b)}
       const defW=x.k==="cal"||x.k==="dates"||(x.k==="story"&&x.pic)||x.wide?100:50,sw=num(x.sw,20,100,0)||defW;
       body+=`<div class="field nl-rng"><label>Section width <output data-u="%">${sw}%</output>${x.sw?' <button type="button" class="link-btn" data-swreset>Back to the usual width</button>':""}</label><input type="range" data-f="sw" min="20" max="100" step="1" value="${sw}">
         <p class="hint" style="margin:2px 0 0">Or drag the section's right edge on the page. Sections side by side share a row when their widths add up to 100%.</p></div>`;
+      if(x.k!=="photo")body+=`<div class="nl-two"><div class="field"><label>Heading size</label><select data-f="hs"><option value=""${!x.hs?" selected":""}>Normal</option><option value="l"${x.hs==="l"?" selected":""}>Large</option><option value="xl"${x.hs==="xl"?" selected":""}>Front-page headline</option></select></div>
+        <div class="field nl-rng"><label>Height <output>${+x.sh?x.sh+"px":"fits the writing"}</output></label><input type="range" data-f="sh" min="0" max="900" step="5" value="${+x.sh||0}"></div></div>
+        ${x.k==="story"?`<label class="check"><input type="checkbox" data-f="dc"${x.dc?" checked":""}> Start with a big first letter</label>`+(x.pic?"":`<label class="check"><input type="checkbox" data-f="box"${x.box?" checked":""}> Put it in a box, the heading on a bar</label>`):""}`;
+      body+=`<label class="check"><input type="checkbox" data-f="under"${x.under?" checked":""}${i?"":" disabled"}> Stack under the section before it, in the same column</label>`;
       return `<div class="nl-sf">${body}<label class="check"><input type="checkbox" data-f="pb"${x.pb?" checked":""}${i?"":" disabled"}> Start a new page with this section</label>
         <p class="hint">Blank line = new paragraph. **Two stars** for bold, *one* for italic. Web addresses become links.</p>
         <button type="button" class="link-btn" data-delsec>Remove this section</button></div>`;
@@ -502,6 +543,7 @@ ${ribbonCSS(b)}
       const note=V.querySelector(".nl-long")||V.appendChild(document.createElement("p"));note.className="hint nl-long";
       note.textContent=long.length?`Page ${long.join(" and ")} runs past the bottom. Shorten the writing, make a picture shorter, or tick "Start a new page" on a section lower down.`:"";
       V.prepend(note);
+      if(canEdit){const tip=document.createElement("p");tip.className="hint";tip.textContent="Drag a section to move it. Drop it on the bottom edge of another to stack it in that column. Drag its left, right or bottom edge to resize it: the type stays the same size and the words re-flow.";V.prepend(tip)}
     }
     /* move a section before or after another. A section that started a page hands that to the one after it, and one
        dropped in front of a page's first section takes that page's start, so it lands on the page it was dropped on. */
@@ -515,27 +557,45 @@ ${ribbonCSS(b)}
     /* on the pages: click a section to open it, drag it onto another section to move it there */
     function dragOnPage(V,I){
       V.querySelectorAll(".nl-sec[data-nid]").forEach(el=>{el.classList.add("nl-dragme");el.title="Drag to move this section. Click to edit it.";
-        const hd=document.createElement("i");hd.className="nl-rs";hd.title="Drag to make this section wider or narrower";el.appendChild(hd);
-        hd.addEventListener("pointerdown",e=>{if(e.button)return;e.preventDefault();e.stopPropagation();hd.setPointerCapture(e.pointerId);
-          const x=I.blocks.find(b=>b.id===el.dataset.nid),g=el.parentNode,G=g.offsetWidth,k=el.getBoundingClientRect().width/el.offsetWidth||1,w0=el.offsetWidth,x0=e.clientX;let pct=null;
-          const out=document.createElement("b");out.className="nl-rsv";el.appendChild(out);
-          const mv=ev=>{const w=Math.max(G*.18,Math.min(G,w0+(ev.clientX-x0)/k));pct=Math.round((w+28)/(G+28)*100);
-            if(Math.abs(pct-50)<=2)pct=50;if(Math.abs(pct-100)<=2)pct=100;if(Math.abs(pct-33)<=2)pct=33;
-            el.style.width=`calc(${pct}% - ${(28*(1-pct/100)).toFixed(2)}px)`;out.textContent=pct+"%"};
-          const up=()=>{hd.removeEventListener("pointermove",mv);hd.removeEventListener("pointerup",up);hd.removeEventListener("pointercancel",up);out.remove();
-            if(pct!=null&&x){x.sw=pct;changed();editor()}};
-          hd.addEventListener("pointermove",mv);hd.addEventListener("pointerup",up);hd.addEventListener("pointercancel",up)});
+        /* handles on the left, right and bottom edges and the corner. Width and height change; the type stays the same size
+           and the words re-flow. A section can't be made shorter than its writing. */
+        ["l","r","b","br"].forEach(side=>{const hd=document.createElement("i");hd.className="nl-rs nl-rs-"+side;
+          hd.title=side==="b"?"Drag to make this section taller or shorter":side==="br"?"Drag to change the width and height":"Drag to make this section wider or narrower";el.appendChild(hd);
+          hd.addEventListener("pointerdown",e=>{if(e.button)return;e.preventDefault();e.stopPropagation();hd.setPointerCapture(e.pointerId);
+            const col=el.parentNode.classList.contains("nl-col")?el.parentNode:null,W=col||el,wid=col?col.dataset.cw:el.dataset.nid;
+            const x=I.blocks.find(b=>b.id===el.dataset.nid),xw=I.blocks.find(b=>b.id===wid),g=W.parentNode,G=g.offsetWidth,k=el.getBoundingClientRect().width/el.offsetWidth||1;
+            const w0=W.offsetWidth,h0=el.offsetHeight,x0=e.clientX,y0=e.clientY,mh=el.style.minHeight;el.style.minHeight="";const hn=el.offsetHeight;el.style.minHeight=mh;
+            let pct=null,hh=null;const out=document.createElement("b");out.className="nl-rsv";el.appendChild(out);
+            const mv=ev=>{const say=[];
+              if(side!=="b"){const dx=(ev.clientX-x0)/k*(side==="l"?-1:1),w=Math.max(G*.18,Math.min(G,w0+dx));pct=Math.round((w+28)/(G+28)*100);
+                for(const snap of [25,33,50,67,75,100])if(Math.abs(pct-snap)<=2)pct=snap;
+                W.style.width=`calc(${pct}% - ${(28*(1-pct/100)).toFixed(2)}px)`;say.push(pct+"% wide")}
+              if(side==="b"||side==="br"){hh=Math.max(hn,Math.round(h0+(ev.clientY-y0)/k));el.style.minHeight=hh+"px";say.push(hh<=hn+2?"fits the writing":hh+"px tall")}
+              out.textContent=say.join(" · ")};
+            const up=()=>{hd.removeEventListener("pointermove",mv);hd.removeEventListener("pointerup",up);hd.removeEventListener("pointercancel",up);out.remove();
+              let ch=false;if(pct!=null&&xw){xw.sw=pct;ch=true}
+              if(hh!=null&&x){if(hh<=hn+2)delete x.sh;else x.sh=hh;ch=true}
+              if(ch){changed();editor()}};
+            hd.addEventListener("pointermove",mv);hd.addEventListener("pointerup",up);hd.addEventListener("pointercancel",up)})});
         el.addEventListener("pointerdown",e=>{if(e.button||e.target.closest("a"))return;e.preventDefault();
-          const id=el.dataset.nid,x0=e.clientX,y0=e.clientY;let on=false,tgt=null,after=false;
-          const clear=()=>V.querySelectorAll(".nl-dropb,.nl-dropa,.nl-lift").forEach(z=>z.classList.remove("nl-dropb","nl-dropa","nl-lift"));
+          const id=el.dataset.nid,x0=e.clientX,y0=e.clientY;let on=false,tgt=null,after=false,under=false;
+          const clear=()=>V.querySelectorAll(".nl-dropb,.nl-dropa,.nl-dropu,.nl-lift").forEach(z=>z.classList.remove("nl-dropb","nl-dropa","nl-dropu","nl-lift"));
           const mv=ev=>{if(!on&&Math.hypot(ev.clientX-x0,ev.clientY-y0)<6)return;on=true;el.classList.add("nl-lift");
             const u=document.elementFromPoint(ev.clientX,ev.clientY),t=u&&u.closest(".nl-sec[data-nid]");
             V.querySelectorAll(".nl-dropb,.nl-dropa").forEach(z=>z.classList.remove("nl-dropb","nl-dropa"));tgt=null;
-            if(t&&t!==el){const r=t.getBoundingClientRect(),full=r.width>V.clientWidth*.6;
-              after=full?ev.clientY>r.top+r.height/2:ev.clientX>r.left+r.width/2;tgt=t.dataset.nid;t.classList.add(after?"nl-dropa":"nl-dropb")}};
+            under=false;V.querySelectorAll(".nl-dropu").forEach(z=>z.classList.remove("nl-dropu"));
+            if(t&&t!==el){const r=t.getBoundingClientRect(),full=r.width>V.clientWidth*.6;tgt=t.dataset.nid;
+              /* dropped on the bottom of a section: it stacks under it, in the same column */
+              if(!full&&ev.clientY>r.bottom-Math.min(60,r.height*.3)){under=true;after=true;t.classList.add("nl-dropu")}
+              else{after=full?ev.clientY>r.top+r.height/2:ev.clientX>r.left+r.width/2;t.classList.add(after?"nl-dropa":"nl-dropb")}}};
           const up=()=>{document.removeEventListener("pointermove",mv);document.removeEventListener("pointerup",up);document.removeEventListener("pointercancel",up);clear();
             if(!on){s.open=id;editor();const li=box.querySelector(`.nl-si[data-s="${id}"]`);if(li)li.scrollIntoView({block:"nearest",behavior:"smooth"});return}
-            if(tgt&&moveSec(I,id,tgt,after)){changed();editor()}};
+            if(tgt){const L=I.blocks,mvd=L.find(b=>b.id===id),nx=L[L.indexOf(mvd)+1];
+              /* what was stacked under the moved section stays where it was */
+              if(nx&&nx.under)nx.under=!!mvd.under&&L.indexOf(mvd)>0;
+              /* dropped beside a column: it goes before the column's top or after its bottom, not into it */
+              if(!under){let j=L.findIndex(b=>b.id===tgt);if(after){while(L[j+1]&&L[j+1].under&&L[j+1]!==mvd)j++}else{while(j>0&&L[j].under)j--}tgt=L[j].id}
+              if(tgt!==id&&moveSec(I,id,tgt,after)){mvd.under=under;changed();editor()}else editor()}};
           document.addEventListener("pointermove",mv);document.addEventListener("pointerup",up);document.addEventListener("pointercancel",up)})});
     }
     function draw(){picker();editor();look();preview()}
@@ -571,9 +631,14 @@ ${ribbonCSS(b)}
 .nl-grip{cursor:grab;color:var(--muted,#5b6b7c);font-size:16px;line-height:1;padding:4px 2px;user-select:none}.nl-grip:active{cursor:grabbing}
 .nl-si.nl-lift{opacity:.45}.nl-si.nl-dropb{box-shadow:0 -3px 0 var(--nl-main)}.nl-si.nl-dropa{box-shadow:0 3px 0 var(--nl-main)}
 .nl-prev .nl-dragme{position:relative}
-.nl-rs{position:absolute;top:0;bottom:0;right:-16px;width:12px;cursor:ew-resize;display:none;z-index:2}
-.nl-rs::after{content:"";position:absolute;top:50%;left:4px;width:5px;height:34px;margin-top:-17px;border-radius:3px;background:var(--nl-main)}
-.nl-prev .nl-dragme:hover>.nl-rs{display:block}
+.nl-rs{position:absolute;display:none;z-index:2}
+.nl-rs-r,.nl-rs-l{top:0;bottom:0;width:14px;cursor:ew-resize}.nl-rs-r{right:-17px}.nl-rs-l{left:-17px}
+.nl-rs-b{left:0;right:0;height:14px;bottom:-15px;cursor:ns-resize}.nl-rs-br{right:-17px;bottom:-15px;width:16px;height:16px;cursor:nwse-resize}
+.nl-rs-r::after,.nl-rs-l::after{content:"";position:absolute;top:50%;left:4px;width:6px;height:40px;margin-top:-20px;border-radius:3px;background:var(--nl-main)}
+.nl-rs-b::after{content:"";position:absolute;left:50%;top:4px;height:6px;width:40px;margin-left:-20px;border-radius:3px;background:var(--nl-main)}
+.nl-rs-br::after{content:"";position:absolute;inset:3px;border-right:3px solid var(--nl-main);border-bottom:3px solid var(--nl-main)}
+.nl-prev .nl-dropu{box-shadow:0 7px 0 -2px var(--nl-main)}
+.nl-prev .nl-dragme:hover>.nl-rs{display:block}.nl-prev .nl-dragme:hover{outline-style:solid}
 .nl-rsv{position:absolute;top:-22px;right:-8px;background:var(--nl-main);color:#fff;font:600 13px system-ui,sans-serif;padding:2px 6px;border-radius:4px;z-index:3}
 .nl-prev .nl-dragme{cursor:grab;outline:1px dashed transparent;outline-offset:4px;transition:outline-color .1s}
 .nl-prev .nl-dragme:hover{outline-color:color-mix(in srgb,var(--nl-main) 55%,transparent)}
