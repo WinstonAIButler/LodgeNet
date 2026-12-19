@@ -8,7 +8,7 @@
   const C=A.CLOUD,esc=A.esc,$=s=>document.querySelector(s);
   const BUCKET="publications",MAX=25*1024*1024,KEEP=new Set([".seeded",".emptyFolderPlaceholder"]);
   const officer=!!(C&&C.canEdit&&["owner","officer"].includes(C.role));
-  let files=null,err="",busy="",ask="";
+  let files=null,err="",busy="",ask="",building=false;
   const store=()=>C&&C.sb&&C.sb.storage.from(BUCKET);
   const dir=()=>C.lodgeId;
   const size=n=>n>=1048576?(n/1048576).toFixed(1)+" MB":Math.max(1,Math.round(n/1024))+" KB";
@@ -43,8 +43,8 @@
     const {data,error}=await store().createSignedUrl(`${dir()}/${name}`,3600,download?{download:name}:undefined);
     if(error)throw error;return data.signedUrl;
   }
-  async function upload(list){
-    for(const f of list){
+  async function upload(picked){
+    for(const f of picked){
       if(f.size>MAX){err=`${f.name} is over 25 MB. Make it smaller and try again.`;continue}
       if(!/^(application\/pdf|image\/(png|jpeg))$/.test(f.type)){err=`${f.name} isn't a PDF or picture.`;continue}
       let name=clean(f.name);if(!/\.(pdf|png|jpe?g)$/i.test(name))name+=f.type==="application/pdf"?".pdf":f.type==="image/png"?".png":".jpg";
@@ -79,12 +79,18 @@
     }catch(e){}
   }
 
+  /* "Create with AI" (assets/pub-builder.js): the builder takes over the tab until it saves or goes back */
+  function build(){
+    const box=$("#pubs");if(!box||!window.LodgeNetPubBuilder)return;building=true;
+    window.LodgeNetPubBuilder.open(box,{onClose:()=>{building=false;draw()},
+      onSave:async file=>{building=false;err="";await upload([file]);const card=document.querySelector(`.pub-card[data-name="${CSS.escape(file.name)}"]`);if(card)card.scrollIntoView({block:"center"})}});
+  }
   function draw(){
-    const box=$("#pubs");if(!box)return;
+    const box=$("#pubs");if(!box||building)return;
     if(!C){box.innerHTML='<p class="hint">Sign in to your lodge\'s account to keep its flyers and other publications here.</p>';return}
     const items=files||[];
     box.innerHTML=`<div class="pub-head"><p class="hint">Flyers, brochures, programs and other finished pieces, ready to print or send. Everyone on this dashboard can open them${officer?"; officers can add and delete them":""}.</p>
-      ${officer?`<span class="row-acts"><button type="button" class="btn sm" data-pub="add">Add a publication</button><input type="file" id="pub-file" accept="application/pdf,image/png,image/jpeg" multiple hidden></span>`:""}</div>
+      ${officer?`<span class="row-acts"><button type="button" class="btn sm pub-ai" data-pub="ai">Create with AI</button><button type="button" class="btn line sm" data-pub="add">Add a publication</button><input type="file" id="pub-file" accept="application/pdf,image/png,image/jpeg" multiple hidden></span>`:""}</div>
       ${busy?`<p class="hint" role="status">${esc(busy)}</p>`:""}${err?`<p class="hint pub-err" role="alert">${esc(err)}</p>`:""}
       ${files&&!items.length?`<div class="pub-empty"><p class="hint">No publications yet.${officer?" Add a PDF or picture to start.":""}</p></div>`:""}
       <div class="pub-grid">${items.map(f=>{const n=f.name,m=f.metadata||{};
@@ -98,6 +104,7 @@
     box.querySelectorAll("[data-pub]").forEach(b=>b.onclick=async()=>{
       const k=b.dataset.pub,n=b.dataset.name;
       if(k==="add")return $("#pub-file").click();
+      if(k==="ai")return build();
       if(k==="ask"){ask=n;return draw()}
       if(k==="keep"){ask="";return draw()}
       if(k==="del")return remove(n);
