@@ -1392,3 +1392,4 @@ body.bx-dragging #bld-canvas .bx-txt,body.bx-dragging #bld-canvas iframe{pointer
 .cx-pay .hint{margin:0}.cx-pay .row-acts{margin-top:6px}
 #set-connect .row-acts,.cx-pay .row-acts{display:flex;flex-wrap:wrap;gap:8px}
 .cx-flash{outline:2px solid var(--gold,#e0a93b);outline-offset:6px;transition:outline-color .6s}
+.bill-focus{outline:2px solid var(--gold,#e0a93b);outline-offset:4px}

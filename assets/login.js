@@ -53,7 +53,7 @@
     $("#who").textContent="Signed in as "+session.user.email;
     show("v-in");
     if(new URLSearchParams(location.search).get("billing"))billingReturn(session);
-    else renderLodges(session);
+    else renderLodges(session).then(()=>focusLodge(session));
     /* the platform owner gets a way into /owner; the hub itself checks again on the server */
     sb.rpc("is_platform_admin").then(({data})=>{if(data===true)$("#owner-link").hidden=false},()=>{});
   }
@@ -107,6 +107,18 @@
       try{location.href=(await billing(b.dataset.billing,lodgeId,session,b.dataset.price?{price_id:b.dataset.price}:{})).url}
       catch(err){msg(out,err.message,true);b.disabled=false}
     }));
+  }
+  /* from a dashboard's "Plan & billing": that lodge first, in view, with a word on what billing it has */
+  function focusLodge(session){
+    const id=new URLSearchParams(location.search).get("lodge");if(!id)return;
+    const card=document.querySelector(`[data-lodge="${CSS.escape(id)}"]`);if(!card)return;
+    const box=card.parentNode,first=box.querySelector("[data-lodge]");if(first&&first!==card)box.insertBefore(card,first);
+    card.classList.add("bill-focus");card.scrollIntoView({behavior:"smooth",block:"start"});
+    const out=card.querySelector(".bill-msg");if(!out||out.textContent)return;
+    if(card.querySelector('[data-billing="portal"]'))msg(out,"Manage billing opens Stripe: change the card, see invoices or change the plan.");
+    else if(card.querySelector('[data-billing="checkout"]'))msg(out,"Choose a plan to subscribe through Stripe.");
+    else if(/no charge/i.test(card.textContent))msg(out,"This lodge is on the Lodge plan at no charge, so there's no billing to set up.");
+    else msg(out,"Only the account owner can change this lodge's billing.");
   }
   /* back from Checkout or the Portal: read the subscription back from Stripe */
   async function billingReturn(session){

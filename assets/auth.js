@@ -72,6 +72,7 @@
     if(window.LODGE.fromAccount)fromAccount(row);
     window.LODGENET_CLOUD={role,lodgeId:row.id,canEdit:role==="owner"||role==="officer",plan:row.plan,
       /* the site can be published only once the plan is paid for, or comped with a plan code */
+      comped:!!row.comped,billingStatus:row.billing_status||"",
       sb,paid:!!row.comped||["active","trialing","past_due"].includes(row.billing_status),data:row.data,updatedAt:row.updated_at,email:s.user.email,
       async save(snap){
         if(snap===null){const {data,error}=await sb.from("lodges").update({data:null}).eq("id",row.id).select("updated_at");
