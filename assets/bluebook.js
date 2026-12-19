@@ -1105,7 +1105,7 @@
     box.addEventListener("dblclick",e=>{const d=e.target.closest(".bb-dv");if(!d)return;setCol(d.dataset.dv,COLD[d.dataset.dv]);preview()});
     box.addEventListener("keydown",e=>{const d=e.target.closest(".bb-dv");if(!d||!/^Arrow(Left|Right)$/.test(e.key))return;e.preventDefault();
       setCol(d.dataset.dv,cols()[d.dataset.dv]+(e.key==="ArrowLeft"?-1:1)*(e.shiftKey?40:10));preview()});
-    if(window.ResizeObserver){const ro=new ResizeObserver(()=>{if(!document.body.classList.contains("bb-resizing"))preview()});const w=()=>{const f=box.querySelector(".bb-cols");if(f){ro.disconnect();ro.observe(f)}};w();new MutationObserver(w).observe(box,{childList:true,subtree:true})}
+    if(window.ResizeObserver){let lw=0;const ro=new ResizeObserver(en=>{const w=Math.round(en[0].contentRect.width);if(w===lw)return;lw=w;if(!document.body.classList.contains("bb-resizing"))preview()});const w=()=>{const f=box.querySelector(".bb-cols");if(f){ro.disconnect();ro.observe(f)}};w();new MutationObserver(w).observe(box,{childList:true,subtree:true})}
     box.addEventListener("click",e=>{const b=e.target.closest("[data-zm]");if(!b||!box.contains(b))return;const k=b.dataset.zm,f=b.closest(".bb-prev");
       if(k==="cal"){const c=f.querySelector(".bb-cal"),open=c.hidden;c.hidden=!open;b.setAttribute("aria-expanded",String(open));if(open){calUI(c);if(!f.classList.contains("actual"))f.querySelector("[data-zm=actual]").click()}return}
       try{localStorage.setItem(ZK,k)}catch(_){}
@@ -1121,8 +1121,11 @@
       try{const doc=await draw(B,[id]),lib=await pdfjs(),pdf=await lib.getDocument({data:doc.output("arraybuffer")}).promise;
         if(me!==run){pdf.destroy();return}
         const act=!!c.closest(".bb-prev.actual"),page=await pdf.getPage(1),dpr=Math.min(window.devicePixelRatio||1,act?3:2),fw=(c.closest(".bb-prev").clientWidth||300)-2,fh=Math.max(320,window.innerHeight-(parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--topbar"))||0)-170),w=act?PW/72*ppi():Math.max(180,Math.min(fw,fh*PW/PH)),vp=page.getViewport({scale:w/PW*dpr});
-        c.width=Math.round(vp.width);c.height=Math.round(vp.height);c.style.width=w+"px";
-        await page.render({canvasContext:c.getContext("2d"),viewport:vp}).promise;pdf.destroy();
+        const o=document.createElement("canvas");o.width=Math.round(vp.width);o.height=Math.round(vp.height);
+        await page.render({canvasContext:o.getContext("2d"),viewport:vp}).promise;pdf.destroy();
+        if(me!==run)return;
+        if(c.width!==o.width||c.height!==o.height){c.width=o.width;c.height=o.height}c.style.width=w+"px";
+        const g=c.getContext("2d");g.clearRect(0,0,c.width,c.height);g.drawImage(o,0,0);
         if(me===run){overlay(doc._boxes||[],w/PW);const f=box.querySelector(".bb-prev figcaption");if(f)f.textContent=(act?"Actual size, ":"As printed, ")+sizeName(sizeOf(B))+(act&&!localStorage.getItem(PK)?". Click Match my screen so an inch here is a real inch.":"")}
       }catch(e){if(me===run){const f=box.querySelector(".bb-prev figcaption");if(f)f.textContent="Couldn't draw this page: "+(e.message||e)}}
     },250)}
