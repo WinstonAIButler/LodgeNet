@@ -1279,6 +1279,16 @@
   renderCal();renderCart();renderMinutes();
   /* the signed-in dashboard (assets/dash.js) builds its other sections on the same lodge data and saves through queueSave */
   /* assets/connect.js tells us when the lodge's Stripe account can take cards (or no longer can) */
+  /* Settings → LodgeNet plan: say what billing this lodge actually has. No charge (a plan code): nothing to set up. */
+  (function(){const h=$("#set-stripe"),b=$("#set-stripe-go");if(!h||!b||!CLOUD)return;const u=ORGX.unit.toLowerCase();
+    if(CLOUD.comped){h.textContent=`This ${u} is on the LodgeNet plan at no charge, so there's nothing to pay or set up.`;b.hidden=true}
+    else if(["active","trialing","past_due"].includes(CLOUD.billingStatus)){h.textContent=`The ${u}'s LodgeNet plan is paid through Stripe. Change the card, see invoices or change the plan there.`;b.textContent="Manage billing in Stripe"}
+    else{h.textContent=`Subscribe to a LodgeNet plan through Stripe to publish the website and use the paid features.`;b.textContent="Subscribe with Stripe"}
+    if(CLOUD.role&&CLOUD.role!=="owner"&&!CLOUD.comped)h.textContent+=" Only the account owner can change billing."})();
+  /* "Plan & billing", "Set up billing with Stripe" and the other account-page links open this lodge's billing,
+     not just the list of lodges (assets/login.js reads ?lodge=) */
+  document.addEventListener("click",ev=>{const a=ev.target.closest&&ev.target.closest('a[href="/login?account"]');
+    if(a&&CLOUD&&CLOUD.lodgeId)a.href="/login?account&lodge="+encodeURIComponent(CLOUD.lodgeId)},true);
   addEventListener("lodgenet:connect",ev=>{const on=!!(ev.detail&&ev.detail.on);if(on===cardOn)return;cardOn=on;
     renderSite();renderMinutes();renderPayTests();if(CLOUD&&CLOUD.canEdit)queueSave()});
   window.LodgeNetApp={CFG,CLOUD,TODAY,money,esc,parse,fmt,members,officers,products,SEATS,member,minutes,
