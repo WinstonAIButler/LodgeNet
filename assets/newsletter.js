@@ -23,7 +23,8 @@
     "UnifrakturMaguntia":["UnifrakturMaguntia","serif"],"Great Vibes":["Great+Vibes","cursive"],
     "Georgia":["","serif"],"Arial":["","sans-serif"],"Times New Roman":["","serif"]};
   const face=n=>FACES[n]?`'${n}',${FACES[n][1]}`:`Oswald,'Arial Narrow',sans-serif`;
-  const fontsURL=b=>{const x=[...new Set([b.rtf,b.rsf])].map(n=>FACES[n]&&FACES[n][0]).concat(b.fq?b.fq.replace(/^family=/,"").split("&family="):[]).filter(Boolean);return x.length?FONTS.replace("&display",x.map(s=>"&family="+s).join("")+"&display"):FONTS};
+  const GZF="Playfair+Display:ital,wght@0,400;0,700;0,900;1,400;1,700";
+  const fontsURL=b=>{const x=[...new Set([b.rtf,b.rsf])].map(n=>FACES[n]&&FACES[n][0]).concat(b.fq?b.fq.replace(/^family=/,"").split("&family="):[],b.gz?[GZF]:[]).filter(Boolean);return x.length?FONTS.replace("&display",x.map(s=>"&family="+s).join("")+"&display"):FONTS};
   const MONTHS=["January","February","March","April","May","June","July","August","September","October","November","December"];
   const KINDS=[["story","Story"],["brother","Meet Your Brother"],["dates","Dates & events"],["cal","Calendar month"],["photo","Picture"]];
   const KN=Object.fromEntries(KINDS);
@@ -59,7 +60,9 @@
       rtf:FACES[L.rtf]?L.rtf:fc?fc.head:"Oswald",rts:num(L.rts,20,72,42),rtcaps:L.rtcaps!==false,rtbold:L.rtbold!==false,
       rsf:FACES[L.rsf]?L.rsf:fc?fc.body:"Source Serif 4",rss:num(L.rss,10,40,24),rsit:L.rsit!==false,rsbold:!!L.rsbold,
       ralign:["left","center","right"].includes(L.ralign)?L.ralign:"left",rpad:num(L.rpad,4,48,12),rstripe:hex(L.rstripe),rsth:num(L.rsth,0,16,5),
-      rtop:num(L.rtop,0,30,10)};
+      rtop:num(L.rtop,0,30,10),
+      /* the Gazette style (Justin, 2026-12-19): an old-newspaper page, the emblem centred over a one-line title */
+      gz:L.style==="gazette",gzlogo:typeof L.gzlogo==="string"?L.gzlogo:"",gzts:num(L.gzts,18,64,0),gzline:typeof L.gzline==="string"?L.gzline:"",gzlsize:num(L.gzlsize,50,180,104)};
   }
   /* dates & events: space between the date and the details, the date column's width (fixed widths let long dates wrap),
      and the space between one date and the next */
@@ -83,6 +86,9 @@
     return (b.rbgk==="only"&&b.rpic?`<img class="nl-rpic" src="${b.rpic}" alt="${esc(I.title||"Newsletter")}">`
       :`<div class="nl-ban">${b.rbadge?`<img src="${esc(lg)}" alt="">`:""}<div><div class="t">${esc(I.title||"Newsletter")}</div>${I.sub?`<div class="s">${esc(I.sub)}</div>`:""}</div></div>`)+`<div class="nl-gold"></div>`;
   }
+  /* the Gazette title stays on one line: once the fonts are in, shrink any title that runs past its line */
+  const GZFIT=`function gzFit(r){(r||document).querySelectorAll(".gz-t").forEach(t=>{if(t.dataset.fixed)return;let z=parseFloat(t.style.fontSize)||36;while(z>14&&t.scrollWidth>t.parentNode.clientWidth+1){z-=.5;t.style.fontSize=z+"px"}})}`;
+  const gzFit=new Function("r",GZFIT+";gzFit(r)");
   const abs=u=>{try{return new URL(u,location.href).href}catch(e){return u}};
 
   /* ---------- an issue, as pages of HTML (the same for the screen and for printing) ---------- */
@@ -114,7 +120,29 @@ ${ribbonCSS(b)}
 .nl-cal>i{font:600 10.5px ${b.hf};letter-spacing:.14em;text-transform:uppercase;font-style:normal;text-align:center;padding:4px 0;background:${b.main};color:#fff;border-right:1px solid #c9d3dd}
 .nl-cal>div{min-height:64px;padding:3px 4px;border-right:1px solid #c9d3dd;border-bottom:1px solid #c9d3dd;display:flex;flex-direction:column;gap:1px;min-width:0}
 .nl-cal>div>b{font:600 11px ${b.hf}}.nl-cal>div>span{font-size:9.5px;line-height:1.2;border-left:2px solid ${b.main};padding-left:3px;overflow-wrap:anywhere}
-.nl-bar{position:absolute;left:0;right:0;bottom:0;height:8px;background:linear-gradient(90deg,${b.main} 0 75%,${b.accent} 75%)}`;
+.nl-bar{position:absolute;left:0;right:0;bottom:0;height:8px;background:linear-gradient(90deg,${b.main} 0 75%,${b.accent} 75%)}`+(b.gz?GZ(b):"");
+  /* the Gazette: cream newsprint, Playfair headlines, thin rules between items, boxed notices, a ruled footer */
+  const GZ=b=>{const ink="#1d1416",rule="#b7a98c",H="'Playfair Display','Bodoni 72',Didot,Georgia,serif";return `
+.nl-pg{background:#F5EFE1;background-image:radial-gradient(rgba(120,90,40,.05) 1px,transparent 1.2px),radial-gradient(rgba(120,90,40,.035) 1px,transparent 1.2px);background-size:7px 7px,11px 11px;background-position:0 0,3px 5px;color:${ink};padding:30px 44px 46px}
+.gz-top{display:grid;grid-template-columns:1fr auto 1fr;gap:10px;font:12px ${b.bf};font-variant:small-caps;letter-spacing:.08em;padding-bottom:4px;border-bottom:1px solid ${ink}}.gz-top .r{text-align:right}
+.gz-mast{display:grid;justify-items:center;gap:3px;padding:8px 0 0}.gz-mast img{width:${b.gzlsize}px;height:auto;display:block}
+.gz-t{font-family:${H};font-weight:700;line-height:1.02;color:${b.dark};white-space:nowrap;letter-spacing:-.005em;text-align:center}
+.gz-s{font:italic 14px ${b.bf};text-align:center;padding:2px 0 6px}
+.gz-rule{border-top:3px solid ${b.dark};border-bottom:1px solid ${b.dark};height:6px;margin-bottom:4px}
+.nl-g{gap:14px 26px;margin-top:12px}
+.nl-sec{border-top:1px solid ${rule};padding-top:9px}
+.nl-h{font:700 20px/1.12 ${H};letter-spacing:0;text-transform:none;color:${ink};margin:0 0 6px}.nl-r{display:none}
+.nl-b p{text-align:justify;hyphens:auto}.nl-b a{color:${b.dark}}
+.nl-g>.nl-sec:first-child{border-top:0;padding-top:0}.nl-pg:first-child .nl-g>.nl-sec:first-child .nl-h{font-size:28px;text-align:center}
+.nl-pg:first-child .nl-g>.nl-sec:first-child .nl-b>p:first-child::first-letter{float:left;font:700 46px/.8 ${H};padding:5px 6px 0 0;color:${b.dark}}
+.nl-pic{border:1px solid ${ink};padding:3px;background:#fff;filter:sepia(.25) saturate(.9)}.nl-cap{color:#3a2c30;font-size:11.5px}
+.nl-bro{border:1.5px solid ${b.dark};border-top:1.5px solid ${b.dark};background:rgba(255,255,255,.4);padding:0 12px 10px}
+.nl-bro>.nl-h,.nl-dates>.nl-h,.nl-calsec>.nl-h{margin:0 -12px 9px;background:${b.dark};color:#fff;text-align:center;font:600 13px ${b.bf};font-variant:small-caps;letter-spacing:.1em;padding:5px 0}
+.nl-dates{border:1.5px solid ${b.dark};background:rgba(255,255,255,.35);padding:0 12px 8px}.nl-dl b{font:700 13px ${b.bf};letter-spacing:0;text-transform:none;color:${b.dark}}
+.nl-calsec{border:1.5px solid ${b.dark};padding:0 12px 10px}.nl-calm{font:700 16px ${H};letter-spacing:0;text-transform:none}.nl-cal>i{background:${b.dark}}.nl-cal>div>span{border-left-color:${b.accent}}
+.nl-hd{border-bottom:0;padding-bottom:0}.nl-hd b{font:700 22px ${H};letter-spacing:0;text-transform:none;color:${b.dark}}.nl-hd span{font:12px ${b.bf};font-variant:small-caps;letter-spacing:.08em;text-transform:none;color:${ink}}
+.nl-hd+.nl-g{border-top:3px double ${b.dark};padding-top:10px}
+.nl-foot{left:44px;right:44px;bottom:14px;border-top:3px solid ${b.dark};color:${ink};font:12px ${b.bf};font-variant:small-caps;letter-spacing:.08em;text-transform:none;padding-top:5px}.nl-bar{display:none}`};
 
   const pic=(p,h,cls="nl-pic")=>p&&p.pic?`<img class="${cls}" src="${p.pic}" alt=""${h?` style="height:${h}px"`:""}>`:"";
   /* Calendar month: drawn from the Event Calendar tab every time the issue is shown or printed, so it is always current.
@@ -159,7 +187,10 @@ ${ribbonCSS(b)}
   function pagesOf(I){const P=[[]];(I.blocks||[]).forEach((x,i)=>{if(x.pb&&P[P.length-1].length)P.push([]);P[P.length-1].push(x)});return P}
   function issueHTML(I,b,o={}){
     const logo=o.abs?abs(b.logo):b.logo,P=pagesOf(I),when=esc(I.when||""),no=I.no?`Issue No. ${esc(I.no)}`:"";
-    return P.map((secs,n)=>`<div class="nl-pg">${n===0?`<div class="nl-top"><span>${when}</span><span class="c">${esc(b.name)}</span><span class="r">${no}</span></div>
+    const gzt=I.title||"Newsletter",gzs=b.gzts||Math.max(20,Math.min(56,Math.floor(CONTENT_W/(gzt.length*.47))));
+    const gzHead=()=>`<div class="gz-top"><span>${no}</span><span>${esc(b.gzline||b.name)}</span><span class="r">${when}</span></div>
+      <div class="gz-mast">${b.rbadge?`<img src="${esc(o.abs?abs(b.gzlogo||b.logo):b.gzlogo||b.logo)}" alt="">`:""}<div class="gz-t" style="font-size:${gzs}px"${b.gzts?' data-fixed="1"':""}>${esc(gzt)}</div>${I.sub?`<div class="gz-s">${esc(I.sub)}</div>`:""}</div><div class="gz-rule"></div>`;
+    return P.map((secs,n)=>`<div class="nl-pg">${n===0&&b.gz?gzHead():n===0?`<div class="nl-top"><span>${when}</span><span class="c">${esc(b.name)}</span><span class="r">${no}</span></div>
       ${ribbonHTML(I,b,logo)}`
       :`<div class="nl-hd"><b>${esc(b.name)}</b><span>${[when,no].filter(Boolean).join(" · ")}</span><img src="${esc(logo)}" alt=""></div>`}
       <div class="nl-g">${secs.map(x=>{const h=section(x,b,I),sw=num(x.sw,20,100,0)||(x.k==="photo"&&x.pic&&+x.pw>50&&!x.wide?Math.min(100,+x.pw):0),st=sw?` style="width:calc(${sw}% - ${(28*(1-sw/100)).toFixed(2)}px)"`:"";
@@ -355,9 +386,23 @@ ${ribbonCSS(b)}
         ${[["main","Main color"],["dark","Dark color"],["accent","Accent"]].map(([k,n])=>`<div class="field nl-col"><label>${n}</label><input type="color" data-c="${k}" value="${b[k]}"></div>`).join("")}
         ${L.main||L.dark||L.accent?'<button type="button" class="link-btn" data-uncol>Use the lodge\'s colors</button>':""}</div>
         <p class="hint">The badge and colors come from the lodge's brand. Change them here for the newsletter only.</p>
-        <h4 class="nl-lkh">Ribbon at the top</h4>
+        <div class="field" style="max-width:420px;margin-top:10px"><label>Style</label><select data-gz><option value="gazette"${b.gz?" selected":""}>Gazette: an old newspaper page, the emblem over the title</option><option value=""${b.gz?"":" selected"}>Ribbon: a colored banner across the top</option></select></div>
+        ${b.gz?`<h4 class="nl-lkh">Gazette masthead</h4><div class="nl-lk"><img src="${esc(b.gzlogo||b.logo)}" alt="" class="nl-lkimg"><label class="btn line sm">Change the emblem over the title<input type="file" accept="image/*" hidden data-gzlogo></label>
+          ${b.gzlogo?'<button type="button" class="link-btn" data-ungzlogo>Use the badge</button>':""}
+          <div class="field nl-rng"><label>Emblem size <output>${b.gzlsize}px</output></label><input type="range" data-gzn="gzlsize" min="50" max="180" value="${b.gzlsize}"></div>
+          <div class="field nl-rng"><label>Title size <output>${b.gzts?b.gzts+"px":"fits the line"}</output></label><input type="range" data-gzn="gzts" min="18" max="64" value="${b.gzts||36}"></div>
+          ${b.gzts?'<button type="button" class="link-btn" data-gzfit>Fit the title to the line</button>':""}</div>
+          <div class="field" style="max-width:520px"><label>Line across the top, between the issue number and the date</label><input data-l="gzline" value="${esc(L.gzline||"")}" placeholder="${esc(b.name)}"></div>
+          <p class="hint">The title and the line under it are typed per issue (Title on the banner, Under the title). The title stays on one line.</p>`
+        :`<h4 class="nl-lkh">Ribbon at the top</h4>
         <div class="nl-rprev" aria-label="Ribbon preview"></div>
-        ${ribbonEditor(b,L)}`;
+        ${ribbonEditor(b,L)}`}`;
+      const gzs=P.querySelector("[data-gz]");gzs.addEventListener("change",()=>{if(gzs.value)L.style="gazette";else delete L.style;changed();look()});
+      const gzl=P.querySelector("[data-gzlogo]");if(gzl)gzl.addEventListener("change",async()=>{const f=gzl.files[0];if(!f)return;
+        try{L.gzlogo=/png|svg/.test(f.type)&&f.size<400000?await pngOf(f):await shrink(f,600);changed();look()}catch(e){msg(e.message)}});
+      const ugz=P.querySelector("[data-ungzlogo]");if(ugz)ugz.addEventListener("click",()=>{delete L.gzlogo;changed();look()});
+      P.querySelectorAll("[data-gzn]").forEach(el=>{const out=el.parentNode.querySelector("output");el.addEventListener("input",()=>{out.textContent=el.value+"px";L[el.dataset.gzn]=+el.value;changed()});el.addEventListener("change",look)});
+      const gzf=P.querySelector("[data-gzfit]");if(gzf)gzf.addEventListener("click",()=>{delete L.gzts;changed();look()});
       P.querySelectorAll("[data-l]").forEach(el=>el.addEventListener("input",()=>{L[el.dataset.l]=el.value.trim();changed()}));
       P.querySelectorAll("[data-c]").forEach(el=>el.addEventListener("input",()=>{L[el.dataset.c]=el.value;changed()}));
       const lg=P.querySelector("[data-logo]");lg.addEventListener("change",async()=>{const f=lg.files[0];if(!f)return;
@@ -450,6 +495,7 @@ ${ribbonCSS(b)}
       if(!I){V.innerHTML="";return}
       V.innerHTML=`<style>${CSS(b)}</style><div class="nl-pages">${issueHTML(I,b,{edit:canEdit})}</div>`;
       if(canEdit)dragOnPage(V,I);
+      if(b.gz){gzFit(V);if(document.fonts)document.fonts.ready.then(()=>gzFit(V))}
       const fit=()=>{const w=V.clientWidth||PAGE_W,k=Math.min(1,w/PAGE_W);V.querySelectorAll(".nl-pg").forEach(p=>{p.style.transform=`scale(${k})`;p.style.transformOrigin="top left";p.style.marginBottom=`${(k-1)*PAGE_H+16}px`;p.style.marginRight=`${(k-1)*PAGE_W}px`})};
       fit();
       const long=[...V.querySelectorAll(".nl-pg")].map((p,n)=>{const g=p.querySelector(".nl-g");return g&&g.offsetTop+g.scrollHeight>PAGE_H-52?n+1:0}).filter(Boolean);
@@ -505,7 +551,7 @@ ${ribbonCSS(b)}
       <link rel="stylesheet" href="${fontsURL(b)}"><style>@page{size:letter;margin:0}html,body{margin:0;background:#e9edf1}
       .nl-pg{margin:16px auto;box-shadow:0 2px 10px rgba(0,0,0,.15)}@media print{html,body{background:#fff}.nl-pg{margin:0;box-shadow:none;break-after:page}.nl-pg:last-child{break-after:auto}}
       *{-webkit-print-color-adjust:exact;print-color-adjust:exact}${CSS(b)}</style></head><body>${issueHTML(I,b,{abs:true})}
-      <script>document.fonts.ready.then(()=>Promise.all([...document.images].map(i=>i.complete?0:new Promise(r=>{i.onload=i.onerror=r})))).then(()=>setTimeout(()=>print(),200))<\/script></body></html>`);
+      <script>${GZFIT}document.fonts.ready.then(()=>{gzFit();return Promise.all([...document.images].map(i=>i.complete?0:new Promise(r=>{i.onload=i.onerror=r})))}).then(()=>setTimeout(()=>print(),200))<\/script></body></html>`);
     w.document.close();
   }
 
