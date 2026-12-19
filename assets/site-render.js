@@ -39,7 +39,7 @@
     pagesOf(site).forEach(p=>(p.sections||[]).forEach(x=>{if(FONTS[x.font])set.add(x.font)}));return [...set].filter(k=>FONTS[k])};
   const payUrl=(p,n,note)=>{const enc=encodeURIComponent,amt=v=>(+v||0).toFixed(2);
     return p.k==="cashapp"?`https://cash.app/$${enc(p.v)}/${amt(n)}`:p.k==="paypal"?`https://paypal.me/${enc(p.v)}/${amt(n)}USD`
-      :p.k==="venmo"?`https://venmo.com/?txn=pay&recipients=${enc(p.v)}&amount=${amt(n)}&note=${enc(note)}`:p.k==="link"?safeHref(p.v):""};
+      :p.k==="venmo"?`https://venmo.com/?txn=pay&recipients=${enc(p.v)}&amount=${amt(n)}&note=${enc(note)}`:p.k==="link"?safeHref(p.v):p.k==="card"&&/^[0-9a-f-]{36}$/i.test(p.v)?`https://www.lodgenet.app/api/pay?l=${p.v}&a=${amt(n)}&n=${enc(note)}`:""};
   const LOCK='<svg class="ls-lock" viewBox="0 0 20 20" aria-hidden="true"><rect x="4.5" y="9" width="11" height="8" rx="1.5"/><path d="M7 9V6.5a3 3 0 0 1 6 0V9"/></svg>';
   const CARET='<svg class="ls-caret" viewBox="0 0 10 10" aria-hidden="true"><path d="M2 3.5 5 6.5 8 3.5" fill="none" stroke="currentColor" stroke-width="1.6"/></svg>';
   const fontHref=k=>"https://fonts.googleapis.com/css2?"+(FONTS[k]||FONTS.modern).q+"&display=swap";
@@ -281,7 +281,7 @@
         return `<div class="ls-wrap ls-narrow ls-al-center">${head(s)}${B(s.body)}${g||(E?'<p class="ls-hint">Add PayPal, Venmo, Cash App, Zelle or a pay link under the dashboard\'s Settings → Payment options.</p>':"")}</div>`},
       store:s=>{const items=site.store||[],pay=site.pay||[],enc=encodeURIComponent,amt=n=>(+n||0).toFixed(2);
         const payUrl=(p,n,note)=>p.k==="cashapp"?`https://cash.app/$${enc(p.v)}/${amt(n)}`:p.k==="paypal"?`https://paypal.me/${enc(p.v)}/${amt(n)}USD`
-          :p.k==="venmo"?`https://venmo.com/?txn=pay&recipients=${enc(p.v)}&amount=${amt(n)}&note=${enc(note)}`:p.k==="link"?safeHref(p.v):"";
+          :p.k==="venmo"?`https://venmo.com/?txn=pay&recipients=${enc(p.v)}&amount=${amt(n)}&note=${enc(note)}`:p.k==="link"?safeHref(p.v):p.k==="card"&&/^[0-9a-f-]{36}$/i.test(p.v)?`https://www.lodgenet.app/api/pay?l=${p.v}&a=${amt(n)}&n=${enc(note)}`:"";
         return `<div class="ls-wrap">${head(s)}${B(s.body)}${items.length?`<div class="ls-store">${items.map(it=>{
           const links=pay.map(p=>{const u=payUrl(p,it.p,it.n+" from "+full);return u?`<a class="ls-btn ls-btn-sm" href="${esc(u)}" target="_blank" rel="noopener">${esc(p.label)}</a>`:""}).join("");
           const notes=pay.filter(p=>p.k==="zelle"||p.k==="check").map(p=>`<p class="ls-note">${esc(p.label)}: ${esc(p.k==="zelle"?"send "+money(it.p)+" to "+p.v:"mail "+money(it.p)+" to "+p.v)}</p>`).join("");

@@ -348,9 +348,10 @@
             <h4>Bank &amp; payments</h4>
             <div class="conn"><b>Bank account (Plaid)</b><p class="hint" id="set-bank">Connect the lodge's bank so Treasury shows balances and brings in transactions.</p>
               <span class="row-acts"><button type="button" class="btn sm" id="set-bank-go">Connect a bank account</button><a class="btn line sm" href="#treasury">Open Treasury</a></span></div>
-            <div class="conn"><b>Stripe</b><p class="hint" id="set-stripe">The lodge's LodgeNet plan is paid through Stripe: subscribe, change the card or see invoices.</p>
+            <div class="conn"><b>LodgeNet plan (Stripe)</b><p class="hint" id="set-stripe">The lodge's LodgeNet plan is paid through Stripe: subscribe, change the card or see invoices.</p>
               <span class="row-acts"><a class="btn sm" href="/login?account">Set up billing with Stripe</a></span>
-              <p class="hint">Taking card payments for the store or donations with a Stripe Payment Link? Paste it under Payment options as the "Other online payment link".</p></div>
+              </div>
+              <div class="conn"><b>Card payments (Stripe)</b><div id="set-connect"><p class="hint">Checking Stripe…</p></div></div>
           </div>
           <div class="card" id="set-logo" aria-labelledby="set-logo-h">
             <h4 id="set-logo-h">Organization logo</h4>
@@ -461,6 +462,6 @@
   window.LODGE=Object.assign(blank,SEEDS[m[1]]||{},{slug:m[1],fromAccount:true});
 })();
 </script>
-<script src="/assets/auth.js" data-app="/assets/vendor/qrcode.min.js /assets/org.js /assets/site-render.js /assets/zeffy.js /assets/demo.js /assets/site-builder.js /assets/site-qr.js /assets/booklet.js /assets/bluebook.js /assets/events.js /assets/newsletter.js /assets/custom-tabs.js /assets/districts.js /assets/district.js /assets/domains.js /assets/dash.js /assets/bank.js /assets/email.js"></script>
+<script src="/assets/auth.js" data-app="/assets/vendor/qrcode.min.js /assets/org.js /assets/site-render.js /assets/zeffy.js /assets/demo.js /assets/site-builder.js /assets/site-qr.js /assets/booklet.js /assets/bluebook.js /assets/events.js /assets/newsletter.js /assets/custom-tabs.js /assets/districts.js /assets/district.js /assets/domains.js /assets/dash.js /assets/bank.js /assets/connect.js /assets/email.js"></script>
 </body>
 </html>

@@ -85,7 +85,13 @@
      and Zelle and checks show the buyer where to send the money. */
   const safeUrl=u=>/^https:\/\/[^\s"<>]+$/i.test(u)?u:"";
   const zeffyUrl=u=>window.LodgeNetZeffy?window.LodgeNetZeffy.clean(u):"";
+  /* "Pay by card": the lodge's own Stripe account under LodgeNet (Settings → Bank & payments, assets/connect.js), through
+     api/pay.js, which asks the amount when none is given. On once Stripe says the account can take cards. */
+  let cardOn=!!CFG.cardPay;
+  const PAY_HOST="https://www.lodgenet.app";
+  const cardUrl=(id,a,n)=>id?`${PAY_HOST}/api/pay?l=${encodeURIComponent(id)}`+(a?`&a=${(+a).toFixed(2)}`:"")+(n?`&n=${encodeURIComponent(n)}`:""):"";
   const PAY=[
+    {k:"card",label:"Pay by card",card:true,url:(u,a,n)=>cardUrl(u,a,n),home:u=>cardUrl(u)},
     {k:"cashapp",label:"Cash App",field:"#f-cash",url:(u,a,n)=>`https://cash.app/$${encodeURIComponent(u)}/${a.toFixed(2)}`,home:u=>`https://cash.app/$${encodeURIComponent(u)}`},
     {k:"paypal",label:"PayPal",field:"#f-pp",url:(u,a,n)=>`https://paypal.me/${encodeURIComponent(u)}/${a.toFixed(2)}USD`,home:u=>`https://paypal.me/${encodeURIComponent(u)}`},
     {k:"venmo",label:"Venmo",field:"#f-venmo",url:(u,a,n)=>`https://venmo.com/?txn=pay&recipients=${encodeURIComponent(u)}&amount=${a.toFixed(2)}&note=${encodeURIComponent(n)}`,home:u=>`https://venmo.com/u/${encodeURIComponent(u)}`},
@@ -95,9 +101,9 @@
     {k:"zeffy",label:"Donate with Zeffy",field:"#f-zeffy",raw:true,url:u=>zeffyUrl(u),home:u=>zeffyUrl(u)},
     {k:"check",label:"Check by mail",field:"#f-check",raw:true,note:(u,a)=>`Mail a check for ${money(a)}: ${u}`}
   ];
-  const payVal=p=>p.raw?fieldVal(p.field):handle(p.field);
+  const payVal=p=>p.card?(CLOUD&&CLOUD.lodgeId)||"":p.raw?fieldVal(p.field):handle(p.field);
   const payLabel=p=>p.k==="link"&&fieldVal("#f-link-label")?fieldVal("#f-link-label"):p.label;
-  const payOn=p=>p.k==="link"?!!safeUrl(fieldVal(p.field)):p.k==="zeffy"?!!zeffyUrl(fieldVal(p.field)):!!payVal(p);
+  const payOn=p=>p.card?cardOn&&!!payVal(p):p.k==="link"?!!safeUrl(fieldVal(p.field)):p.k==="zeffy"?!!zeffyUrl(fieldVal(p.field)):!!payVal(p);
   const payButtons=(attr)=>{
     const on=PAY.filter(payOn);
     return on.length?on.map(p=>`<button type="button" class="paybtn ${p.k}" ${attr}="${p.k}">${esc(payLabel(p))}</button>`).join("")
@@ -1180,7 +1186,7 @@
     return {app:"LodgeNet",version:1,page:STORE_KEY,savedAt:new Date().toISOString(),form,color:siteColor,
       org:ORGX.key,
       seatNames,seatsOff,
-      membersFull:members,officers,events,minutes,minuteSections,gmail,nextStated,products,orders,published,siteImages:pics,siteStore:siteStoreOn,brand:window.LodgeNetBrand?window.LodgeNetBrand.get():(CFG.brand||null),...(plan?{plan}:{}),
+      membersFull:members,officers,events,minutes,minuteSections,gmail,nextStated,products,orders,published,siteImages:pics,siteStore:siteStoreOn,cardPay:cardOn,brand:window.LodgeNetBrand?window.LodgeNetBrand.get():(CFG.brand||null),...(plan?{plan}:{}),
       /* site-builder.js and site-qr.js own these; without them (the public demo) they pass through untouched */
       ...(window.LodgeNetSite?window.LodgeNetSite.snapshot():{siteLayout:CFG.siteLayout,siteQrs:CFG.siteQrs}),
       ...(window.LodgeNetDash?window.LodgeNetDash.snapshot():{})};
@@ -1272,6 +1278,9 @@
   renderMembers();renderGmail();regenStated();renderPics();renderSite();siteState();
   renderCal();renderCart();renderMinutes();
   /* the signed-in dashboard (assets/dash.js) builds its other sections on the same lodge data and saves through queueSave */
+  /* assets/connect.js tells us when the lodge's Stripe account can take cards (or no longer can) */
+  addEventListener("lodgenet:connect",ev=>{const on=!!(ev.detail&&ev.detail.on);if(on===cardOn)return;cardOn=on;
+    renderSite();renderMinutes();renderPayTests();if(CLOUD&&CLOUD.canEdit)queueSave()});
   window.LodgeNetApp={CFG,CLOUD,TODAY,money,esc,parse,fmt,members,officers,products,SEATS,member,minutes,
     get events(){return events},get plan(){return plan},get published(){return published},get nextStated(){return nextStated},
     addMember(name,deg){const m=M(name,deg,false,"Not recorded");members.push(m);refreshPeople();return m},
