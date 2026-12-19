@@ -1385,3 +1385,6 @@ body.bx-dragging #bld-canvas .bx-txt,body.bx-dragging #bld-canvas iframe{pointer
 .set-brand-pick label{display:inline-flex;align-items:center;gap:6px;font-size:14px;cursor:pointer}
 .set-brand-pick input[type=color]{width:34px;height:28px;padding:0;border:1px solid var(--line);border-radius:6px;background:none}
 .set-brand-font select{max-width:260px}
+/* Settings → Card payments (assets/connect.js) */
+#set-connect .cx-ok{color:#2f7a3a}
+#set-connect .cx-err{color:#a33a26}
