@@ -47,7 +47,7 @@ get treasury(){return D.treasury},ledgerChanged:()=>{if(cur==="treasury")renderT
   const ledgerSum=f=>D.treasury.ledger.filter(f||(()=>true)).reduce((t,x)=>t+(x.kind==="out"?-1:1)*(+x.amt||0),0);
 
   /* ---------- sections ---------- */
-  const TITLES={website:"Website",members:"Members",communications:"Communications",email:"Email",events:"Event Calendar",treasury:"Treasury",fundraiser:"Fundraiser",donations:"Donations",qrcodes:"QR codes",
+  const TITLES={website:"Website",members:"Members",communications:"Communications",email:"Email",events:"Event Calendar",treasury:"Treasury",fundraiser:"Fundraiser",donations:"Donations",publications:"Publications",qrcodes:"QR codes",
     pipelines:"Pipelines",sponsors:"Sponsors",merchandise:"Merchandise",charities:"Charities",district:"District",settings:"Settings"};
   const OLD={site:"website",store:"merchandise",calendar:"communications",minutes:"communications"};
   let cur="website";
@@ -906,7 +906,7 @@ get treasury(){return D.treasury},ledgerChanged:()=>{if(cur==="treasury")renderT
   if(A.plan==="starter")document.querySelector('[data-sec="merchandise"] .sub-tabs').hidden=true;
 
   const RENDER={communications:()=>{if(!$("#p-ann").innerHTML)renderAnn()},treasury:renderTreasury,fundraiser:renderFund,donations:renderDon,
-    qrcodes:()=>{if(window.LodgeNetSite)window.LodgeNetSite.renderQr()},pipelines:renderPipe,
+    qrcodes:()=>{if(window.LodgeNetSite)window.LodgeNetSite.renderQr()},publications:()=>{if(window.LodgeNetPubs)window.LodgeNetPubs.render()},pipelines:renderPipe,
     sponsors:renderSpon,charities:renderChar,district:()=>{if(window.LodgeNetDistrict)window.LodgeNetDistrict.render()},email:()=>{if(window.LodgeNetEmail)window.LodgeNetEmail.render()},events:()=>{if(window.LodgeNetEvents)window.LodgeNetEvents.render()},settings:()=>{renderSet();if(window.LodgeNetBank)window.LodgeNetBank.render()},merchandise:()=>{renderOrders();renderProd()}};
 
   /* ---------- sidebar: who's signed in, sign out, other lodges ---------- */
