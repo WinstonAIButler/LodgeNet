@@ -351,7 +351,7 @@
             <div class="conn"><b>LodgeNet plan (Stripe)</b><p class="hint" id="set-stripe">The lodge's LodgeNet plan is paid through Stripe: subscribe, change the card or see invoices.</p>
               <span class="row-acts"><a class="btn sm" href="/login?account">Set up billing with Stripe</a></span>
               </div>
-              <div class="conn"><b>Card payments (Stripe)</b><div id="set-connect"><p class="hint">Checking Stripe…</p></div></div>
+              <div class="conn"><b>Card payments (Stripe)</b><div id="set-connect" data-connect><p class="hint">Checking Stripe…</p></div></div>
           </div>
           <div class="card" id="set-logo" aria-labelledby="set-logo-h">
             <h4 id="set-logo-h">Organization logo</h4>
@@ -377,6 +377,7 @@
           <div class="card pay-card">
             <h4>Payment options</h4>
             <p class="hint">Where brethren and buyers send money. Each one you fill in becomes a pay button on the store order form, fundraiser donations and the lodge website. PayPal, Venmo and Cash App buttons open the app with the amount filled in.</p>
+            <div class="cx-pay"><b>Pay by card (Stripe)</b><div data-connect><p class="hint">Checking Stripe…</p></div></div>
             <form id="pay-form" autocomplete="off">
               <div class="field"><label for="f-cash">Cash App</label><div class="pre"><span>$</span><input id="f-cash" value="" placeholder="cashtag"></div><a class="pay-test" data-test="cashapp" target="_blank" rel="noopener" hidden></a></div>
               <div class="field"><label for="f-pp">PayPal</label><div class="pre"><span>paypal.me/</span><input id="f-pp" value="" placeholder="name"></div><a class="pay-test" data-test="paypal" target="_blank" rel="noopener" hidden></a></div>

@@ -61,7 +61,8 @@ get treasury(){return D.treasury},ledgerChanged:()=>{if(cur==="treasury")renderT
     if(sec==="merchandise")requestAnimationFrame(A.drawProducts);
     const on=document.querySelector(".nav-i[aria-current]");if(on&&on.scrollIntoView)on.scrollIntoView({block:"nearest",inline:"nearest"});
   }
-  const route=()=>{const h=location.hash.slice(1);show(h||"website");const sub={minutes:"#t-min",calendar:"#t-cal",store:"#t-store"}[h];if(sub)$(sub).click()};
+  /* #settings/cards opens Settings at Card payments (the link to send an officer to set up the Stripe account) */
+  const route=()=>{const h=location.hash.slice(1);if(h==="settings/cards"){show("settings");if(window.LodgeNetConnect)window.LodgeNetConnect.focus();return}show(h||"website");const sub={minutes:"#t-min",calendar:"#t-cal",store:"#t-store"}[h];if(sub)$(sub).click()};
   window.addEventListener("hashchange",route);
 
   /* ---------- key figures on top of each section ---------- */

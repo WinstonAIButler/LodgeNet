@@ -28,6 +28,11 @@ function plain(err){
   const m=String(err&&err.message||"");
   if(/signed up for Connect|platform profile|connect.*(not|isn't) enabled|review the responsibilities/i.test(m))
     return Object.assign(new Error("Card payments aren't switched on for LodgeNet yet: the site owner needs to finish setting up Stripe Connect in Stripe's dashboard."),{status:503});
+  /* a restricted key without the Connect permissions: say so without showing the key or LodgeNet's account id */
+  if(/does not have the required permissions|connected_account_write|restricted key/i.test(m)){
+    console.error("connect: Stripe key lacks permission:",m.replace(/rk_(live|test)_[^'\s]*/g,"rk_…"));
+    return Object.assign(new Error("Card payments aren't switched on for LodgeNet yet: LodgeNet's Stripe key needs permission to set up club accounts. The site owner can turn that on in Stripe. Try again after that."),{status:503});
+  }
   return err;
 }
 const view=(a,row)=>({connected:true,charges_enabled:!!a.charges_enabled,payouts_enabled:!!a.payouts_enabled,
