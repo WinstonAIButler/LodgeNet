@@ -26,7 +26,7 @@
   const GZF="Playfair+Display:ital,wght@0,400;0,700;0,900;1,400;1,700";
   const fontsURL=b=>{const x=[...new Set([b.rtf,b.rsf])].map(n=>FACES[n]&&FACES[n][0]).concat(b.fq?b.fq.replace(/^family=/,"").split("&family="):[],b.gz?[GZF]:[]).filter(Boolean);return x.length?FONTS.replace("&display",x.map(s=>"&family="+s).join("")+"&display"):FONTS};
   const MONTHS=["January","February","March","April","May","June","July","August","September","October","November","December"];
-  const KINDS=[["story","Story"],["brother","Meet Your Brother"],["dates","Dates & events"],["cal","Calendar month"],["photo","Picture"],["quote","Pull quote"]];
+  const KINDS=[["story","Story"],["brother","Meet Your Brother"],["dates","Dates & events"],["cal","Calendar month"],["photo","Picture"],["quote","Pull quote"],["line","Line"]];
   const KN=Object.fromEntries(KINDS);
   const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,6);
   const esc=v=>String(v==null?"":v).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
@@ -62,7 +62,7 @@
       ralign:["left","center","right"].includes(L.ralign)?L.ralign:"left",rpad:num(L.rpad,4,48,12),rstripe:hex(L.rstripe),rsth:num(L.rsth,0,16,5),
       rtop:num(L.rtop,0,30,10),
       /* the Gazette style (Justin, 2026-12-19): an old-newspaper page, the emblem centred over a one-line title */
-      gz:L.style==="gazette",gzlogo:typeof L.gzlogo==="string"?L.gzlogo:"",gzts:num(L.gzts,18,64,0),gzline:typeof L.gzline==="string"?L.gzline:"",gzlsize:num(L.gzlsize,50,180,104),gzemail:typeof L.gzemail==="string"?L.gzemail:"",gzmotto:typeof L.gzmotto==="string"?L.gzmotto:""};
+      gz:L.style==="gazette",gzlogo:typeof L.gzlogo==="string"?L.gzlogo:"",gzts:num(L.gzts,18,64,0),gzline:typeof L.gzline==="string"?L.gzline:"",gzlsize:num(L.gzlsize,50,180,104),gzbw:L.gzbw!==false,gzemail:typeof L.gzemail==="string"?L.gzemail:"",gzmotto:typeof L.gzmotto==="string"?L.gzmotto:""};
   }
   /* dates & events: space between the date and the details, the date column's width (fixed widths let long dates wrap),
      and the space between one date and the next */
@@ -87,7 +87,7 @@
       :`<div class="nl-ban">${b.rbadge?`<img src="${esc(lg)}" alt="">`:""}<div><div class="t">${esc(I.title||"Newsletter")}</div>${I.sub?`<div class="s">${esc(I.sub)}</div>`:""}</div></div>`)+`<div class="nl-gold"></div>`;
   }
   /* the Gazette title stays on one line: once the fonts are in, shrink any title that runs past its line */
-  const GZFIT=`function gzFit(r){r=r||document;r.querySelectorAll(".nl-g").forEach(g=>{const K=[...g.children].filter(c=>c.offsetHeight),rows=[];K.forEach(c=>{c.classList.remove("gz-colr","gz-rowt","gz-first","gz-last");const t=c.offsetTop,w=rows.find(z=>Math.abs(z.t-t)<6);w?w.c.push(c):rows.push({t,c:[c]})});
+  const GZFIT=`function gzFit(r){r=r||document;r.querySelectorAll(".nl-g:not(.nl-free)").forEach(g=>{const K=[...g.children].filter(c=>c.offsetHeight),rows=[];K.forEach(c=>{c.classList.remove("gz-colr","gz-rowt","gz-first","gz-last");const t=c.offsetTop,w=rows.find(z=>Math.abs(z.t-t)<6);w?w.c.push(c):rows.push({t,c:[c]})});
     rows.forEach((w,i)=>{const hh=Math.max(...w.c.map(c=>c.offsetHeight)),L=Math.min(...w.c.map(c=>c.offsetLeft)),Rr=Math.max(...w.c.map(c=>c.offsetLeft));
       w.c.forEach(c=>{if(c.offsetLeft>L+4){c.classList.add("gz-colr");c.style.setProperty("--gzrh",hh+"px")}if(i&&rows[i-1].c.length>1){c.classList.add("gz-rowt");if(c.offsetLeft<=L+4)c.classList.add("gz-first");if(c.offsetLeft>=Rr-4)c.classList.add("gz-last")}})})});
   r.querySelectorAll(".gz-t").forEach(t=>{if(t.dataset.fixed)return;let z=parseFloat(t.style.fontSize)||36;while(z>14&&t.scrollWidth>t.parentNode.clientWidth+1){z-=.5;t.style.fontSize=z+"px"}})}`;
@@ -96,7 +96,7 @@
 
   /* ---------- an issue, as pages of HTML (the same for the screen and for printing) ---------- */
   const CSS=b=>`
-.nl-pg{width:${PAGE_W}px;height:${PAGE_H}px;background:#fff;color:${b.dark};position:relative;overflow:hidden;box-sizing:border-box;padding:34px 48px 44px;font:13.5px/1.45 ${b.bf};text-align:left}
+.nl-free>*{box-sizing:border-box}.nl-pg{width:${PAGE_W}px;height:${PAGE_H}px;background:#fff;color:${b.dark};position:relative;overflow:hidden;box-sizing:border-box;padding:34px 48px 44px;font:13.5px/1.45 ${b.bf};text-align:left}
 .nl-pg *{box-sizing:border-box}
 .nl-top{display:grid;grid-template-columns:1fr auto 1fr;align-items:end;gap:12px;padding-bottom:8px;border-bottom:2px solid ${b.dark};font:600 13px ${b.hf};letter-spacing:.18em;text-transform:uppercase}
 .nl-top .c{font:700 19px ${b.hf};letter-spacing:.08em;text-align:center}.nl-top .r{text-align:right}
@@ -128,8 +128,9 @@ ${ribbonCSS(b)}
 .nl-hs-l>.nl-h,.nl-hs-l .nl-h{font-size:26px}.nl-hs-xl>.nl-h,.nl-hs-xl .nl-h{font-size:36px;text-align:center}.nl-hs-xl .nl-deck,.nl-hs-xl .nl-k{text-align:center}
 .nl-dc .nl-b>p:first-child::first-letter{float:left;font:700 3.4em/.8 ${b.hf};padding:4px 6px 0 0;color:${b.main}}
 .nl-quote{margin:0;padding:10px 4px;border-top:1px solid ${b.dark};border-bottom:1px solid ${b.dark};text-align:center}.nl-quote p{font:italic 600 17px/1.3 ${b.hf};margin:0 0 4px}.nl-quote cite{font:600 11px ${b.bf};font-style:normal;letter-spacing:.12em;text-transform:uppercase}
-.nl-boxed{border:1.5px solid ${b.dark};padding:0 12px 8px}.nl-boxed>div>.nl-h{margin:0 -12px 8px;background:${b.dark};color:#fff;text-align:center;font-size:14px;padding:5px 0}.nl-boxed .nl-r{display:none}
+.nl-boxed{border:1.5px solid ${b.dark};padding:0 12px 8px}.nl-boxed>div>.nl-h{margin:8px 0;text-align:center;font-size:15px;padding:0 0 4px;border-bottom:1px solid ${b.dark}}.nl-boxed .nl-r{display:none}
 .nl-col{display:flex;flex-direction:column;gap:14px;min-width:0}.nl-g>.nl-col>*{width:100%}
+.nl-line{display:flex;justify-content:center;color:${b.dark};box-sizing:border-box}.nl-line.v{min-height:160px}.nl-line.v>i{display:block}.nl-line.h{flex-direction:column;min-height:12px}.nl-line.h>i{display:block;width:100%}
 .nl-bar{position:absolute;left:0;right:0;bottom:0;height:8px;background:linear-gradient(90deg,${b.main} 0 75%,${b.accent} 75%)}`+(b.gz?GZ(b):"");
   /* the Gazette: cream newsprint, Playfair headlines, thin rules between items, boxed notices, a ruled footer */
   const GZ=b=>{const ink="#1d1416",rule="#b7a98c",H="'Playfair Display','Bodoni 72',Didot,Georgia,serif";return `
@@ -152,12 +153,12 @@ ${ribbonCSS(b)}
 .gz-foot{display:grid;grid-template-columns:auto 1fr auto 1fr auto;align-items:center;gap:14px;bottom:10px;border-top:3px solid ${b.dark};padding-top:4px}.gz-foot img{width:30px;height:30px;object-fit:contain}.gz-foot b{font:700 18px ${H};letter-spacing:0;color:${b.dark};text-align:center}.gz-foot span{text-align:center}
 .nl-h{font:700 19px/1.12 ${H};letter-spacing:0;text-transform:none;color:${ink};margin:0 0 5px}.nl-r{display:none}
 .nl-pg{font-size:12px;line-height:1.36}.nl-b p{text-align:justify;hyphens:auto;margin:0 0 5px}.nl-dl b{white-space:normal}.nl-b a{color:${b.dark}}
-.nl-pic{border:1px solid ${ink};padding:4px;background:#fff;box-sizing:border-box}.nl-cap{color:#3a2c30;font-size:11.5px}
-.nl-bro{border:1.5px solid ${b.dark};border-top:1.5px solid ${b.dark};background:rgba(255,255,255,.4);padding:0 12px 10px}
-.nl-boxed{border:1.5px solid ${b.dark};background:rgba(255,255,255,.35)}.nl-boxed .nl-b p{text-align:left;hyphens:manual}
-.nl-bro>.nl-h,.nl-dates>.nl-h,.nl-calsec>.nl-h,.nl-boxed>div>.nl-h{margin:0 -12px 9px;background:${b.dark};color:#fff;text-align:center;font:600 13px ${b.bf};font-variant:small-caps;letter-spacing:.1em;padding:5px 0}
-.nl-dates{border:1.5px solid ${b.dark};background:rgba(255,255,255,.35);padding:0 12px 8px}.nl-dl b{font:700 13px ${b.bf};letter-spacing:0;text-transform:none;color:${b.dark}}
-.nl-calsec{border:1.5px solid ${b.dark};padding:0 12px 10px}.nl-calm{font:700 16px ${H};letter-spacing:0;text-transform:none}.nl-cal>i{background:${b.dark}}.nl-cal>div>span{border-left-color:${b.accent}}
+.nl-pic{border:1px solid ${ink};padding:3px;background:#fff;box-sizing:border-box${b.gzbw?";filter:grayscale(1) contrast(1.12)":""}}.nl-cap{color:#3a2c30;font-size:11.5px;font-style:italic}${b.gzbw?`.nl-bro .por{filter:grayscale(1) contrast(1.1)}`:""}
+.nl-bro{border:3px double ${ink};background:transparent;padding:0 12px 10px}.nl-bro .por{border:1px solid ${ink};box-shadow:none;padding:2px;background:#fff}
+.nl-boxed{border:3px double ${ink};background:transparent}.nl-boxed .nl-b p{text-align:left;hyphens:manual}
+.nl-bro>.nl-h,.nl-dates>.nl-h,.nl-calsec>.nl-h,.nl-boxed>div>.nl-h{margin:8px 0 8px;background:none;color:${ink};text-align:center;font:700 17px/1.1 ${H};letter-spacing:.02em;text-transform:uppercase;padding:0 0 5px;border-bottom:1px solid ${ink}}
+.nl-dates{border:3px double ${ink};background:transparent;padding:0 12px 8px}.nl-dl b{font:700 13px ${b.bf};letter-spacing:0;text-transform:none;color:${b.dark}}
+.nl-calsec{border:3px double ${ink};padding:0 12px 10px}.nl-calm{font:700 16px ${H};letter-spacing:0;text-transform:none}.nl-cal>i{background:${ink}}.nl-cal>div>span{border-left-color:${b.accent}}
 .nl-hd{border-bottom:0;padding-bottom:0}.nl-hd b{font:700 22px ${H};letter-spacing:0;text-transform:none;color:${b.dark}}.nl-hd span{font:12px ${b.bf};font-variant:small-caps;letter-spacing:.08em;text-transform:none;color:${ink}}
 .nl-hd+.nl-g{border-top:3px double ${b.dark};padding-top:10px}
 .nl-foot{left:44px;right:44px;bottom:14px;border-top:3px solid ${b.dark};color:${ink};font:12px ${b.bf};font-variant:small-caps;letter-spacing:.08em;text-transform:none;padding-top:5px}.nl-bar{display:none}`};
@@ -184,10 +185,14 @@ ${ribbonCSS(b)}
     /* a small label over the heading, the heading, a line under it and a byline (Justin, 2026-12-19) */
     const H=(x.kick?`<div class="nl-k">${esc(x.kick)}</div>`:"")+(x.h?`<h3 class="nl-h">${esc(x.h)}</h3><div class="nl-r"></div>`:"")
       +(x.deck?`<p class="nl-deck">${inline(x.deck)}</p>`:"")+(x.by?`<div class="nl-by"><span>${esc(x.by)}</span></div>`:"");
+    /* a line to put between columns or across the page (Justin, 2026-12-19) */
+    if(x.k==="line"){const v=x.dir!=="h",w=num(x.lw,1,4,1),st=x.ls==="double"?"double":"solid",t=st==="double"?Math.max(3,w*3):w;
+      return `<div class="nl-sec nl-line ${v?"v":"h"}"><i style="border-${v?"left":"top"}:${t}px ${st} currentColor"></i></div>`}
     if(x.k==="quote")return `<blockquote class="nl-sec nl-quote">${H}<p>${inline(x.body||"")}</p>${x.who?`<cite>${esc(x.who)}</cite>`:""}</blockquote>`;
     if(x.k==="cal")return `<div class="nl-full nl-sec nl-calsec">${H}${calHTML(I,x)}${x.body?`<div class="nl-b">${prose(x.body)}</div>`:""}</div>`;
     if(x.k==="story"){
-      const text=`<div>${H}<div class="nl-b">${prose(x.body)}</div></div>`;
+      const tc=num(x.tc,1,4,1),cst=tc>1?` style="column-count:${tc};column-gap:20px;column-rule:1px solid rgba(0,0,0,.35)"`:"";
+      const text=`<div>${H}<div class="nl-b"${cst}>${prose(x.body)}</div></div>`;
       if(!x.pic)return `<div class="${x.wide?"nl-full ":""}${x.box?"nl-boxed ":""}nl-sec">${text}</div>`;
       if(x.lay!=="beside"){const pw=num(x.pw,15,70,45);
         /* the picture floats in the corner and the heading and writing flow around it (Justin, 2026-12-17) */
@@ -216,9 +221,11 @@ ${ribbonCSS(b)}
     return P.map((secs,n)=>`<div class="nl-pg">${n===0&&b.gz?gzHead():n===0?`<div class="nl-top"><span>${when}</span><span class="c">${esc(b.name)}</span><span class="r">${no}</span></div>
       ${ribbonHTML(I,b,logo)}`
       :`<div class="nl-hd"><b>${esc(b.name)}</b><span>${[when,no].filter(Boolean).join(" · ")}</span><img src="${esc(logo)}" alt=""></div>`}
-      <div class="nl-g">${cols(secs).map(G=>{const one=x=>{const h=section(x,b,I),sw=G.length>1?0:num(x.sw,20,100,0)||(x.k==="photo"&&x.pic&&+x.pw>50&&!x.wide?Math.min(100,+x.pw):0);
+      <div class="nl-g${I.free?" nl-free":""}">${(I.free?secs.map(x=>[x]):cols(secs)).map(G=>{const one=x=>{const h=section(x,b,I),sw=G.length>1?0:num(x.sw,20,100,0)||(x.k==="photo"&&x.pic&&+x.pw>50&&!x.wide?Math.min(100,+x.pw):0);
           /* width, a set height (never shorter than the writing: the type keeps its size and the words re-flow), heading size, drop cap */
-          const css=[sw?`width:calc(${sw}% - ${(28*(1-sw/100)).toFixed(2)}px)`:"",+x.sh?`min-height:${num(x.sh,20,1000,0)}px`:""].filter(Boolean).join(";");
+          /* placed freely: where it was dragged on the page, in page pixels */
+          const fr=I.free&&x.fx!=null;
+          const css=[fr?`position:absolute;margin:0;left:${num(x.fx,0,PAGE_W,0)}px;top:${num(x.fy,0,PAGE_H,0)}px;width:${num(x.fw,4,PAGE_W,300)}px`:sw?`width:calc(${sw}% - ${(28*(1-sw/100)).toFixed(2)}px)`:"",+x.sh?`min-height:${num(x.sh,20,1000,0)}px`:""].filter(Boolean).join(";");
           const cls=[x.hs==="l"?"nl-hs-l":x.hs==="xl"?"nl-hs-xl":"",x.dc?"nl-dc":""].filter(Boolean).join(" ");
           let t=h;if(cls)t=t.replace(/^(<\w+[^>]*?class=")/,`$1${cls} `);
           const tag=(t.match(/^<[^>]*>/)||[""])[0];
@@ -243,7 +250,7 @@ ${ribbonCSS(b)}
     if(!m)return MONTHS[now.getMonth()]+" "+now.getFullYear();
     const i=MONTHS.findIndex(x=>x.toLowerCase()===m[1].toLowerCase());if(i<0)return MONTHS[now.getMonth()]+" "+now.getFullYear();
     const d=new Date(+m[2],i+1,1);return MONTHS[d.getMonth()]+" "+d.getFullYear()}
-  function blank(k){return {id:"s-"+uid(),k,h:{story:"New story",brother:"Meet Your Brother",dates:"Important Dates & Events",cal:"Calendar of Events",photo:""}[k],body:"",items:k==="dates"?[{d:"",w:""}]:undefined,...(k==="cal"?{mon:"next",show:"all",lay:"grid"}:{})}}
+  function blank(k){return {id:"s-"+uid(),k,h:{story:"New story",brother:"Meet Your Brother",dates:"Important Dates & Events",cal:"Calendar of Events",photo:"",quote:"",line:""}[k],body:"",items:k==="dates"?[{d:"",w:""}]:undefined,...(k==="cal"?{mon:"next",show:"all",lay:"grid"}:{}),...(k==="line"?{dir:"v",sh:420}:{})}}
   function newIssue(N){
     const last=N.issues[N.issues.length-1];
     const I={id:"i-"+uid(),when:nextWhen(last&&last.when),no:last?(+last.no||N.issues.length)+1:1,title:last?last.title:"Newsletter",sub:last?last.sub:"",
@@ -306,6 +313,7 @@ ${ribbonCSS(b)}
       <div class="nl-barr">
         <select class="nl-pick" aria-label="Issue"></select><span class="nl-sp"></span>
         ${canEdit?'<button type="button" class="btn line sm" data-comms aria-expanded="false">From Communications</button><button type="button" class="btn line sm" data-look aria-expanded="false">Look</button><button type="button" class="btn line sm" data-new>+ New issue</button>':""}
+        <button type="button" class="btn line sm" data-mail>Email edition</button>
         <button type="button" class="btn sm" data-print>Print / Save as PDF</button>
       </div>
       <p class="hint nl-msg" role="status"></p>
@@ -317,10 +325,11 @@ ${ribbonCSS(b)}
     function picker(){
       const p=$(".nl-pick");
       p.innerHTML=N.issues.length?N.issues.slice().reverse().map(i=>`<option value="${esc(i.id)}"${i.id===s.sel?" selected":""}>${esc(i.when||"Undated")}${i.no?" · "+(/^\d+$/.test(String(i.no).trim())?"Issue No. ":"")+esc(i.no):""}</option>`).join(""):'<option>No issues yet</option>';
-      p.disabled=!N.issues.length;$("[data-print]").disabled=!N.issues.length;
+      p.disabled=!N.issues.length;$("[data-print]").disabled=!N.issues.length;$("[data-mail]").disabled=!N.issues.length;
     }
     $(".nl-pick").addEventListener("change",e=>{s.sel=e.target.value;s.open=null;draw()});
     $("[data-print]").addEventListener("click",()=>printIssue(cur(),brand(N)));
+    $("[data-mail]").addEventListener("click",()=>mailIssue(cur(),brand(N),t.id));
     if(canEdit){
       $("[data-new]").addEventListener("click",()=>{const I=newIssue(N);s.sel=I.id;s.open=null;save();draw();msg(`${I.when}, Issue No. ${I.no} started with the same sections as the last issue, emptied for new writing.`)});
       $("[data-look]").addEventListener("click",e=>{s.look=!s.look;e.target.setAttribute("aria-expanded",String(s.look));look()});
@@ -426,6 +435,7 @@ ${ribbonCSS(b)}
           <div class="field" style="max-width:520px"><label>Line across the top, between the issue number and the date</label><input data-l="gzline" value="${esc(L.gzline||"")}" placeholder="${esc(b.name)}"></div>
           <div class="nl-two" style="max-width:640px"><div class="field"><label>Email in the footer</label><input data-l="gzemail" value="${esc(L.gzemail||"")}" placeholder="club@example.com"></div>
           <div class="field"><label>Motto in the footer</label><input data-l="gzmotto" value="${esc(L.gzmotto||"")}" placeholder="Spes mea in Deo est"></div></div>
+          <label class="check"><input type="checkbox" data-gzbw${b.gzbw?" checked":""}> Black-and-white pictures, like newsprint</label>
           <p class="hint">The title and the line under it are typed per issue (Title on the banner, Under the title). The title stays on one line.</p>`
         :`<h4 class="nl-lkh">Ribbon at the top</h4>
         <div class="nl-rprev" aria-label="Ribbon preview"></div>
@@ -433,6 +443,7 @@ ${ribbonCSS(b)}
       const gzs=P.querySelector("[data-gz]");gzs.addEventListener("change",()=>{if(gzs.value)L.style="gazette";else delete L.style;changed();look()});
       const gzl=P.querySelector("[data-gzlogo]");if(gzl)gzl.addEventListener("change",async()=>{const f=gzl.files[0];if(!f)return;
         try{L.gzlogo=/png|svg/.test(f.type)&&f.size<400000?await pngOf(f):await shrink(f,600);changed();look()}catch(e){msg(e.message)}});
+      const bw=P.querySelector("[data-gzbw]");if(bw)bw.addEventListener("change",()=>{L.gzbw=bw.checked;changed()});
       const ugz=P.querySelector("[data-ungzlogo]");if(ugz)ugz.addEventListener("click",()=>{delete L.gzlogo;changed();look()});
       P.querySelectorAll("[data-gzn]").forEach(el=>{const out=el.parentNode.querySelector("output");el.addEventListener("input",()=>{out.textContent=el.value+"px";L[el.dataset.gzn]=+el.value;changed()});el.addEventListener("change",look)});
       const gzf=P.querySelector("[data-gzfit]");if(gzf)gzf.addEventListener("click",()=>{delete L.gzts;changed();look()});
@@ -446,6 +457,10 @@ ${ribbonCSS(b)}
     }
 
     /* the editor: the issue's masthead, then each section */
+    /* start free placement from where everything sits now, so nothing jumps */
+    function freeOn(I){$(".nl-prev").querySelectorAll("[data-nid]").forEach(el=>{const x=I.blocks.find(b=>b.id===el.dataset.nid),pg=el.closest(".nl-pg");if(!x||!pg)return;
+      const k=el.getBoundingClientRect().width/el.offsetWidth||1,r=el.getBoundingClientRect(),q=pg.getBoundingClientRect();
+      x.fx=Math.round((r.left-q.left)/k);x.fy=Math.round((r.top-q.top)/k);x.fw=Math.round(r.width/k)});I.free=true}
     function editor(){
       const E=$(".nl-ed");if(!E)return;const I=cur();
       if(!I){E.innerHTML='<p class="hint">No issues yet. Choose <b>+ New issue</b> to start the first one.</p>';return}
@@ -454,12 +469,16 @@ ${ribbonCSS(b)}
           <div class="field nl-no"><label>Issue No.</label><input data-i="no" title="A number, or your own wording such as Vol. I · No. 1" value="${esc(I.no)}"></div>
           <div class="field nl-wide"><label>Title on the banner</label><input data-i="title" value="${esc(I.title)}" placeholder="29th Masonic District"></div>
           <div class="field nl-wide"><label>Under the title</label><input data-i="sub" value="${esc(I.sub)}" placeholder="Newsletter"></div></div>
+        <div class="nl-freebar"><label class="check"><input type="checkbox" data-free${I.free?" checked":""}> Place sections freely: drag them anywhere on the page</label>
+          ${I.free?'<button type="button" class="link-btn" data-unfree>Line them up again</button>':""}</div>
         <ol class="nl-secs">${I.blocks.map((x,i)=>`<li class="nl-si${s.open===x.id?" open":""}" data-s="${esc(x.id)}">
           <div class="nl-sh"><span class="nl-grip" draggable="true" title="Drag to move" aria-hidden="true">⠿</span><button type="button" class="nl-st" data-open aria-expanded="${s.open===x.id}"><small>${esc(KN[x.k])}${x.pb&&i?" · new page":""}</small><b>${esc(x.h||x.name||x.cap||"(no heading)")}</b></button>
           <span class="nl-sb"><button type="button" class="btn line sm" data-mv="-1"${i?"":" disabled"} aria-label="Move up">↑</button><button type="button" class="btn line sm" data-mv="1"${i<I.blocks.length-1?"":" disabled"} aria-label="Move down">↓</button></span></div>
           ${s.open===x.id?fields(x,i):""}</li>`).join("")}</ol>
         <div class="nl-adds">${KINDS.map(([k,n])=>`<button type="button" class="btn line sm" data-add="${k}">+ ${n}</button>`).join("")}</div>
         <button type="button" class="link-btn nl-del" data-delissue>Delete this issue</button>`;
+      const fz=E.querySelector("[data-free]");fz.addEventListener("change",()=>{if(fz.checked)freeOn(I);else I.free=false;changed();editor()});
+      const ufz=E.querySelector("[data-unfree]");if(ufz)ufz.addEventListener("click",()=>{I.free=false;I.blocks.forEach(x=>{delete x.fx;delete x.fy;delete x.fw});changed();editor()});
       E.querySelectorAll("[data-i]").forEach(el=>el.addEventListener("input",()=>{I[el.dataset.i]=el.value;changed();if(el.dataset.i!=="title"&&el.dataset.i!=="sub")picker()}));
       E.querySelectorAll(".nl-si").forEach(li=>{const x=I.blocks.find(b=>b.id===li.dataset.s),i=I.blocks.indexOf(x);
         li.querySelector("[data-open]").addEventListener("click",()=>{s.open=s.open===x.id?null:x.id;editor()});
@@ -487,7 +506,11 @@ ${ribbonCSS(b)}
         const swr=li.querySelector("[data-swreset]");if(swr)swr.addEventListener("click",()=>{delete x.sw;changed();editor()});
         const del=li.querySelector("[data-delsec]");if(del)del.addEventListener("click",()=>{if(!confirm(`Remove "${x.h||KN[x.k]}" from this issue?`))return;I.blocks.splice(i,1);changed();editor()});
       });
-      E.querySelectorAll("[data-add]").forEach(btn=>btn.addEventListener("click",()=>{const x=blank(btn.dataset.add);I.blocks.push(x);s.open=x.id;changed();editor()}));
+      E.querySelectorAll("[data-add]").forEach(btn=>btn.addEventListener("click",()=>{const x=blank(btn.dataset.add);
+        /* a line is placed by hand, so it turns on free placement; in free placement a new section lands where it can be seen */
+        if(x.k==="line"&&!I.free)freeOn(I);
+        if(I.free){const pg=I.blocks.filter(b=>b.pb).length;if(x.k==="line"){x.fx=Math.round(PAGE_W/2-7);x.fy=300;x.fw=x.dir==="h"?400:14}else{x.fx=60;x.fy=300;x.fw=320}}
+        I.blocks.push(x);s.open=x.id;changed();editor()}));
       E.querySelector("[data-delissue]").addEventListener("click",()=>{if(!confirm(`Delete the ${I.when||""} issue and everything in it? This can't be undone.`))return;
         N.issues=N.issues.filter(z=>z!==I);s.sel=N.issues.length?N.issues[N.issues.length-1].id:null;save();draw()});
     }
@@ -499,6 +522,10 @@ ${ribbonCSS(b)}
       const HF=()=>f("kick","Small label over the heading (optional)",x.kick)+f("h","Heading",x.h)
         +(x.k==="story"||x.k==="quote"?f("deck","Line under the heading (optional)",x.deck)+f("by","Byline, between two rules (optional)",x.by):"");
       let body="";
+      if(x.k==="line")body=`<div class="nl-two"><div class="field"><label>Direction</label><select data-f="dir" data-re><option value="v"${x.dir!=="h"?" selected":""}>Up and down, between columns</option><option value="h"${x.dir==="h"?" selected":""}>Across</option></select></div>
+        <div class="field"><label>Line</label><select data-f="ls"><option value=""${x.ls!=="double"?" selected":""}>Single</option><option value="double"${x.ls==="double"?" selected":""}>Double</option></select></div></div>
+        <div class="field nl-rng"><label>Thickness <output>${num(x.lw,1,4,1)}px</output></label><input type="range" data-f="lw" min="1" max="4" value="${num(x.lw,1,4,1)}"></div>
+        <p class="hint">Drag the line on the page to place it, and drag its ends to make it longer or shorter.</p>`;
       if(x.k==="quote")body=HF()+f("body","The quote",x.body,"area")+f("who","Who said it",x.who);
       if(x.k==="story")body=HF()+f("body","Writing",x.body,"area")+P+(x.pic?`<div class="field"><label>Picture and writing</label><select data-f="lay" data-re><option value="wrap"${x.lay!=="beside"?" selected":""}>Writing flows around the picture</option><option value="beside"${x.lay==="beside"?" selected":""}>Picture beside the writing, in two columns</option></select></div>
           <div class="nl-two"><div class="field"><label>Picture goes</label><select data-f="side"><option value="right"${x.side!=="left"?" selected":""}>On the right</option><option value="left"${x.side==="left"?" selected":""}>On the left</option></select></div></div>
@@ -519,7 +546,8 @@ ${ribbonCSS(b)}
       const defW=x.k==="cal"||x.k==="dates"||(x.k==="story"&&x.pic)||x.wide?100:50,sw=num(x.sw,20,100,0)||defW;
       body+=`<div class="field nl-rng"><label>Section width <output data-u="%">${sw}%</output>${x.sw?' <button type="button" class="link-btn" data-swreset>Back to the usual width</button>':""}</label><input type="range" data-f="sw" min="20" max="100" step="1" value="${sw}">
         <p class="hint" style="margin:2px 0 0">Or drag the section's right edge on the page. Sections side by side share a row when their widths add up to 100%.</p></div>`;
-      if(x.k!=="photo")body+=`<div class="nl-two"><div class="field"><label>Heading size</label><select data-f="hs"><option value=""${!x.hs?" selected":""}>Normal</option><option value="l"${x.hs==="l"?" selected":""}>Large</option><option value="xl"${x.hs==="xl"?" selected":""}>Front-page headline</option></select></div>
+      if(x.k==="story")body+=`<div class="field"><label>Writing in columns</label><select data-f="tc">${[1,2,3].map(n=>`<option value="${n}"${num(x.tc,1,4,1)===n?" selected":""}>${n===1?"One column":n+" columns, with a line between"}</option>`).join("")}</select></div>`;
+      if(x.k!=="photo"&&x.k!=="line")body+=`<div class="nl-two"><div class="field"><label>Heading size</label><select data-f="hs"><option value=""${!x.hs?" selected":""}>Normal</option><option value="l"${x.hs==="l"?" selected":""}>Large</option><option value="xl"${x.hs==="xl"?" selected":""}>Front-page headline</option></select></div>
         <div class="field nl-rng"><label>Height <output>${+x.sh?x.sh+"px":"fits the writing"}</output></label><input type="range" data-f="sh" min="0" max="900" step="5" value="${+x.sh||0}"></div></div>
         ${x.k==="story"?`<label class="check"><input type="checkbox" data-f="dc"${x.dc?" checked":""}> Start with a big first letter</label>`+(x.pic?"":`<label class="check"><input type="checkbox" data-f="box"${x.box?" checked":""}> Put it in a box, the heading on a bar</label>`):""}`;
       body+=`<label class="check"><input type="checkbox" data-f="under"${x.under?" checked":""}${i?"":" disabled"}> Stack under the section before it, in the same column</label>`;
@@ -539,11 +567,11 @@ ${ribbonCSS(b)}
       if(b.gz){gzFit(V);if(document.fonts)document.fonts.ready.then(()=>gzFit(V))}
       const fit=()=>{const w=V.clientWidth||PAGE_W,k=Math.min(1,w/PAGE_W);V.querySelectorAll(".nl-pg").forEach(p=>{p.style.transform=`scale(${k})`;p.style.transformOrigin="top left";p.style.marginBottom=`${(k-1)*PAGE_H+16}px`;p.style.marginRight=`${(k-1)*PAGE_W}px`})};
       fit();
-      const long=[...V.querySelectorAll(".nl-pg")].map((p,n)=>{const g=p.querySelector(".nl-g");return g&&g.offsetTop+g.scrollHeight>PAGE_H-52?n+1:0}).filter(Boolean);
+      const long=[...V.querySelectorAll(".nl-pg")].map((p,n)=>{const g=p.querySelector(".nl-g");const bot=Math.max(g?g.offsetTop+g.scrollHeight:0,...[...p.querySelectorAll(".nl-g>*")].map(c=>c.offsetParent===p?c.offsetTop+c.offsetHeight:0));return bot>PAGE_H-52?n+1:0}).filter(Boolean);
       const note=V.querySelector(".nl-long")||V.appendChild(document.createElement("p"));note.className="hint nl-long";
       note.textContent=long.length?`Page ${long.join(" and ")} runs past the bottom. Shorten the writing, make a picture shorter, or tick "Start a new page" on a section lower down.`:"";
       V.prepend(note);
-      if(canEdit){const tip=document.createElement("p");tip.className="hint";tip.textContent="Drag a section to move it. Drop it on the bottom edge of another to stack it in that column. Drag its left, right or bottom edge to resize it: the type stays the same size and the words re-flow.";V.prepend(tip)}
+      if(canEdit){const tip=document.createElement("p");tip.className="hint";tip.textContent=cur()&&cur().free?"Drag a section anywhere on its page: its edges catch the margins, the middle of the page and the edges of the other sections. Drag its left, right or bottom edge to resize it: the type stays the same size and the words re-flow. Use + Line for a rule between columns.":"Drag a section to move it. Drop it on the bottom edge of another to stack it in that column. Drag its left, right or bottom edge to resize it: the type stays the same size and the words re-flow.";V.prepend(tip)}
     }
     /* move a section before or after another. A section that started a page hands that to the one after it, and one
        dropped in front of a page's first section takes that page's start, so it lands on the page it was dropped on. */
@@ -555,6 +583,21 @@ ${ribbonCSS(b)}
       L.splice(j,0,x);if(L[0])L[0].pb=false;return true;
     }
     /* on the pages: click a section to open it, drag it onto another section to move it there */
+    /* free placement: drag a section anywhere on its page. Its edges catch the page margins, the middle of the page and
+       the edges of the other sections, so they line up and fit together. */
+    function freeMove(el,x,e){const pg=el.closest(".nl-pg"),k=el.getBoundingClientRect().width/el.offsetWidth||1,sx=e.clientX,sy=e.clientY,l0=el.offsetLeft,t0=el.offsetTop,W=el.offsetWidth,H=el.offsetHeight;
+      const cs=getComputedStyle(pg),pl=parseFloat(cs.paddingLeft),pr=PAGE_W-parseFloat(cs.paddingRight),GAP=14;
+      const O=[...pg.querySelectorAll(".nl-g>*")].filter(c=>c!==el&&c.offsetParent===pg).map(c=>({l:c.offsetLeft,r:c.offsetLeft+c.offsetWidth,t:c.offsetTop,b:c.offsetTop+c.offsetHeight}));
+      const XS=[pl,pr,PAGE_W/2,...O.flatMap(o=>[o.l,o.r,o.l-GAP,o.r+GAP])],YS=O.flatMap(o=>[o.t,o.b,o.b+GAP,o.t-GAP]);
+      const snap=(v,size,L)=>{let best=null;for(const c of L)for(const off of [0,size,size/2]){const d=Math.abs(v+off-c);if(d<7&&(!best||d<best.d))best={d,v:c-off}}return Math.round(best?best.v:v)};
+      let on=false,nl=l0,nt=t0;const out=document.createElement("b");out.className="nl-rsv";
+      const mv=ev=>{if(!on&&Math.hypot(ev.clientX-sx,ev.clientY-sy)<5)return;if(!on){on=true;el.classList.add("nl-moving");el.appendChild(out)}
+        nl=Math.max(0,Math.min(PAGE_W-W,snap(l0+(ev.clientX-sx)/k,W,XS)));nt=Math.max(0,Math.min(PAGE_H-H,snap(t0+(ev.clientY-sy)/k,H,YS)));
+        el.style.left=nl+"px";el.style.top=nt+"px";out.textContent=`${nl}, ${nt}`};
+      const up=()=>{document.removeEventListener("pointermove",mv);document.removeEventListener("pointerup",up);document.removeEventListener("pointercancel",up);out.remove();el.classList.remove("nl-moving");
+        if(!on){s.open=x.id;editor();const li=box.querySelector(`.nl-si[data-s="${x.id}"]`);if(li)li.scrollIntoView({block:"nearest",behavior:"smooth"});return}
+        x.fx=nl;x.fy=nt;changed();editor()};
+      document.addEventListener("pointermove",mv);document.addEventListener("pointerup",up);document.addEventListener("pointercancel",up)}
     function dragOnPage(V,I){
       V.querySelectorAll(".nl-sec[data-nid]").forEach(el=>{el.classList.add("nl-dragme");el.title="Drag to move this section. Click to edit it.";
         /* handles on the left, right and bottom edges and the corner. Width and height change; the type stays the same size
@@ -565,19 +608,23 @@ ${ribbonCSS(b)}
             const col=el.parentNode.classList.contains("nl-col")?el.parentNode:null,W=col||el,wid=col?col.dataset.cw:el.dataset.nid;
             const x=I.blocks.find(b=>b.id===el.dataset.nid),xw=I.blocks.find(b=>b.id===wid),g=W.parentNode,G=g.offsetWidth,k=el.getBoundingClientRect().width/el.offsetWidth||1;
             const w0=W.offsetWidth,h0=el.offsetHeight,x0=e.clientX,y0=e.clientY,mh=el.style.minHeight;el.style.minHeight="";const hn=el.offsetHeight;el.style.minHeight=mh;
+            const fr=I.free&&x&&x.fx!=null,l0=el.offsetLeft;let fw=null,fl=null;
             let pct=null,hh=null;const out=document.createElement("b");out.className="nl-rsv";el.appendChild(out);
             const mv=ev=>{const say=[];
-              if(side!=="b"){const dx=(ev.clientX-x0)/k*(side==="l"?-1:1),w=Math.max(G*.18,Math.min(G,w0+dx));pct=Math.round((w+28)/(G+28)*100);
+              if(fr&&side!=="b"){const dx=(ev.clientX-x0)/k;fw=Math.max(x.k==="line"?8:60,Math.round(side==="l"?w0-dx:w0+dx));fl=side==="l"?Math.round(l0+w0-fw):l0;
+                el.style.width=fw+"px";el.style.left=fl+"px";say.push(fw+"px wide")}
+              else if(side!=="b"){const dx=(ev.clientX-x0)/k*(side==="l"?-1:1),w=Math.max(G*.18,Math.min(G,w0+dx));pct=Math.round((w+28)/(G+28)*100);
                 for(const snap of [25,33,50,67,75,100])if(Math.abs(pct-snap)<=2)pct=snap;
                 W.style.width=`calc(${pct}% - ${(28*(1-pct/100)).toFixed(2)}px)`;say.push(pct+"% wide")}
               if(side==="b"||side==="br"){hh=Math.max(hn,Math.round(h0+(ev.clientY-y0)/k));el.style.minHeight=hh+"px";say.push(hh<=hn+2?"fits the writing":hh+"px tall")}
               out.textContent=say.join(" · ")};
             const up=()=>{hd.removeEventListener("pointermove",mv);hd.removeEventListener("pointerup",up);hd.removeEventListener("pointercancel",up);out.remove();
-              let ch=false;if(pct!=null&&xw){xw.sw=pct;ch=true}
+              let ch=false;if(fw!=null){x.fw=fw;x.fx=fl;ch=true}if(pct!=null&&xw&&!fr){xw.sw=pct;ch=true}
               if(hh!=null&&x){if(hh<=hn+2)delete x.sh;else x.sh=hh;ch=true}
               if(ch){changed();editor()}};
             hd.addEventListener("pointermove",mv);hd.addEventListener("pointerup",up);hd.addEventListener("pointercancel",up)})});
         el.addEventListener("pointerdown",e=>{if(e.button||e.target.closest("a"))return;e.preventDefault();
+          const fx=I.blocks.find(b=>b.id===el.dataset.nid);if(I.free&&fx&&fx.fx!=null){freeMove(el,fx,e);return}
           const id=el.dataset.nid,x0=e.clientX,y0=e.clientY;let on=false,tgt=null,after=false,under=false;
           const clear=()=>V.querySelectorAll(".nl-dropb,.nl-dropa,.nl-dropu,.nl-lift").forEach(z=>z.classList.remove("nl-dropb","nl-dropa","nl-dropu","nl-lift"));
           const mv=ev=>{if(!on&&Math.hypot(ev.clientX-x0,ev.clientY-y0)<6)return;on=true;el.classList.add("nl-lift");
@@ -602,6 +649,82 @@ ${ribbonCSS(b)}
     draw();
     /* the pages are drawn at full size and scaled to the space they have */
     if(window.ResizeObserver){let w0=0;new ResizeObserver(()=>{const w=$(".nl-prev").clientWidth;if(Math.abs(w-w0)>4){w0=w;preview()}}).observe($(".nl-prev"))}
+  }
+
+  /* ---------- Email edition (Justin, 2026-12-19): the issue as one email-safe column, every style written on the tag,
+     to copy and paste into a new Gmail or Outlook email. Pictures kept inside the newsletter are linked through signed
+     LodgeNet addresses (api/mail.js ?p=), because email programs don't show pictures kept inside an email. ---------- */
+  function emailHTML(I,b,P){
+    const gz=b.gz,ink="#1d1416",paper=gz?"#F5EFE1":"#ffffff",F="Georgia,'Times New Roman',serif",dk=b.dark,soft=gz?"#b7a98c":"#dde3ea";
+    const kick=gz?`color-mix(in srgb,${dk} 65%,#b0569f)`:b.main,KC=/^#/.test(kick)?kick:"#7e4075";
+    const P_=h=>h.replace(/<p>/g,`<p style="margin:0 0 12px;font:16px/1.55 ${F};color:${ink}">`).replace(/<a /g,`<a style="color:${dk}" `);
+    const pic=x=>P[x.id]||x.pic||"";
+    const img=(x,w)=>pic(x)?`<img src="${esc(pic(x))}" alt="${esc(x.cap||x.h||"")}" width="${w||600}" style="display:block;width:100%;max-width:${w||600}px;height:auto;border:1px solid ${ink};margin:0 auto 6px${gz&&b.gzbw?";filter:grayscale(1)":""}">`:"";
+    const cap=x=>x.cap?`<p style="margin:0 0 12px;font:italic 13px/1.4 ${F};color:#4a3d40">${esc(x.cap)}</p>`:"";
+    const head=x=>(x.kick?`<p style="margin:0 0 2px;font:bold 12px ${F};letter-spacing:.12em;text-transform:uppercase;color:${KC}">${esc(x.kick)}</p>`:"")
+      +(x.h?`<h2 style="margin:0 0 6px;font:bold ${x.hs==="xl"?30:x.hs==="l"?25:21}px/1.2 ${F};color:${ink}${x.hs==="xl"?";text-align:center":""}">${esc(x.h)}</h2>`:"")
+      +(x.deck?`<p style="margin:0 0 8px;font:italic 17px/1.4 ${F};color:${ink}${x.hs==="xl"?";text-align:center":""}">${inline(x.deck)}</p>`:"")
+      +(x.by?`<p style="margin:0 0 12px;padding:4px 0;border-top:1px solid ${ink};border-bottom:1px solid ${ink};text-align:center;font:12px ${F};letter-spacing:.12em;text-transform:uppercase;color:${ink}">${esc(x.by)}</p>`:"");
+    const boxed=h=>`<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border:3px double ${ink}"><tr><td style="padding:10px 14px">${h}</td></tr></table>`;
+    const sec=x=>{
+      if(x.k==="line")return x.dir==="h"?`<hr style="border:0;border-top:${x.ls==="double"?"3px double":"1px solid"} ${ink};margin:4px 0">`:"";
+      if(x.k==="quote")return `<p style="margin:0;padding:12px 6px;border-top:1px solid ${ink};border-bottom:1px solid ${ink};text-align:center;font:italic bold 19px/1.35 ${F};color:${dk}">${inline(x.body||"")}${x.who?`<br><span style="font:normal 12px ${F};letter-spacing:.12em;text-transform:uppercase;color:${KC}">${esc(x.who)}</span>`:""}</p>`;
+      if(x.k==="photo")return img(x)+cap(x);
+      if(x.k==="brother"){const k=t=>`<b>${t}:</b> `;return boxed(head(x)+(pic(x)?`<img src="${esc(pic(x))}" alt="" width="130" align="right" style="width:130px;height:auto;margin:0 0 8px 12px;border:1px solid ${ink}">`:"")
+        +P_([x.name&&`<p>${k("Name")}${esc(x.name)}</p>`,x.lodge&&`<p>${k("Lodge")}${esc(x.lodge)}</p>`,x.bio&&`<p>${k("Bio")}${inline(x.bio)}</p>`,x.words&&`<p>${k("In his own words")}<i>“${inline(x.words)}”</i></p>`].filter(Boolean).join("")))}
+      if(x.k==="dates"){const it=(x.items||[]).filter(i=>i&&(i.d||i.w));
+        return boxed(head(x)+(it.length?`<table role="presentation" width="100%" cellpadding="0" cellspacing="0">${it.map(i=>`<tr><td valign="top" style="padding:6px 12px 6px 0;border-bottom:1px dotted ${soft};font:bold 15px ${F};color:${dk};white-space:nowrap">${esc(i.d)}</td><td valign="top" style="padding:6px 0;border-bottom:1px dotted ${soft};font:15px/1.45 ${F};color:${ink}">${inline(i.w)}</td></tr>`).join("")}</table>`:"")+(x.body?`<div style="margin-top:10px">${P_(prose(x.body))}</div>`:""))}
+      if(x.k==="cal"){const h=calHTML(I,Object.assign({},x,{lay:"list"})).replace(/<div class="nl-dl">/g,"").replace(/<b>/g,`<p style="margin:8px 0 0;font:bold 15px ${F};color:${dk}">`).replace(/<\/b><span>/g,`</p><p style="margin:0;font:15px/1.45 ${F};color:${ink}">`).replace(/<\/span>/g,"</p>").replace(/<\/div>$/,"").replace(/class="[^"]*"/g,"");
+        return boxed(head(x)+h+(x.body?P_(prose(x.body)):""))}
+      /* a story */
+      const body=P_(prose(x.body)),p=pic(x)?img(x)+cap(x):"";
+      const inner=head(x)+(x.dc&&body?body.replace(/(<p[^>]*>)(\W*\w)/,`$1<span style="float:left;font:bold 52px/0.85 ${F};color:${dk};padding:4px 6px 0 0">$2</span>`):body);
+      return x.box?boxed(inner):(x.side==="left"?p+inner:inner+p)};
+    /* reading order: the order of the sections in the list on the left (drag them there to change it) */
+    const order=I.blocks||[];
+    const parts=order.map(sec).filter(Boolean);
+    const logo=abs(b.logo),em=abs(gz?(b.gzlogo||b.logo):b.logo),when=esc(I.when||""),no=I.no?(/^\d+$/.test(String(I.no).trim())?"Issue No. "+esc(I.no):esc(I.no)):"";
+    const mast=gz?`<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border-bottom:1px solid ${ink}"><tr>
+        <td style="font:12px ${F};letter-spacing:.08em;text-transform:uppercase;color:${ink};padding:0 0 4px">${no}</td><td align="right" style="font:12px ${F};letter-spacing:.08em;text-transform:uppercase;color:${ink};padding:0 0 4px">${when}</td></tr></table>
+      ${b.rbadge?`<p style="margin:10px 0 0;text-align:center"><img src="${esc(em)}" alt="" width="${Math.min(120,b.gzlsize)}" style="width:${Math.min(120,b.gzlsize)}px;height:auto"></p>`:""}
+      <h1 style="margin:4px 0 2px;text-align:center;font:bold 32px/1.1 ${F};color:${dk}">${esc(I.title||"Newsletter")}</h1>
+      ${I.sub?`<p style="margin:0 0 6px;text-align:center;font:italic 15px ${F};color:${ink}">${esc(I.sub)}</p>`:""}
+      ${b.gzline?`<p style="margin:0 0 6px;text-align:center;font:12px ${F};letter-spacing:.1em;text-transform:uppercase;color:${ink}">${esc(b.gzline)}</p>`:""}
+      <div style="border-top:3px solid ${dk};border-bottom:1px solid ${dk};height:3px;margin:0 0 18px;line-height:3px;font-size:1px">&nbsp;</div>`
+      :`<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:${b.main}"><tr><td style="padding:14px 18px;width:70px"><img src="${esc(logo)}" alt="" width="64" style="width:64px;height:auto;display:block"></td>
+        <td style="padding:14px 18px 14px 0;color:#fff;font:bold 26px/1.15 ${F}">${esc(I.title||b.name)}${I.sub?`<br><span style="font:16px ${F}">${esc(I.sub)}</span>`:""}</td></tr></table>
+      <p style="margin:6px 0 18px;font:12px ${F};letter-spacing:.1em;text-transform:uppercase;color:${ink}">${[when,no].filter(Boolean).join(" · ")}</p>`;
+    const foot=`<div style="border-top:3px solid ${dk};margin:22px 0 0;padding:10px 0 0;text-align:center;font:14px/1.6 ${F};color:${ink}">
+      <img src="${esc(logo)}" alt="" width="56" style="width:56px;height:auto"><br><b>${esc(b.name)}</b>${b.gzemail?`<br>Connect with us: <a href="mailto:${esc(b.gzemail)}" style="color:${dk};font-weight:bold">${esc(b.gzemail)}</a>`:""}${b.gzmotto?`<br><i>${esc(b.gzmotto)}</i>`:""}</div>`;
+    return `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:${paper}"><tr><td align="center" style="padding:20px 10px">
+      <table role="presentation" width="640" cellpadding="0" cellspacing="0" style="width:100%;max-width:640px;background:${paper}"><tr><td style="padding:0 12px;text-align:left">
+      ${mast}${parts.join(`<div style="height:22px;line-height:22px;font-size:1px;border-bottom:1px solid ${soft};margin:0 0 18px">&nbsp;</div>`)}${foot}
+      </td></tr></table></td></tr></table>`;
+  }
+  async function mailIssue(I,b,tabId){
+    if(!I)return;const w=window.open("","_blank");if(!w){alert("Allow pop-ups for LodgeNet to open the email edition.");return}
+    w.document.write("<!doctype html><title>Email edition</title><p style='font:16px system-ui;padding:20px'>Getting the email edition ready…</p>");
+    const A=window.LodgeNetApp||{},C=A.CLOUD,AU=window.LodgeNetAuth,ids=(I.blocks||[]).filter(x=>/^data:image/.test(x.pic||"")).map(x=>x.id);
+    let P={},note="";
+    if(ids.length){try{if(!(C&&C.lodgeId&&AU))throw 0;const se=await AU.session();
+        const r=await fetch("/api/mail",{method:"POST",headers:{"Content-Type":"application/json",Authorization:"Bearer "+(se&&se.access_token)},body:JSON.stringify({action:"nlpics",lodge_id:C.lodgeId,tab:tabId,issue:I.id,ids})});
+        const d=await r.json();if(!r.ok)throw 0;P=d.urls||{}}
+      catch(e){note="The pictures couldn't be linked from LodgeNet, so some email programs may not show them. Sign in as an officer and open the email edition again."}}
+    const html=emailHTML(I,b,P),subj=[b.name,I.title&&I.title!==b.name?I.title:"",I.when].filter(Boolean).join(" · ");
+    w.document.open();w.document.write(`<!doctype html><html><head><meta charset="utf-8"><title>Email edition · ${esc(subj)}</title>
+      <style>body{margin:0;background:#e9edf1;font:15px system-ui,sans-serif}.bar{position:sticky;top:0;z-index:2;background:#fff;border-bottom:1px solid #dde3ea;padding:12px 18px;display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+      .bar button{font:600 14px system-ui;padding:8px 14px;border-radius:8px;border:1px solid ${b.dark};background:${b.dark};color:#fff;cursor:pointer}.bar button.l{background:#fff;color:${b.dark}}.bar p{margin:0;flex-basis:100%;color:#475467;font-size:13.5px}.ok{color:#16794a!important;font-weight:600}.warn{color:#b23a26!important}</style></head>
+      <body><div class="bar"><button type="button" id="cp">Copy the email</button><button type="button" class="l" id="cs">Copy the subject</button><button type="button" class="l" id="ch">Copy the HTML code</button>
+      <p>Open a new email in Gmail or Outlook, click in the message and paste (⌘V, or Ctrl+V). Subject: <b>${esc(subj)}</b></p>${note?`<p class="warn">${esc(note)}</p>`:""}<p id="st" role="status"></p></div>
+      <div id="em">${html}</div>
+      <script>const st=document.getElementById("st"),H=${JSON.stringify(html).replace(/</g,"\\u003c")},S=${JSON.stringify(subj).replace(/</g,"\\u003c")};
+      const ok=m=>{st.textContent=m;st.className="ok"};
+      document.getElementById("cp").onclick=async()=>{const el=document.getElementById("em");
+        try{await navigator.clipboard.write([new ClipboardItem({"text/html":new Blob([el.innerHTML],{type:"text/html"}),"text/plain":new Blob([el.innerText],{type:"text/plain"})})]);ok("Copied. Paste it into the message of a new email.")}
+        catch(e){const r=document.createRange();r.selectNodeContents(el);const s=getSelection();s.removeAllRanges();s.addRange(r);document.execCommand("copy");s.removeAllRanges();ok("Copied. Paste it into the message of a new email.")}};
+      document.getElementById("cs").onclick=async()=>{try{await navigator.clipboard.writeText(S)}catch(e){}ok("Subject copied.")};
+      document.getElementById("ch").onclick=async()=>{try{await navigator.clipboard.writeText(H)}catch(e){}ok("HTML code copied, for email programs that take HTML (Mailchimp and the like).")};<\/script></body></html>`);
+    w.document.close();
   }
 
   /* ---------- Print / Save as PDF: the issue alone in a window, letter size, no margins ---------- */
@@ -637,7 +760,8 @@ ${ribbonCSS(b)}
 .nl-rs-r::after,.nl-rs-l::after{content:"";position:absolute;top:50%;left:4px;width:6px;height:40px;margin-top:-20px;border-radius:3px;background:var(--nl-main)}
 .nl-rs-b::after{content:"";position:absolute;left:50%;top:4px;height:6px;width:40px;margin-left:-20px;border-radius:3px;background:var(--nl-main)}
 .nl-rs-br::after{content:"";position:absolute;inset:3px;border-right:3px solid var(--nl-main);border-bottom:3px solid var(--nl-main)}
-.nl-prev .nl-dropu{box-shadow:0 7px 0 -2px var(--nl-main)}
+.nl-prev .nl-dropu{box-shadow:0 7px 0 -2px var(--nl-main)}.nl-prev .nl-moving{outline:2px solid var(--nl-main)!important;z-index:5;cursor:grabbing}.nl-freebar{display:flex;flex-wrap:wrap;gap:6px 14px;align-items:center;margin:4px 0 10px}
+.nl-prev .nl-line{min-width:8px}.nl-prev .nl-line:hover{background:color-mix(in srgb,var(--nl-main) 10%,transparent)}
 .nl-prev .nl-dragme:hover>.nl-rs{display:block}.nl-prev .nl-dragme:hover{outline-style:solid}
 .nl-rsv{position:absolute;top:-22px;right:-8px;background:var(--nl-main);color:#fff;font:600 13px system-ui,sans-serif;padding:2px 6px;border-radius:4px;z-index:3}
 .nl-prev .nl-dragme{cursor:grab;outline:1px dashed transparent;outline-offset:4px;transition:outline-color .1s}
@@ -656,5 +780,5 @@ ${ribbonCSS(b)}
 .nl-rgrid .nl-col{display:inline-grid;margin-right:8px}`;
   document.head.appendChild(st2);
 
-  window.LodgeNetNewsletter={mount,issueHTML,brand,css:CSS};
+  window.LodgeNetNewsletter={mount,issueHTML,brand,css:CSS,emailHTML};
 })();
