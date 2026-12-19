@@ -26,7 +26,7 @@
   const GZF="Playfair+Display:ital,wght@0,400;0,700;0,900;1,400;1,700";
   const fontsURL=b=>{const x=[...new Set([b.rtf,b.rsf])].map(n=>FACES[n]&&FACES[n][0]).concat(b.fq?b.fq.replace(/^family=/,"").split("&family="):[],b.gz?[GZF]:[]).filter(Boolean);return x.length?FONTS.replace("&display",x.map(s=>"&family="+s).join("")+"&display"):FONTS};
   const MONTHS=["January","February","March","April","May","June","July","August","September","October","November","December"];
-  const KINDS=[["story","Story"],["brother","Meet Your Brother"],["dates","Dates & events"],["cal","Calendar month"],["photo","Picture"],["quote","Pull quote"],["line","Line"]];
+  const KINDS=[["story","Story"],["brother","Meet Your Brother"],["dates","Dates & events"],["cal","Calendar month"],["photo","Picture"],["quote","Pull quote"],["line","Line"],["summary","Meeting summary"]];
   const KN=Object.fromEntries(KINDS);
   const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,6);
   const esc=v=>String(v==null?"":v).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
@@ -181,7 +181,14 @@ ${ribbonCSS(b)}
     for(let d=1;d<=len;d++)h+=`<div><b>${d}</b>${(out[d]||[]).map(i=>`<span${i.c?` style="border-color:${i.c}"`:""}>${esc(i.s)}</span>`).join("")}</div>`;
     for(let i=(first+len)%7;i%7;i++)h+="<div></div>";
     return cap+h+"</div>"}
+  /* Meeting summary (Justin, 2026-12-19): the written summary of the meeting picked by its date, from the Communications
+     tab's minutes (the "Summary of the meeting" box), not the whole minutes. Read each time, so an edit there shows here. */
+  function sumStory(x){const C=commsData(),m=C.mins.find(z=>String(z.id)===String(x.min))||null,d=m&&pISO(m.date);
+    const t=m&&m.s?String(m.s["summary.text"]||"").trim():"";
+    const body=!m?"*Pick the meeting in this section's settings.*":t?(x.sd!==false&&d?`*${longD(d)}, ${d.getFullYear()}*\n\n`:"")+t:`*The ${d?longD(d):""} meeting has no summary yet. Write it in the Communications tab, in "Summary of the meeting".*`;
+    return Object.assign({},x,{k:"story",body})}
   function section(x,b,I){
+    if(x.k==="summary")return section(sumStory(x),b,I);
     /* a small label over the heading, the heading, a line under it and a byline (Justin, 2026-12-19) */
     const H=(x.kick?`<div class="nl-k">${esc(x.kick)}</div>`:"")+(x.h?`<h3 class="nl-h">${esc(x.h)}</h3><div class="nl-r"></div>`:"")
       +(x.deck?`<p class="nl-deck">${inline(x.deck)}</p>`:"")+(x.by?`<div class="nl-by"><span>${esc(x.by)}</span></div>`:"");
@@ -250,7 +257,7 @@ ${ribbonCSS(b)}
     if(!m)return MONTHS[now.getMonth()]+" "+now.getFullYear();
     const i=MONTHS.findIndex(x=>x.toLowerCase()===m[1].toLowerCase());if(i<0)return MONTHS[now.getMonth()]+" "+now.getFullYear();
     const d=new Date(+m[2],i+1,1);return MONTHS[d.getMonth()]+" "+d.getFullYear()}
-  function blank(k){return {id:"s-"+uid(),k,h:{story:"New story",brother:"Meet Your Brother",dates:"Important Dates & Events",cal:"Calendar of Events",photo:"",quote:"",line:""}[k],body:"",items:k==="dates"?[{d:"",w:""}]:undefined,...(k==="cal"?{mon:"next",show:"all",lay:"grid"}:{}),...(k==="line"?{dir:"v",sh:420}:{})}}
+  function blank(k){return {id:"s-"+uid(),k,h:{story:"New story",brother:"Meet Your Brother",dates:"Important Dates & Events",cal:"Calendar of Events",photo:"",quote:"",line:"",summary:"Summary of the Meeting"}[k],body:"",items:k==="dates"?[{d:"",w:""}]:undefined,...(k==="cal"?{mon:"next",show:"all",lay:"grid"}:{}),...(k==="line"?{dir:"v",sh:420}:{}),...(k==="summary"?{min:(()=>{const M=commsData().mins;return ((M.find(m=>m.s&&String(m.s["summary.text"]||"").trim())||M[0]||{}).id)})()}:{})}}
   function newIssue(N){
     const last=N.issues[N.issues.length-1];
     const I={id:"i-"+uid(),when:nextWhen(last&&last.when),no:last?(+last.no||N.issues.length)+1:1,title:last?last.title:"Newsletter",sub:last?last.sub:"",
@@ -520,8 +527,13 @@ ${ribbonCSS(b)}
       const H=["story","dates","photo"].includes(x.k)?`<div class="field"><label>Picture height</label><select data-f="ph">${(()=>{const O=[["200","Short"],["260","Medium"],["320","Tall"],["400","Very tall"]],v0=+x.ph||260,near=O.reduce((m,o)=>Math.abs(+o[0]-v0)<Math.abs(+m[0]-v0)?o:m)[0];
         return O.map(([v,n])=>`<option value="${v}"${near===v?" selected":""}>${n}</option>`).join("")})()}</select></div>`:"";
       const HF=()=>f("kick","Small label over the heading (optional)",x.kick)+f("h","Heading",x.h)
-        +(x.k==="story"||x.k==="quote"?f("deck","Line under the heading (optional)",x.deck)+f("by","Byline, between two rules (optional)",x.by):"");
+        +(x.k==="story"||x.k==="quote"||x.k==="summary"?f("deck","Line under the heading (optional)",x.deck)+f("by","Byline, between two rules (optional)",x.by):"");
       let body="";
+      if(x.k==="summary"){const M=commsData().mins;
+        body=HF()+`<div class="field"><label>Meeting</label><select data-f="min" data-re>${M.length?M.map(m=>{const d=pISO(m.date),has=m.s&&String(m.s["summary.text"]||"").trim();
+            return `<option value="${esc(m.id)}"${String(m.id)===String(x.min)?" selected":""}>${esc(d?longD(d)+", "+d.getFullYear():m.date||"Undated")}${has?"":" (no summary yet)"}</option>`}).join(""):'<option value="">No meetings in Communications yet</option>'}</select></div>
+          <label class="check"><input type="checkbox" data-f="sd"${x.sd!==false?" checked":""}> Show the meeting's date over the summary</label>
+          <p class="hint">Only the meeting's summary goes in, not the whole minutes. It comes from the "Summary of the meeting" box in the Communications tab, so a change there shows here.</p>`}
       if(x.k==="line")body=`<div class="nl-two"><div class="field"><label>Direction</label><select data-f="dir" data-re><option value="v"${x.dir!=="h"?" selected":""}>Up and down, between columns</option><option value="h"${x.dir==="h"?" selected":""}>Across</option></select></div>
         <div class="field"><label>Line</label><select data-f="ls"><option value=""${x.ls!=="double"?" selected":""}>Single</option><option value="double"${x.ls==="double"?" selected":""}>Double</option></select></div></div>
         <div class="field nl-rng"><label>Thickness <output>${num(x.lw,1,4,1)}px</output></label><input type="range" data-f="lw" min="1" max="4" value="${num(x.lw,1,4,1)}"></div>
@@ -546,10 +558,10 @@ ${ribbonCSS(b)}
       const defW=x.k==="cal"||x.k==="dates"||(x.k==="story"&&x.pic)||x.wide?100:50,sw=num(x.sw,20,100,0)||defW;
       body+=`<div class="field nl-rng"><label>Section width <output data-u="%">${sw}%</output>${x.sw?' <button type="button" class="link-btn" data-swreset>Back to the usual width</button>':""}</label><input type="range" data-f="sw" min="20" max="100" step="1" value="${sw}">
         <p class="hint" style="margin:2px 0 0">Or drag the section's right edge on the page. Sections side by side share a row when their widths add up to 100%.</p></div>`;
-      if(x.k==="story")body+=`<div class="field"><label>Writing in columns</label><select data-f="tc">${[1,2,3].map(n=>`<option value="${n}"${num(x.tc,1,4,1)===n?" selected":""}>${n===1?"One column":n+" columns, with a line between"}</option>`).join("")}</select></div>`;
+      if(x.k==="story"||x.k==="summary")body+=`<div class="field"><label>Writing in columns</label><select data-f="tc">${[1,2,3].map(n=>`<option value="${n}"${num(x.tc,1,4,1)===n?" selected":""}>${n===1?"One column":n+" columns, with a line between"}</option>`).join("")}</select></div>`;
       if(x.k!=="photo"&&x.k!=="line")body+=`<div class="nl-two"><div class="field"><label>Heading size</label><select data-f="hs"><option value=""${!x.hs?" selected":""}>Normal</option><option value="l"${x.hs==="l"?" selected":""}>Large</option><option value="xl"${x.hs==="xl"?" selected":""}>Front-page headline</option></select></div>
         <div class="field nl-rng"><label>Height <output>${+x.sh?x.sh+"px":"fits the writing"}</output></label><input type="range" data-f="sh" min="0" max="900" step="5" value="${+x.sh||0}"></div></div>
-        ${x.k==="story"?`<label class="check"><input type="checkbox" data-f="dc"${x.dc?" checked":""}> Start with a big first letter</label>`+(x.pic?"":`<label class="check"><input type="checkbox" data-f="box"${x.box?" checked":""}> Put it in a box, the heading on a bar</label>`):""}`;
+        ${x.k==="story"||x.k==="summary"?`<label class="check"><input type="checkbox" data-f="dc"${x.dc?" checked":""}> Start with a big first letter</label>`+(x.pic?"":`<label class="check"><input type="checkbox" data-f="box"${x.box?" checked":""}> Put it in a box, the heading on a bar</label>`):""}`;
       body+=`<label class="check"><input type="checkbox" data-f="under"${x.under?" checked":""}${i?"":" disabled"}> Stack under the section before it, in the same column</label>`;
       return `<div class="nl-sf">${body}<label class="check"><input type="checkbox" data-f="pb"${x.pb?" checked":""}${i?"":" disabled"}> Start a new page with this section</label>
         <p class="hint">Blank line = new paragraph. **Two stars** for bold, *one* for italic. Web addresses become links.</p>
@@ -673,7 +685,7 @@ ${ribbonCSS(b)}
       +(x.by?`<p style="margin:0 0 12px;padding:4px 0;border-top:1px solid ${ink};border-bottom:1px solid ${ink};text-align:center;font:12px ${F};letter-spacing:.12em;text-transform:uppercase;color:${ink}">${esc(x.by)}</p>`:"");
     /* no boxes: sections read like a newspaper column, the same as the page (Justin, 2026-12-19) */
     const boxed=h=>`<div>${h}</div>`;
-    const sec=x=>{
+    const sec=x=>{if(x.k==="summary")x=sumStory(x);
       if(x.k==="line")return x.dir==="h"?`<hr style="border:0;border-top:${x.ls==="double"?"3px double":"1px solid"} ${ink};margin:4px 0">`:"";
       if(x.k==="quote")return `<p style="margin:0;padding:12px 6px;border-top:1px solid ${ink};border-bottom:1px solid ${ink};text-align:center;font:italic bold 19px/1.35 ${F};color:${dk}">${inline(x.body||"")}${x.who?`<br><span style="font:normal 12px ${F};letter-spacing:.12em;text-transform:uppercase;color:${KC}">${esc(x.who)}</span>`:""}</p>`;
       if(x.k==="photo")return img(x)+cap(x);
