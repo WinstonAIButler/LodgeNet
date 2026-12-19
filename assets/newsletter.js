@@ -671,7 +671,8 @@ ${ribbonCSS(b)}
       +(x.h?`<h2 style="margin:0 0 6px;font:bold ${x.hs==="xl"?30:x.hs==="l"?25:21}px/1.2 ${F};color:${ink}${x.hs==="xl"?";text-align:center":""}">${esc(x.h)}</h2>`:"")
       +(x.deck?`<p style="margin:0 0 8px;font:italic 17px/1.4 ${F};color:${ink}${x.hs==="xl"?";text-align:center":""}">${inline(x.deck)}</p>`:"")
       +(x.by?`<p style="margin:0 0 12px;padding:4px 0;border-top:1px solid ${ink};border-bottom:1px solid ${ink};text-align:center;font:12px ${F};letter-spacing:.12em;text-transform:uppercase;color:${ink}">${esc(x.by)}</p>`:"");
-    const boxed=h=>`<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border:3px double ${ink}"><tr><td style="padding:10px 14px">${h}</td></tr></table>`;
+    /* no boxes: sections read like a newspaper column, the same as the page (Justin, 2026-12-19) */
+    const boxed=h=>`<div>${h}</div>`;
     const sec=x=>{
       if(x.k==="line")return x.dir==="h"?`<hr style="border:0;border-top:${x.ls==="double"?"3px double":"1px solid"} ${ink};margin:4px 0">`:"";
       if(x.k==="quote")return `<p style="margin:0;padding:12px 6px;border-top:1px solid ${ink};border-bottom:1px solid ${ink};text-align:center;font:italic bold 19px/1.35 ${F};color:${dk}">${inline(x.body||"")}${x.who?`<br><span style="font:normal 12px ${F};letter-spacing:.12em;text-transform:uppercase;color:${KC}">${esc(x.who)}</span>`:""}</p>`;
