@@ -577,13 +577,13 @@ ${ribbonCSS(b)}
       V.innerHTML=`<style>${CSS(b)}</style><div class="nl-pages">${issueHTML(I,b,{edit:canEdit})}</div>`;
       if(canEdit)dragOnPage(V,I);
       if(b.gz){gzFit(V);if(document.fonts)document.fonts.ready.then(()=>gzFit(V))}
-      const fit=()=>{const w=V.clientWidth||PAGE_W,k=Math.min(1,w/PAGE_W);V.querySelectorAll(".nl-pg").forEach(p=>{p.style.transform=`scale(${k})`;p.style.transformOrigin="top left";p.style.marginBottom=`${(k-1)*PAGE_H+16}px`;p.style.marginRight=`${(k-1)*PAGE_W}px`})};
+      const fit=()=>{const w=V.clientWidth||PAGE_W,k=Math.min(1,w/PAGE_W);V.style.setProperty("--nlik",(1/k).toFixed(3));V.querySelectorAll(".nl-pg").forEach(p=>{p.style.transform=`scale(${k})`;p.style.transformOrigin="top left";p.style.marginBottom=`${(k-1)*PAGE_H+16}px`;p.style.marginRight=`${(k-1)*PAGE_W}px`})};
       fit();
       const long=[...V.querySelectorAll(".nl-pg")].map((p,n)=>{const g=p.querySelector(".nl-g");const bot=Math.max(g?g.offsetTop+g.scrollHeight:0,...[...p.querySelectorAll(".nl-g>*")].map(c=>c.offsetParent===p?c.offsetTop+c.offsetHeight:0));return bot>PAGE_H-52?n+1:0}).filter(Boolean);
       const note=V.querySelector(".nl-long")||V.appendChild(document.createElement("p"));note.className="hint nl-long";
       note.textContent=long.length?`Page ${long.join(" and ")} runs past the bottom. Shorten the writing, make a picture shorter, or tick "Start a new page" on a section lower down.`:"";
       V.prepend(note);
-      if(canEdit){const tip=document.createElement("p");tip.className="hint";tip.textContent=cur()&&cur().free?"Drag a section anywhere on its page: its edges catch the margins, the middle of the page and the edges of the other sections. Drag its left, right or bottom edge to resize it: the type stays the same size and the words re-flow. Use + Line for a rule between columns.":"Drag a section to move it. Drop it on the bottom edge of another to stack it in that column. Drag its left, right or bottom edge to resize it: the type stays the same size and the words re-flow.";V.prepend(tip)}
+      if(canEdit){const tip=document.createElement("p");tip.className="hint";tip.textContent="Click a section to pick it: it stays picked until you click off it (or press Esc). Then drag it to move it, or drag the white handles on its sides and corner to resize it. Hold Option/Alt while dragging to turn off snapping"+(cur()&&cur().free?"; the arrow keys nudge it 1px (Shift: 10px).":".");if(0)tip.textContent=cur()&&cur().free?"Drag a section anywhere on its page: its edges catch the margins, the middle of the page and the edges of the other sections. Drag its left, right or bottom edge to resize it: the type stays the same size and the words re-flow. Use + Line for a rule between columns.":"Drag a section to move it. Drop it on the bottom edge of another to stack it in that column. Drag its left, right or bottom edge to resize it: the type stays the same size and the words re-flow.";V.prepend(tip)}
     }
     /* move a section before or after another. A section that started a page hands that to the one after it, and one
        dropped in front of a page's first section takes that page's start, so it lands on the page it was dropped on. */
@@ -601,17 +601,23 @@ ${ribbonCSS(b)}
       const cs=getComputedStyle(pg),pl=parseFloat(cs.paddingLeft),pr=PAGE_W-parseFloat(cs.paddingRight),GAP=14;
       const O=[...pg.querySelectorAll(".nl-g>*")].filter(c=>c!==el&&c.offsetParent===pg).map(c=>({l:c.offsetLeft,r:c.offsetLeft+c.offsetWidth,t:c.offsetTop,b:c.offsetTop+c.offsetHeight}));
       const XS=[pl,pr,PAGE_W/2,...O.flatMap(o=>[o.l,o.r,o.l-GAP,o.r+GAP])],YS=O.flatMap(o=>[o.t,o.b,o.b+GAP,o.t-GAP]);
-      const snap=(v,size,L)=>{let best=null;for(const c of L)for(const off of [0,size,size/2]){const d=Math.abs(v+off-c);if(d<7&&(!best||d<best.d))best={d,v:c-off}}return Math.round(best?best.v:v)};
+      let free=false;const snap=(v,size,L)=>{if(free)return Math.round(v);let best=null;for(const c of L)for(const off of [0,size,size/2]){const d=Math.abs(v+off-c);if(d<5&&(!best||d<best.d))best={d,v:c-off}}return Math.round(best?best.v:v)};
       let on=false,nl=l0,nt=t0;const out=document.createElement("b");out.className="nl-rsv";
-      const mv=ev=>{if(!on&&Math.hypot(ev.clientX-sx,ev.clientY-sy)<5)return;if(!on){on=true;el.classList.add("nl-moving");el.appendChild(out)}
+      const mv=ev=>{if(!on&&Math.hypot(ev.clientX-sx,ev.clientY-sy)<8)return;if(!on){on=true;el.classList.add("nl-moving");el.appendChild(out)}free=ev.altKey;
         nl=Math.max(Math.min(pl,l0),Math.min(Math.max(pr-W,l0),snap(l0+(ev.clientX-sx)/k,W,XS)));nt=Math.max(0,Math.min(PAGE_H-H,snap(t0+(ev.clientY-sy)/k,H,YS)));
         el.style.left=nl+"px";el.style.top=nt+"px";out.textContent=`${nl}, ${nt}`};
       const up=()=>{document.removeEventListener("pointermove",mv);document.removeEventListener("pointerup",up);document.removeEventListener("pointercancel",up);out.remove();el.classList.remove("nl-moving");
         if(!on){s.open=x.id;editor();const li=box.querySelector(`.nl-si[data-s="${x.id}"]`);if(li)li.scrollIntoView({block:"nearest",behavior:"smooth"});return}
         x.fx=nl;x.fy=nt;changed();editor()};
       document.addEventListener("pointermove",mv);document.addEventListener("pointerup",up);document.addEventListener("pointercancel",up)}
+    /* a click picks a section and it stays picked, with its handles showing, until you click off it or press Esc
+       (Justin, 2026-12-19). Only a picked section moves, so a click can't nudge it by accident. */
+    function pick(id){s.pick=id;const V=$(".nl-prev");V.querySelectorAll(".nl-on").forEach(z=>z.classList.remove("nl-on"));
+      const el=id&&V.querySelector(`.nl-sec[data-nid="${id}"]`);if(el)el.classList.add("nl-on");
+      if(id&&s.open!==id){s.open=id;editor();const li=box.querySelector(`.nl-si[data-s="${id}"]`);if(li)li.scrollIntoView({block:"nearest",behavior:"smooth"})}}
     function dragOnPage(V,I){
-      V.querySelectorAll(".nl-sec[data-nid]").forEach(el=>{el.classList.add("nl-dragme");el.title="Drag to move this section. Click to edit it.";
+      V.querySelectorAll(".nl-sec[data-nid]").forEach(el=>{el.classList.add("nl-dragme");el.classList.toggle("nl-on",el.dataset.nid===s.pick);
+        el.title="Click to pick this section. Then drag it to move it, or drag its handles to resize it.";
         /* handles on the left, right and bottom edges and the corner. Width and height change; the type stays the same size
            and the words re-flow. A section can't be made shorter than its writing. */
         ["l","r","b","br"].forEach(side=>{const hd=document.createElement("i");hd.className="nl-rs nl-rs-"+side;
@@ -626,7 +632,7 @@ ${ribbonCSS(b)}
               if(fr&&side!=="b"){const dx=(ev.clientX-x0)/k;fw=Math.max(x.k==="line"?8:60,Math.round(side==="l"?w0-dx:w0+dx));fl=side==="l"?Math.round(l0+w0-fw):l0;
                 el.style.width=fw+"px";el.style.left=fl+"px";say.push(fw+"px wide")}
               else if(side!=="b"){const dx=(ev.clientX-x0)/k*(side==="l"?-1:1),w=Math.max(G*.18,Math.min(G,w0+dx));pct=Math.round((w+28)/(G+28)*100);
-                for(const snap of [25,33,50,67,75,100])if(Math.abs(pct-snap)<=2)pct=snap;
+                if(!ev.altKey)for(const snap of [25,33,50,67,75,100])if(Math.abs(pct-snap)<=1)pct=snap;
                 W.style.width=`calc(${pct}% - ${(28*(1-pct/100)).toFixed(2)}px)`;say.push(pct+"% wide")}
               if(side==="b"||side==="br"){hh=Math.max(hn,Math.round(h0+(ev.clientY-y0)/k));el.style.minHeight=hh+"px";say.push(hh<=hn+2?"fits the writing":hh+"px tall")}
               out.textContent=say.join(" · ")};
@@ -636,16 +642,17 @@ ${ribbonCSS(b)}
               if(ch){changed();editor()}};
             hd.addEventListener("pointermove",mv);hd.addEventListener("pointerup",up);hd.addEventListener("pointercancel",up)})});
         el.addEventListener("pointerdown",e=>{if(e.button||e.target.closest("a"))return;e.preventDefault();
+          if(s.pick!==el.dataset.nid){pick(el.dataset.nid);return}
           const fx=I.blocks.find(b=>b.id===el.dataset.nid);if(I.free&&fx&&fx.fx!=null){freeMove(el,fx,e);return}
           if(brand(N).gz&&fx){const e0=e;
-            const mv0=ev=>{if(Math.hypot(ev.clientX-e0.clientX,ev.clientY-e0.clientY)<6)return;off();
+            const mv0=ev=>{if(Math.hypot(ev.clientX-e0.clientX,ev.clientY-e0.clientY)<8)return;off();
               freeOn(I);changed();preview();editor();const ne=V.querySelector(`[data-nid="${fx.id}"]`);if(ne)freeMove(ne,fx,e0)};
             const up0=()=>{off();s.open=fx.id;editor();const li=box.querySelector(`.nl-si[data-s="${fx.id}"]`);if(li)li.scrollIntoView({block:"nearest",behavior:"smooth"})};
             const off=()=>{document.removeEventListener("pointermove",mv0);document.removeEventListener("pointerup",up0);document.removeEventListener("pointercancel",up0)};
             document.addEventListener("pointermove",mv0);document.addEventListener("pointerup",up0);document.addEventListener("pointercancel",up0);return}
           const id=el.dataset.nid,x0=e.clientX,y0=e.clientY;let on=false,tgt=null,after=false,under=false;
           const clear=()=>V.querySelectorAll(".nl-dropb,.nl-dropa,.nl-dropu,.nl-lift").forEach(z=>z.classList.remove("nl-dropb","nl-dropa","nl-dropu","nl-lift"));
-          const mv=ev=>{if(!on&&Math.hypot(ev.clientX-x0,ev.clientY-y0)<6)return;on=true;el.classList.add("nl-lift");
+          const mv=ev=>{if(!on&&Math.hypot(ev.clientX-x0,ev.clientY-y0)<8)return;on=true;el.classList.add("nl-lift");
             const u=document.elementFromPoint(ev.clientX,ev.clientY),t=u&&u.closest(".nl-sec[data-nid]");
             V.querySelectorAll(".nl-dropb,.nl-dropa").forEach(z=>z.classList.remove("nl-dropb","nl-dropa"));tgt=null;
             under=false;V.querySelectorAll(".nl-dropu").forEach(z=>z.classList.remove("nl-dropu"));
@@ -664,6 +671,16 @@ ${ribbonCSS(b)}
           document.addEventListener("pointermove",mv);document.addEventListener("pointerup",up);document.addEventListener("pointercancel",up)})});
     }
     function draw(){picker();editor();look();preview()}
+    if(canEdit){
+      document.addEventListener("pointerdown",e=>{if(!box.isConnected||!s.pick)return;
+        if(e.target.closest(".nl-sec[data-nid],.nl-rs,.nl-ed"))return;pick(null)},true);
+      document.addEventListener("keydown",e=>{if(!box.isConnected||!s.pick)return;
+        if(e.key==="Escape"){pick(null);return}
+        const d={ArrowLeft:[-1,0],ArrowRight:[1,0],ArrowUp:[0,-1],ArrowDown:[0,1]}[e.key];if(!d||/INPUT|TEXTAREA|SELECT/.test((document.activeElement||{}).tagName||""))return;
+        const I=cur(),x=I&&I.blocks.find(b=>b.id===s.pick);if(!I||!I.free||!x||x.fx==null)return;e.preventDefault();
+        const st=e.shiftKey?10:1;x.fx=Math.max(0,Math.min(PAGE_W-20,x.fx+d[0]*st));x.fy=Math.max(0,Math.min(PAGE_H-20,x.fy+d[1]*st));
+        const el=$(".nl-prev").querySelector(`.nl-sec[data-nid="${x.id}"]`);if(el){el.style.left=x.fx+"px";el.style.top=x.fy+"px"}save()});
+    }
     draw();
     /* the pages are drawn at full size and scaled to the space they have */
     if(window.ResizeObserver){let w0=0;new ResizeObserver(()=>{const w=$(".nl-prev").clientWidth;if(Math.abs(w-w0)>4){w0=w;preview()}}).observe($(".nl-prev"))}
@@ -773,15 +790,19 @@ ${ribbonCSS(b)}
 .nl-grip{cursor:grab;color:var(--muted,#5b6b7c);font-size:16px;line-height:1;padding:4px 2px;user-select:none}.nl-grip:active{cursor:grabbing}
 .nl-si.nl-lift{opacity:.45}.nl-si.nl-dropb{box-shadow:0 -3px 0 var(--nl-main)}.nl-si.nl-dropa{box-shadow:0 3px 0 var(--nl-main)}
 .nl-prev .nl-dragme{position:relative}
-.nl-rs{position:absolute;display:none;z-index:2}
-.nl-rs-r,.nl-rs-l{top:0;bottom:0;width:14px;cursor:ew-resize}.nl-rs-r{right:-17px}.nl-rs-l{left:-17px}
-.nl-rs-b{left:0;right:0;height:14px;bottom:-15px;cursor:ns-resize}.nl-rs-br{right:-17px;bottom:-15px;width:16px;height:16px;cursor:nwse-resize}
-.nl-rs-r::after,.nl-rs-l::after{content:"";position:absolute;top:50%;left:4px;width:6px;height:40px;margin-top:-20px;border-radius:3px;background:var(--nl-main)}
-.nl-rs-b::after{content:"";position:absolute;left:50%;top:4px;height:6px;width:40px;margin-left:-20px;border-radius:3px;background:var(--nl-main)}
-.nl-rs-br::after{content:"";position:absolute;inset:3px;border-right:3px solid var(--nl-main);border-bottom:3px solid var(--nl-main)}
+.nl-rs{position:absolute;display:none;z-index:4;--hs:calc(26px*var(--nlik,1))}
+.nl-rs-r,.nl-rs-l{top:0;bottom:0;width:var(--hs);cursor:ew-resize}.nl-rs-r{right:calc(var(--hs)/-2 - 6px)}.nl-rs-l{left:calc(var(--hs)/-2 - 6px)}
+.nl-rs-b{left:0;right:0;height:var(--hs);bottom:calc(var(--hs)/-2 - 6px);cursor:ns-resize}
+.nl-rs-br{right:calc(var(--hs)/-2 - 6px);bottom:calc(var(--hs)/-2 - 6px);width:calc(var(--hs)*1.2);height:calc(var(--hs)*1.2);cursor:nwse-resize;z-index:5}
+.nl-rs::after{content:"";position:absolute;top:50%;left:50%;border-radius:calc(4px*var(--nlik,1));background:#fff;border:calc(2px*var(--nlik,1)) solid var(--nl-main);box-shadow:0 1px 3px rgba(0,0,0,.25);transform:translate(-50%,-50%)}
+.nl-rs-r::after,.nl-rs-l::after{width:calc(10px*var(--nlik,1));height:calc(44px*var(--nlik,1))}
+.nl-rs-b::after{width:calc(44px*var(--nlik,1));height:calc(10px*var(--nlik,1))}
+.nl-rs-br::after{width:calc(16px*var(--nlik,1));height:calc(16px*var(--nlik,1));background:var(--nl-main)}
+.nl-prev .nl-on{outline:calc(2px*var(--nlik,1)) solid var(--nl-main)!important;outline-offset:6px;cursor:move;z-index:3}.nl-prev .nl-on>.nl-rs{display:block}
+.nl-prev .nl-pg{user-select:none;-webkit-user-select:none}
 .nl-prev .nl-dropu{box-shadow:0 7px 0 -2px var(--nl-main)}.nl-prev .nl-moving{outline:2px solid var(--nl-main)!important;z-index:5;cursor:grabbing}.nl-freebar{display:flex;flex-wrap:wrap;gap:6px 14px;align-items:center;margin:4px 0 10px}
 .nl-prev .nl-line{min-width:8px}.nl-prev .nl-line:hover{background:color-mix(in srgb,var(--nl-main) 10%,transparent)}
-.nl-prev .nl-dragme:hover>.nl-rs{display:block}.nl-prev .nl-dragme:hover{outline-style:solid}
+.nl-prev .nl-dragme{cursor:pointer}
 .nl-rsv{position:absolute;top:-22px;right:-8px;background:var(--nl-main);color:#fff;font:600 13px system-ui,sans-serif;padding:2px 6px;border-radius:4px;z-index:3}
 .nl-prev .nl-dragme{cursor:grab;outline:1px dashed transparent;outline-offset:4px;transition:outline-color .1s}
 .nl-prev .nl-dragme:hover{outline-color:color-mix(in srgb,var(--nl-main) 55%,transparent)}
