@@ -68,6 +68,14 @@
      and the space between one date and the next */
   const dlStyle=x=>{const g=num(x.dgap,4,120,16),w=num(x.dw,80,360,0),r=num(x.drow,2,40,4);
     return `grid-template-columns:${w?w+"px":"auto"} 1fr;gap:${r}px ${g}px;align-items:${x.dal==="top"?"baseline":"center"}`+(w?";--nl-dwrap:normal":"")};
+  /* columns for any section (Justin, 2026-12-19): writing flows in 2 or 3 columns with a rule between; a list of dates
+     becomes one row per date so the rows flow down the columns without splitting */
+  const TC=x=>num(x.tc,1,4,1);
+  const colCss=x=>TC(x)>1?`column-count:${TC(x)};column-gap:22px;column-rule:1px solid rgba(0,0,0,.3)`:"";
+  const colB=x=>TC(x)>1?` style="${colCss(x)}"`:"";
+  function colsDL(h,x){if(TC(x)<2)return h;const w=num(x.dw,80,360,0),g=num(x.dgap,4,120,16),r=num(x.drow,2,40,4);
+    const row=`display:grid;grid-template-columns:${w?w+"px":"minmax(0,38%)"} minmax(0,1fr);column-gap:${g}px;break-inside:avoid;margin-bottom:${r}px;align-items:${x.dal==="top"?"baseline":"center"}`;
+    return h.replace(/<div class="nl-dl"( style="[^"]*")?>([\s\S]*?)<\/div>/,(m0,st,inner)=>`<div class="nl-dl nl-dlc" style="display:block;${colCss(x)}">`+inner.replace(/<b>([\s\S]*?)<\/b><span>([\s\S]*?)<\/span>/g,`<div class="nl-dlr" style="${row}"><b style="white-space:normal">$1</b><span>$2</span></div>`)+"</div>")}
   const num=(v,lo,hi,d)=>{v=v===""||v==null?NaN:+v;return v>=lo&&v<=hi?v:d};
   /* the ribbon (the banner across the top of page 1): its own background, logo, fonts and layout */
   function ribbonCSS(b){
@@ -149,7 +157,7 @@ ${ribbonCSS(b)}
 .nl-hs-xl>.nl-h,.nl-hs-xl .nl-h{font:700 35px/1.05 ${H};letter-spacing:-.01em;margin-bottom:3px}.nl-hs-l>.nl-h,.nl-hs-l .nl-h{font:700 26px/1.1 ${H}}
 .nl-dc .nl-b>p:first-child::first-letter{font:700 46px/.8 ${H};color:${b.dark}}
 .nl-quote{border-color:${ink}}.nl-quote p{font:italic 600 17px/1.3 ${H};color:${b.dark}}.nl-quote cite{font:12px ${b.bf};font-variant:small-caps;text-transform:none;letter-spacing:.1em;color:color-mix(in srgb,${b.dark} 65%,#b0569f)}
-.nl-dates .nl-dl{row-gap:0!important}.nl-dates .nl-dl>*{padding:3px 0;border-bottom:1px dotted ${rule}}.nl-dates .nl-dl>:nth-last-child(-n+2){border-bottom:0}
+.nl-dlr>*{padding:3px 0;border-bottom:1px dotted ${rule}}.nl-dates .nl-dl{row-gap:0!important}.nl-dates .nl-dl>*{padding:3px 0;border-bottom:1px dotted ${rule}}.nl-dates .nl-dl>:nth-last-child(-n+2){border-bottom:0}
 .gz-foot{display:grid;grid-template-columns:auto 1fr auto 1fr auto;align-items:center;gap:14px;bottom:10px;border-top:3px solid ${b.dark};padding-top:4px}.gz-foot img{width:30px;height:30px;object-fit:contain}.gz-foot b{font:700 18px ${H};letter-spacing:0;color:${b.dark};text-align:center}.gz-foot span{text-align:center}
 .nl-h{font:700 19px/1.12 ${H};letter-spacing:0;text-transform:none;color:${ink};margin:0 0 5px}.nl-r{display:none}
 .nl-pg{font-size:12px;line-height:1.36}.nl-b p{text-align:justify;hyphens:auto;margin:0 0 5px}.nl-dl b{white-space:normal}.nl-b a{color:${b.dark}}
@@ -195,10 +203,10 @@ ${ribbonCSS(b)}
     /* a line to put between columns or across the page (Justin, 2026-12-19) */
     if(x.k==="line"){const v=x.dir!=="h",w=num(x.lw,1,4,1),st=x.ls==="double"?"double":"solid",t=st==="double"?Math.max(3,w*3):w;
       return `<div class="nl-sec nl-line ${v?"v":"h"}"><i style="border-${v?"left":"top"}:${t}px ${st} currentColor"></i></div>`}
-    if(x.k==="quote")return `<blockquote class="nl-sec nl-quote">${H}<p>${inline(x.body||"")}</p>${x.who?`<cite>${esc(x.who)}</cite>`:""}</blockquote>`;
-    if(x.k==="cal")return `<div class="nl-full nl-sec nl-calsec">${H}${calHTML(I,x)}${x.body?`<div class="nl-b">${prose(x.body)}</div>`:""}</div>`;
+    if(x.k==="quote")return `<blockquote class="nl-sec nl-quote">${H}<p${colB(x)}>${inline(x.body||"")}</p>${x.who?`<cite>${esc(x.who)}</cite>`:""}</blockquote>`;
+    if(x.k==="cal")return `<div class="nl-full nl-sec nl-calsec">${H}${x.lay==="list"?colsDL(calHTML(I,x),x):calHTML(I,x)}${x.body?`<div class="nl-b"${colB(x)}>${prose(x.body)}</div>`:""}</div>`;
     if(x.k==="story"){
-      const tc=num(x.tc,1,4,1),cst=tc>1?` style="column-count:${tc};column-gap:20px;column-rule:1px solid rgba(0,0,0,.35)"`:"";
+      const cst=colB(x);
       const text=`<div>${H}<div class="nl-b"${cst}>${prose(x.body)}</div></div>`;
       if(!x.pic)return `<div class="${x.wide?"nl-full ":""}${x.box?"nl-boxed ":""}nl-sec">${text}</div>`;
       if(x.lay!=="beside"){const pw=num(x.pw,15,70,45);
@@ -208,11 +216,11 @@ ${ribbonCSS(b)}
       const pw=num(x.pw,15,70,50),ph=`<figure style="margin:0">${pic(x,0)}${x.cap?`<figcaption class="nl-cap">${esc(x.cap)}</figcaption>`:""}</figure>`;
       return `<div class="nl-full nl-pair nl-sec" style="grid-template-columns:${x.side==="left"?`${pw}fr ${100-pw}fr`:`${100-pw}fr ${pw}fr`}">${x.side==="left"?ph+text:text+ph}</div>`;
     }
-    if(x.k==="brother")return `<div class="${x.wide?"nl-full ":""}nl-bro nl-sec">${H}${x.pic?`<img class="por" src="${x.pic}" alt="" style="width:${num(x.pz,60,320,104)}px">`:""}<div class="nl-b">
+    if(x.k==="brother")return `<div class="${x.wide?"nl-full ":""}nl-bro nl-sec">${H}${x.pic?`<img class="por" src="${x.pic}" alt="" style="width:${num(x.pz,60,320,104)}px">`:""}<div class="nl-b"${colB(x)}>
       ${x.name?`<p><span class="k">Name:</span> ${esc(x.name)}</p>`:""}${x.lodge?`<p><span class="k">Lodge:</span> ${esc(x.lodge)}</p>`:""}
       ${x.bio?`<p><span class="k">Bio:</span> ${inline(x.bio)}</p>`:""}${x.words?`<p><span class="k">In his own words:</span> <q>${inline(x.words)}</q></p>`:""}</div></div>`;
     if(x.k==="dates"){const it=(x.items||[]).filter(i=>i&&(i.d||i.w));
-      return `<div class="nl-full nl-dates nl-sec">${H}${it.length?`<div class="nl-dl" style="${dlStyle(x)}">${it.map(i=>`<b>${esc(i.d)}</b><span>${inline(i.w)}</span>`).join("")}</div>`:""}<div class="nl-b">${prose(x.body)}</div></div>`}
+      return `<div class="nl-full nl-dates nl-sec">${H}${it.length?colsDL(`<div class="nl-dl" style="${dlStyle(x)}">${it.map(i=>`<b>${esc(i.d)}</b><span>${inline(i.w)}</span>`).join("")}</div>`,x):""}<div class="nl-b"${colB(x)}>${prose(x.body)}</div></div>`}
     if(x.k==="photo")return `<figure class="${x.wide?"nl-full ":""}nl-sec" style="margin:0">${x.pic?`<img class="nl-pic" src="${x.pic}" alt="" style="width:${x.pw?`${num(x.pw,15,100,100)/100*CONTENT_W}px;max-width:100%`:"100%"};height:auto;margin:0 auto">`:'<div class="nl-cap">Picture to come</div>'}${x.cap?`<figcaption class="nl-cap">${esc(x.cap)}</figcaption>`:""}</figure>`;
     return "";
   }
@@ -549,7 +557,7 @@ ${ribbonCSS(b)}
           <div class="field"><label>Date lines up with the details</label><select data-f="dal"><option value="middle"${x.dal!=="top"?" selected":""}>In the middle (even space above and below)</option><option value="top"${x.dal==="top"?" selected":""}>At the top line</option></select></div>
           <div class="field"><label>Date column</label><select data-f="dw">${[["0","As wide as the longest date"],["120","Narrow (long dates wrap)"],["170","Medium"],["220","Wide"],["280","Extra wide"]].map(([v,n])=>`<option value="${v}"${String(num(x.dw,80,360,0))===v?" selected":""}>${n}</option>`).join("")}</select></div>`
         +f("body","Note under the dates",x.body,"area");
-      if(x.k==="cal"){const sel=(k,o)=>`<select data-f="${k}">${o.map(([v,n])=>`<option value="${v}"${(x[k]||o[0][0])===v?" selected":""}>${n}</option>`).join("")}</select>`;
+      if(x.k==="cal"){const sel=(k,o)=>`<select data-f="${k}"${k==="lay"?" data-re":""}>${o.map(([v,n])=>`<option value="${v}"${(x[k]||o[0][0])===v?" selected":""}>${n}</option>`).join("")}</select>`;
         body=HF()+`<div class="nl-two"><div class="field"><label>Month</label>${sel("mon",[["next","The month after this issue"],["this","This issue's month"]])}</div>
           <div class="field"><label>Show</label>${sel("show",[["all","Everything on the Event Calendar"],["ours","Only our lodge's own events"]])}</div></div>
           <div class="field"><label>Layout</label>${sel("lay",[["grid","A month calendar"],["list","A list of dates"]])}</div>`+f("body","Note under it (optional)",x.body,"area")
@@ -558,7 +566,8 @@ ${ribbonCSS(b)}
       const defW=x.k==="cal"||x.k==="dates"||(x.k==="story"&&x.pic)||x.wide?100:50,sw=num(x.sw,20,100,0)||defW;
       body+=`<div class="field nl-rng"><label>Section width <output data-u="%">${sw}%</output>${x.sw?' <button type="button" class="link-btn" data-swreset>Back to the usual width</button>':""}</label><input type="range" data-f="sw" min="20" max="100" step="1" value="${sw}">
         <p class="hint" style="margin:2px 0 0">Or drag the section's right edge on the page. Sections side by side share a row when their widths add up to 100%.</p></div>`;
-      if(x.k==="story"||x.k==="summary")body+=`<div class="field"><label>Writing in columns</label><select data-f="tc">${[1,2,3].map(n=>`<option value="${n}"${num(x.tc,1,4,1)===n?" selected":""}>${n===1?"One column":n+" columns, with a line between"}</option>`).join("")}</select></div>`;
+      if(!["photo","line"].includes(x.k)&&!(x.k==="cal"&&x.lay!=="list"))body+=`<div class="field"><label>${x.k==="dates"||x.k==="cal"?"Dates in columns":"Writing in columns"}</label><select data-f="tc">${[1,2,3].map(n=>`<option value="${n}"${TC(x)===n?" selected":""}>${n===1?"One column":n+" columns, with a line between"}</option>`).join("")}</select></div>`;
+      else if(x.k==="cal")body+=`<p class="hint">For columns, set Layout to "A list of dates".</p>`;
       if(x.k!=="photo"&&x.k!=="line")body+=`<div class="nl-two"><div class="field"><label>Heading size</label><select data-f="hs"><option value=""${!x.hs?" selected":""}>Normal</option><option value="l"${x.hs==="l"?" selected":""}>Large</option><option value="xl"${x.hs==="xl"?" selected":""}>Front-page headline</option></select></div>
         <div class="field nl-rng"><label>Height <output>${+x.sh?x.sh+"px":"fits the writing"}</output></label><input type="range" data-f="sh" min="0" max="900" step="5" value="${+x.sh||0}"></div></div>
         ${x.k==="story"||x.k==="summary"?`<label class="check"><input type="checkbox" data-f="dc"${x.dc?" checked":""}> Start with a big first letter</label>`+(x.pic?"":`<label class="check"><input type="checkbox" data-f="box"${x.box?" checked":""}> Put it in a box, the heading on a bar</label>`):""}`;
