@@ -62,7 +62,7 @@
       ralign:["left","center","right"].includes(L.ralign)?L.ralign:"left",rpad:num(L.rpad,4,48,12),rstripe:hex(L.rstripe),rsth:num(L.rsth,0,16,5),
       rtop:num(L.rtop,0,30,10),
       /* the Gazette style (Justin, 2026-12-19): an old-newspaper page, the emblem centred over a one-line title */
-      gz:L.style==="gazette",gzlogo:typeof L.gzlogo==="string"?L.gzlogo:"",gzts:num(L.gzts,18,64,0),gzline:typeof L.gzline==="string"?L.gzline:"",gzlsize:num(L.gzlsize,50,180,104),gzbw:L.gzbw!==false,gzemail:typeof L.gzemail==="string"?L.gzemail:"",gzmotto:typeof L.gzmotto==="string"?L.gzmotto:""};
+      gz:L.style==="gazette",gzlogo:typeof L.gzlogo==="string"?L.gzlogo:"",gzts:num(L.gzts,18,64,0),gzline:typeof L.gzline==="string"?L.gzline:"",gzlsize:num(L.gzlsize,50,180,104),gzbw:L.gzbw===true,gzemail:typeof L.gzemail==="string"?L.gzemail:"",gzmotto:typeof L.gzmotto==="string"?L.gzmotto:""};
   }
   /* dates & events: space between the date and the details, the date column's width (fixed widths let long dates wrap),
      and the space between one date and the next */
@@ -138,6 +138,7 @@ ${ribbonCSS(b)}
 .nl-quote{margin:0;padding:10px 4px;border-top:1px solid ${b.dark};border-bottom:1px solid ${b.dark};text-align:center}.nl-quote p{font:italic 600 17px/1.3 ${b.hf};margin:0 0 4px}.nl-quote cite{font:600 11px ${b.bf};font-style:normal;letter-spacing:.12em;text-transform:uppercase}
 .nl-boxed{border:1.5px solid ${b.dark};padding:0 12px 8px}.nl-boxed>div>.nl-h{margin:8px 0;text-align:center;font-size:15px;padding:0 0 4px;border-bottom:1px solid ${b.dark}}.nl-boxed .nl-r{display:none}
 .nl-col{display:flex;flex-direction:column;gap:14px;min-width:0}.nl-g>.nl-col>*{width:100%}
+.nl-bw .nl-pic,.nl-bw .por,.nl-bw.nl-sec .nl-pic{filter:grayscale(1) contrast(1.1)!important}.nl-color .nl-pic,.nl-color .por{filter:none!important}
 .nl-line{display:flex;justify-content:center;color:${b.dark};box-sizing:border-box}.nl-line.v{min-height:160px}.nl-line.v>i{display:block}.nl-line.h{flex-direction:column;min-height:12px}.nl-line.h>i{display:block;width:100%}
 .nl-bar{position:absolute;left:0;right:0;bottom:0;height:8px;background:linear-gradient(90deg,${b.main} 0 75%,${b.accent} 75%)}`+(b.gz?GZ(b):"");
   /* the Gazette: cream newsprint, Playfair headlines, thin rules between items, boxed notices, a ruled footer */
@@ -252,7 +253,7 @@ ${ribbonCSS(b)}
           /* placed freely: where it was dragged on the page, in page pixels */
           const fr=I.free&&x.fx!=null;
           const css=[fr?`position:absolute;margin:0;left:${num(x.fx,0,PAGE_W,0)}px;top:${num(x.fy,0,PAGE_H,0)}px;width:${num(x.fw,4,PAGE_W,300)}px`:sw?`width:calc(${sw}% - ${(28*(1-sw/100)).toFixed(2)}px)`:"",+x.sh?`min-height:${num(x.sh,20,1000,0)}px`:""].filter(Boolean).join(";");
-          const cls=[x.hs==="l"?"nl-hs-l":x.hs==="xl"?"nl-hs-xl":"",x.dc?"nl-dc":""].filter(Boolean).join(" ");
+          const cls=[x.hs==="l"?"nl-hs-l":x.hs==="xl"?"nl-hs-xl":"",x.dc?"nl-dc":"",x.bw==="bw"?"nl-bw":x.bw==="color"?"nl-color":""].filter(Boolean).join(" ");
           let t=h;if(cls)t=t.replace(/^(<\w+[^>]*?class=")/,`$1${cls} `);
           const tag=(t.match(/^<[^>]*>/)||[""])[0];
           if(css&&/ style="/.test(tag))t=t.replace(/ style="/,` style="${css};`);else if(css)t=t.replace(/^(<\w+)/,`$1 style="${css}"`);
@@ -471,7 +472,7 @@ ${ribbonCSS(b)}
           <div class="field" style="max-width:520px"><label>Line across the top, between the issue number and the date</label><input data-l="gzline" value="${esc(L.gzline||"")}" placeholder="${esc(b.name)}"></div>
           <div class="nl-two" style="max-width:640px"><div class="field"><label>Email in the footer</label><input data-l="gzemail" value="${esc(L.gzemail||"")}" placeholder="club@example.com"></div>
           <div class="field"><label>Motto in the footer</label><input data-l="gzmotto" value="${esc(L.gzmotto||"")}" placeholder="Spes mea in Deo est"></div></div>
-          <label class="check"><input type="checkbox" data-gzbw${b.gzbw?" checked":""}> Black-and-white pictures, like newsprint</label>
+          <label class="check"><input type="checkbox" data-gzbw${b.gzbw?" checked":""}> Black-and-white pictures, like newsprint (off: pictures stay in color; each picture can also be set on its own)</label>
           <p class="hint">The title and the line under it are typed per issue (Title on the banner, Under the title). The title stays on one line.</p>`
         :`<h4 class="nl-lkh">Ribbon at the top</h4>
         <div class="nl-rprev" aria-label="Ribbon preview"></div>
@@ -593,6 +594,7 @@ ${ribbonCSS(b)}
       const defW=x.k==="cal"||x.k==="dates"||(x.k==="story"&&x.pic)||x.wide?100:50,sw=num(x.sw,20,100,0)||defW;
       body+=`<div class="field nl-rng"><label>Section width <output data-u="%">${sw}%</output>${x.sw?' <button type="button" class="link-btn" data-swreset>Back to the usual width</button>':""}</label><input type="range" data-f="sw" min="20" max="100" step="1" value="${sw}">
         <p class="hint" style="margin:2px 0 0">Or drag the section's right edge on the page. Sections side by side share a row when their widths add up to 100%.</p></div>`;
+      if(x.pic&&["photo","story","brother"].includes(x.k))body+=`<div class="field"><label>Picture colors</label><select data-f="bw"><option value=""${!x.bw?" selected":""}>Same as the newsletter (Look)</option><option value="color"${x.bw==="color"?" selected":""}>In color</option><option value="bw"${x.bw==="bw"?" selected":""}>Black and white</option></select></div>`;
       if(!["photo","line"].includes(x.k)&&!(x.k==="cal"&&x.lay!=="list"))body+=`<div class="field"><label>${x.k==="dates"||x.k==="cal"?"Dates in columns":"Writing in columns"}</label><select data-f="tc">${[1,2,3].map(n=>`<option value="${n}"${TC(x)===n?" selected":""}>${n===1?"One column":n+" columns, with a line between"}</option>`).join("")}</select></div>`;
       else if(x.k==="cal")body+=`<p class="hint">For columns, set Layout to "A list of dates".</p>`;
       if(x.k!=="photo"&&x.k!=="line")body+=`<div class="nl-two"><div class="field"><label>Heading size</label><select data-f="hs"><option value=""${!x.hs?" selected":""}>Normal</option><option value="l"${x.hs==="l"?" selected":""}>Large</option><option value="xl"${x.hs==="xl"?" selected":""}>Front-page headline</option></select></div>
@@ -749,7 +751,7 @@ ${ribbonCSS(b)}
     const kick=gz?`color-mix(in srgb,${dk} 65%,#b0569f)`:b.main,KC=/^#/.test(kick)?kick:"#7e4075";
     const P_=h=>h.replace(/<p>/g,`<p style="margin:0 0 12px;font:16px/1.55 ${F};color:${ink}">`).replace(/<a /g,`<a style="color:${dk}" `);
     const pic=x=>P[x.id]||x.pic||"";
-    const img=(x,w)=>pic(x)?`<img src="${esc(pic(x))}" alt="${esc(x.cap||x.h||"")}" width="${w||600}" style="display:block;width:100%;max-width:${w||600}px;height:auto;border:1px solid ${ink};margin:0 auto 6px${gz&&b.gzbw?";filter:grayscale(1)":""}">`:"";
+    const img=(x,w)=>pic(x)?`<img src="${esc(pic(x))}" alt="${esc(x.cap||x.h||"")}" width="${w||600}" style="display:block;width:100%;max-width:${w||600}px;height:auto;border:1px solid ${ink};margin:0 auto 6px${x.bw==="bw"||(gz&&b.gzbw&&x.bw!=="color")?";filter:grayscale(1)":""}">`:"";
     const cap=x=>x.cap?`<p style="margin:0 0 12px;font:italic 13px/1.4 ${F};color:#4a3d40">${esc(x.cap)}</p>`:"";
     const head=x=>(x.kick?`<p style="margin:0 0 2px;font:bold 12px ${F};letter-spacing:.12em;text-transform:uppercase;color:${KC}">${esc(x.kick)}</p>`:"")
       +(x.h?`<h2 style="margin:0 0 6px;font:bold ${x.hs==="xl"?30:x.hs==="l"?25:21}px/1.2 ${F};color:${ink}${x.hs==="xl"?";text-align:center":""}">${esc(x.h)}</h2>`:"")
