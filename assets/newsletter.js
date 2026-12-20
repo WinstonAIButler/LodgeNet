@@ -75,7 +75,7 @@
   const colB=x=>TC(x)>1?` style="${colCss(x)}"`:"";
   function colsDL(h,x){if(TC(x)<2)return h;const w=num(x.dw,80,360,0),g=num(x.dgap,4,120,16),r=num(x.drow,2,40,4);
     const row=`display:grid;grid-template-columns:${w?w+"px":"minmax(0,38%)"} minmax(0,1fr);column-gap:${g}px;break-inside:avoid;margin-bottom:${r}px;align-items:${x.dal==="top"?"baseline":"center"}`;
-    return h.replace(/<div class="nl-dl"( style="[^"]*")?>([\s\S]*?)<\/div>/,(m0,st,inner)=>`<div class="nl-dl nl-dlc" style="display:block;${colCss(x)}">`+inner.replace(/<b>([\s\S]*?)<\/b><span>([\s\S]*?)<\/span>/g,`<div class="nl-dlr" style="${row}"><b style="white-space:normal">$1</b><span>$2</span></div>`)+"</div>")}
+    return h.replace(/<div class="nl-dl"( style="[^"]*")?>([\s\S]*?)<\/div>/,(m0,st,inner)=>`<div class="nl-dl nl-dlc" style="display:block;${colCss(x)}">`+inner.replace(/<b([^>]*)>([\s\S]*?)<\/b><span([^>]*)>([\s\S]*?)<\/span>/g,`<div class="nl-dlr" style="${row}"><b$1 style="white-space:normal">$2</b><span$3>$4</span></div>`)+"</div>")}
   const num=(v,lo,hi,d)=>{v=v===""||v==null?NaN:+v;return v>=lo&&v<=hi?v:d};
   /* the ribbon (the banner across the top of page 1): its own background, logo, fonts and layout */
   function ribbonCSS(b){
@@ -191,44 +191,50 @@ ${ribbonCSS(b)}
     return cap+h+"</div>"}
   /* Meeting summary (Justin, 2026-12-19): the written summary of the meeting picked by its date, from the Communications
      tab's minutes (the "Summary of the meeting" box), not the whole minutes. Read each time, so an edit there shows here. */
+  /* editing on the page (Justin, 2026-12-19): while the editor draws the pages, each piece of writing is tagged with the
+     field it came from, so a double-click there edits it in place */
+  let EDIT=false;
+  const E=(k,m)=>EDIT?` data-ed="${k}"${m?` data-edm="${m}"`:""}`:"";
   function sumStory(x){const C=commsData(),m=C.mins.find(z=>String(z.id)===String(x.min))||null,d=m&&pISO(m.date);
     const t=m&&m.s?String(m.s["summary.text"]||"").trim():"";
     const body=!m?"*Pick the meeting in this section's settings.*":t?(x.sd!==false&&d?`*${longD(d)}, ${d.getFullYear()}*\n\n`:"")+t:`*The ${d?longD(d):""} meeting has no summary yet. Write it in the Communications tab, in "Summary of the meeting".*`;
-    return Object.assign({},x,{k:"story",body})}
+    return Object.assign({},x,{k:"story",body,_ro:1})}
   function section(x,b,I){
     if(x.k==="summary")return section(sumStory(x),b,I);
     /* a small label over the heading, the heading, a line under it and a byline (Justin, 2026-12-19) */
-    const H=(x.kick?`<div class="nl-k">${esc(x.kick)}</div>`:"")+(x.h?`<h3 class="nl-h">${esc(x.h)}</h3><div class="nl-r"></div>`:"")
-      +(x.deck?`<p class="nl-deck">${inline(x.deck)}</p>`:"")+(x.by?`<div class="nl-by"><span>${esc(x.by)}</span></div>`:"");
+    const H=(x.kick?`<div class="nl-k"${E("kick")}>${esc(x.kick)}</div>`:"")+(x.h?`<h3 class="nl-h"${E("h")}>${esc(x.h)}</h3><div class="nl-r"></div>`:"")
+      +(x.deck?`<p class="nl-deck"${E("deck","il")}>${inline(x.deck)}</p>`:"")+(x.by?`<div class="nl-by"><span${E("by")}>${esc(x.by)}</span></div>`:"");
+    const BE=x._ro?"":E("body","md");
     /* a line to put between columns or across the page (Justin, 2026-12-19) */
     if(x.k==="line"){const v=x.dir!=="h",w=num(x.lw,1,4,1),st=x.ls==="double"?"double":"solid",t=st==="double"?Math.max(3,w*3):w;
       return `<div class="nl-sec nl-line ${v?"v":"h"}"><i style="border-${v?"left":"top"}:${t}px ${st} currentColor"></i></div>`}
-    if(x.k==="quote")return `<blockquote class="nl-sec nl-quote">${H}<p${colB(x)}>${inline(x.body||"")}</p>${x.who?`<cite>${esc(x.who)}</cite>`:""}</blockquote>`;
+    if(x.k==="quote")return `<blockquote class="nl-sec nl-quote">${H}<p${colB(x)}${E("body","il")}>${inline(x.body||"")}</p>${x.who?`<cite${E("who")}>${esc(x.who)}</cite>`:""}</blockquote>`;
     if(x.k==="cal")return `<div class="nl-full nl-sec nl-calsec">${H}${x.lay==="list"?colsDL(calHTML(I,x),x):calHTML(I,x)}${x.body?`<div class="nl-b"${colB(x)}>${prose(x.body)}</div>`:""}</div>`;
     if(x.k==="story"){
       const cst=colB(x);
-      const text=`<div>${H}<div class="nl-b"${cst}>${prose(x.body)}</div></div>`;
+      const text=`<div>${H}<div class="nl-b"${cst}${BE}>${prose(x.body)}</div></div>`;
       if(!x.pic)return `<div class="${x.wide?"nl-full ":""}${x.box?"nl-boxed ":""}nl-sec">${text}</div>`;
       if(x.lay!=="beside"){const pw=num(x.pw,15,70,45);
         /* the picture floats in the corner and the heading and writing flow around it (Justin, 2026-12-17) */
-        return `<div class="nl-full nl-wrap nl-sec"><figure class="nl-fl${x.side==="left"?" left":""}" style="width:${pw}%">${pic(x,0)}${x.cap?`<figcaption class="nl-cap">${esc(x.cap)}</figcaption>`:""}</figure>${H}<div class="nl-b">${prose(x.body)}</div></div>`}
+        return `<div class="nl-full nl-wrap nl-sec"><figure class="nl-fl${x.side==="left"?" left":""}" style="width:${pw}%">${pic(x,0)}${x.cap?`<figcaption class="nl-cap"${E("cap")}>${esc(x.cap)}</figcaption>`:""}</figure>${H}<div class="nl-b"${BE}>${prose(x.body)}</div></div>`}
       /* two columns: the picture's column is its size, and the picture keeps its shape */
-      const pw=num(x.pw,15,70,50),ph=`<figure style="margin:0">${pic(x,0)}${x.cap?`<figcaption class="nl-cap">${esc(x.cap)}</figcaption>`:""}</figure>`;
+      const pw=num(x.pw,15,70,50),ph=`<figure style="margin:0">${pic(x,0)}${x.cap?`<figcaption class="nl-cap"${E("cap")}>${esc(x.cap)}</figcaption>`:""}</figure>`;
       return `<div class="nl-full nl-pair nl-sec" style="grid-template-columns:${x.side==="left"?`${pw}fr ${100-pw}fr`:`${100-pw}fr ${pw}fr`}">${x.side==="left"?ph+text:text+ph}</div>`;
     }
     if(x.k==="brother")return `<div class="${x.wide?"nl-full ":""}nl-bro nl-sec">${H}${x.pic?`<img class="por" src="${x.pic}" alt="" style="width:${num(x.pz,60,320,104)}px">`:""}<div class="nl-b"${colB(x)}>
-      ${x.name?`<p><span class="k">Name:</span> ${esc(x.name)}</p>`:""}${x.lodge?`<p><span class="k">Lodge:</span> ${esc(x.lodge)}</p>`:""}
-      ${x.bio?`<p><span class="k">Bio:</span> ${inline(x.bio)}</p>`:""}${x.words?`<p><span class="k">In his own words:</span> <q>${inline(x.words)}</q></p>`:""}</div></div>`;
+      ${x.name?`<p><span class="k">Name:</span> <span${E("name")}>${esc(x.name)}</span></p>`:""}${x.lodge?`<p><span class="k">Lodge:</span> <span${E("lodge")}>${esc(x.lodge)}</span></p>`:""}
+      ${x.bio?`<p><span class="k">Bio:</span> <span${E("bio","il")}>${inline(x.bio)}</span></p>`:""}${x.words?`<p><span class="k">In his own words:</span> <q><span${E("words","il")}>${inline(x.words)}</span></q></p>`:""}</div></div>`;
     if(x.k==="dates"){const it=(x.items||[]).filter(i=>i&&(i.d||i.w));
-      return `<div class="nl-full nl-dates nl-sec">${H}${it.length?colsDL(`<div class="nl-dl" style="${dlStyle(x)}">${it.map(i=>`<b>${esc(i.d)}</b><span>${inline(i.w)}</span>`).join("")}</div>`,x):""}<div class="nl-b"${colB(x)}>${prose(x.body)}</div></div>`}
-    if(x.k==="photo")return `<figure class="${x.wide?"nl-full ":""}nl-sec" style="margin:0">${x.pic?`<img class="nl-pic" src="${x.pic}" alt="" style="width:${x.pw?`${num(x.pw,15,100,100)/100*CONTENT_W}px;max-width:100%`:"100%"};height:auto;margin:0 auto">`:'<div class="nl-cap">Picture to come</div>'}${x.cap?`<figcaption class="nl-cap">${esc(x.cap)}</figcaption>`:""}</figure>`;
+      return `<div class="nl-full nl-dates nl-sec">${H}${it.length?colsDL(`<div class="nl-dl" style="${dlStyle(x)}">${(x.items||[]).map((i,j)=>i&&(i.d||i.w)?`<b${E("items."+j+".d")}>${esc(i.d)}</b><span${E("items."+j+".w","il")}>${inline(i.w)}</span>`:"").join("")}</div>`,x):""}<div class="nl-b"${colB(x)}${E("body","md")}>${prose(x.body)}</div></div>`}
+    if(x.k==="photo")return `<figure class="${x.wide?"nl-full ":""}nl-sec" style="margin:0">${x.pic?`<img class="nl-pic" src="${x.pic}" alt="" style="width:${x.pw?`${num(x.pw,15,100,100)/100*CONTENT_W}px;max-width:100%`:"100%"};height:auto;margin:0 auto">`:'<div class="nl-cap">Picture to come</div>'}${x.cap?`<figcaption class="nl-cap"${E("cap")}>${esc(x.cap)}</figcaption>`:""}</figure>`;
     return "";
   }
   /* sections split into pages wherever one is marked "starts a new page" */
   function pagesOf(I){const P=[[]];(I.blocks||[]).forEach((x,i)=>{if(x.pb&&P[P.length-1].length)P.push([]);P[P.length-1].push(x)});return P}
   /* a section marked "under" stacks below the one before it, in the same column */
   function cols(secs){const G=[];secs.forEach((x,i)=>{if(x.under&&i&&G.length)G[G.length-1].push(x);else G.push([x])});return G}
-  function issueHTML(I,b,o={}){
+  function issueHTML(I,b,o={}){EDIT=!!o.edit;try{return issueHTML0(I,b,o)}finally{EDIT=false}}
+  function issueHTML0(I,b,o){
     const logo=o.abs?abs(b.logo):b.logo,P=pagesOf(I),when=esc(I.when||""),no=I.no?(/^\d+$/.test(String(I.no).trim())?`Issue No. ${esc(I.no)}`:esc(I.no)):"";
     const gzt=I.title||"Newsletter",gzs=b.gzts||Math.max(20,Math.min(56,Math.floor(CONTENT_W/(gzt.length*.47))));
     const gzHead=()=>`<div class="gz-top"><span>${no}</span><span>${esc(b.gzline||b.name)}</span><span class="r">${when}</span></div>
@@ -252,6 +258,16 @@ ${ribbonCSS(b)}
         return `<div class="nl-col"${o.edit?` data-cw="${esc(G[0].id)}"`:""} style="width:calc(${sw}% - ${(28*(1-sw/100)).toFixed(2)}px)">${G.map(one).join("")}</div>`}).join("")}</div>
       ${b.gz&&(b.gzemail||b.gzmotto)?`<div class="nl-foot gz-foot"><img src="${esc(logo)}" alt=""><span>${b.gzemail?"Connect with us":esc(b.name)}</span><b>${esc(b.gzemail)}</b><span>${esc(b.gzmotto)}${P.length>1?` · Page ${n+1} of ${P.length}`:""}</span><img src="${esc(logo)}" alt=""></div>`:`<div class="nl-foot"><span>${esc(b.name)}</span><span>${esc(I.title||"Newsletter")}${when?" · "+when:""}</span><span>${n+1}${P.length>1?" of "+P.length:""}</span></div>`}<div class="nl-bar"></div></div>`).join("");
   }
+
+  /* what was typed on the page, back to the field's plain text: paragraphs, line breaks, **bold** and *italic* */
+  function toMd(el,multi){
+    const walk=n=>[...n.childNodes].map(c=>{if(c.nodeType===3)return c.nodeValue.replace(/\u00a0/g," ");if(c.nodeType!==1)return "";
+      const t=c.tagName,inn=walk(c);
+      if(t==="BR")return "\n";if(t==="B"||t==="STRONG")return inn.trim()?`**${inn}**`:inn;if(t==="I"||t==="EM")return inn.trim()?`*${inn}*`:inn;
+      if((t==="P"||t==="DIV")&&multi)return "\u0001"+inn+"\u0001";return inn}).join("");
+    let v=walk(el);
+    v=multi?v.split(/\u0001+/).map(p=>p.replace(/[ \t]+\n/g,"\n").trim()).filter(Boolean).join("\n\n"):v.replace(/\u0001/g,"").replace(/\s*\n\s*/g," ");
+    return v.replace(/[ \t]{2,}/g," ").trim()}
 
   /* ---------- pictures: shrunk to a small JPEG so the lodge's data stays light ---------- */
   function shrink(file,max){return new Promise((ok,no)=>{const img=new Image(),url=URL.createObjectURL(file);
@@ -579,6 +595,7 @@ ${ribbonCSS(b)}
 
     /* the preview: real letter pages, scaled to fit, with a note when a page runs long */
     function preview(){
+      if(box.querySelector('.nl-prev [contenteditable="true"]')){clearTimeout(sT);sT=setTimeout(preview,400);return}
       const V=$(".nl-prev"),I=cur(),b=brand(N);
       box.querySelector(".nl").style.setProperty("--nl-main",b.main);
       const fl=document.getElementById("nl-fonts");if(fl&&fl.href!==fontsURL(b))fl.href=fontsURL(b);
@@ -592,7 +609,7 @@ ${ribbonCSS(b)}
       const note=V.querySelector(".nl-long")||V.appendChild(document.createElement("p"));note.className="hint nl-long";
       note.textContent=long.length?`Page ${long.join(" and ")} runs past the bottom. Shorten the writing, make a picture shorter, or tick "Start a new page" on a section lower down.`:"";
       V.prepend(note);
-      if(canEdit){const tip=document.createElement("p");tip.className="hint";tip.textContent="Click a section to pick it: it stays picked until you click off it (or press Esc). Then drag it to move it, or drag the white handles on its sides and corner to resize it. Hold Option/Alt while dragging to turn off snapping"+(cur()&&cur().free?"; the arrow keys nudge it 1px (Shift: 10px).":".");if(0)tip.textContent=cur()&&cur().free?"Drag a section anywhere on its page: its edges catch the margins, the middle of the page and the edges of the other sections. Drag its left, right or bottom edge to resize it: the type stays the same size and the words re-flow. Use + Line for a rule between columns.":"Drag a section to move it. Drop it on the bottom edge of another to stack it in that column. Drag its left, right or bottom edge to resize it: the type stays the same size and the words re-flow.";V.prepend(tip)}
+      if(canEdit){const tip=document.createElement("p");tip.className="hint";tip.textContent="Click a section, then click its words to change them right on the page (or double-click them) (Enter or a click off saves, Esc undoes). Click a section to pick it: it stays picked until you click off it (or press Esc). Then drag it to move it, or drag the white handles on its sides and corner to resize it. Hold Option/Alt while dragging to turn off snapping"+(cur()&&cur().free?"; the arrow keys nudge it 1px (Shift: 10px).":".");if(0)tip.textContent=cur()&&cur().free?"Drag a section anywhere on its page: its edges catch the margins, the middle of the page and the edges of the other sections. Drag its left, right or bottom edge to resize it: the type stays the same size and the words re-flow. Use + Line for a rule between columns.":"Drag a section to move it. Drop it on the bottom edge of another to stack it in that column. Drag its left, right or bottom edge to resize it: the type stays the same size and the words re-flow.";V.prepend(tip)}
     }
     /* move a section before or after another. A section that started a page hands that to the one after it, and one
        dropped in front of a page's first section takes that page's start, so it lands on the page it was dropped on. */
@@ -619,6 +636,20 @@ ${ribbonCSS(b)}
         if(!on){s.open=x.id;editor();const li=box.querySelector(`.nl-si[data-s="${x.id}"]`);if(li)li.scrollIntoView({block:"nearest",behavior:"smooth"});return}
         x.fx=nl;x.fy=nt;changed();editor()};
       document.addEventListener("pointermove",mv);document.addEventListener("pointerup",up);document.addEventListener("pointercancel",up)}
+    /* change the words right on the page: double-click a heading, the writing, a date or a caption */
+    function editHere(t,el,ev){
+      const I=cur(),x=I&&I.blocks.find(b=>b.id===el.dataset.nid);if(!x||t.isContentEditable)return;
+      if(s.pick!==x.id)pick(x.id);
+      const path=t.dataset.ed.split("."),m=t.dataset.edm||"",before=t.innerHTML;
+      t.contentEditable="true";t.classList.add("nl-editing");el.classList.add("nl-texting");t.focus();
+      const r=document.caretRangeFromPoint&&document.caretRangeFromPoint(ev.clientX,ev.clientY);if(r){const sel=getSelection();sel.removeAllRanges();sel.addRange(r)}
+      const key=e=>{if(e.key==="Escape"){e.preventDefault();t.innerHTML=before;t.blur()}else if(e.key==="Enter"&&m!=="md"){e.preventDefault();t.blur()}};
+      const paste=e=>{e.preventDefault();document.execCommand("insertText",false,(e.clipboardData||window.clipboardData).getData("text/plain"))};
+      t.addEventListener("keydown",key);t.addEventListener("paste",paste);
+      t.addEventListener("blur",()=>{t.removeEventListener("keydown",key);t.removeEventListener("paste",paste);t.contentEditable="false";t.classList.remove("nl-editing");el.classList.remove("nl-texting");
+        const v=toMd(t,m==="md");let o=x;for(let i=0;i<path.length-1;i++)o=o[path[i]];
+        const k=path[path.length-1];if(String(o[k]||"")!==v){o[k]=v;changed();editor()}},{once:true});
+    }
     /* a click picks a section and it stays picked, with its handles showing, until you click off it or press Esc
        (Justin, 2026-12-19). Only a picked section moves, so a click can't nudge it by accident. */
     function pick(id){s.pick=id;const V=$(".nl-prev");V.querySelectorAll(".nl-on").forEach(z=>z.classList.remove("nl-on"));
@@ -650,8 +681,12 @@ ${ribbonCSS(b)}
               if(hh!=null&&x){if(hh<=hn+2)delete x.sh;else x.sh=hh;ch=true}
               if(ch){changed();editor()}};
             hd.addEventListener("pointermove",mv);hd.addEventListener("pointerup",up);hd.addEventListener("pointercancel",up)})});
-        el.addEventListener("pointerdown",e=>{if(e.button||e.target.closest("a"))return;e.preventDefault();
+        el.querySelectorAll("[data-ed]").forEach(t=>{t.title="Double-click to change the words here";t.addEventListener("dblclick",ev=>{ev.preventDefault();ev.stopPropagation();editHere(t,el,ev)})});
+        el.addEventListener("pointerdown",e=>{if(e.target.closest('[contenteditable="true"]'))return;if(e.button||e.target.closest("a"))return;e.preventDefault();
           if(s.pick!==el.dataset.nid){pick(el.dataset.nid);return}
+          /* a click (no drag) on the words of the picked section edits them there */
+          const tEd=e.target.closest("[data-ed]");if(tEd){const sx=e.clientX,sy=e.clientY;
+            document.addEventListener("pointerup",u=>{if(Math.hypot(u.clientX-sx,u.clientY-sy)<8)setTimeout(()=>{if(tEd.isConnected)editHere(tEd,el,u)},0)},{once:true})}
           const fx=I.blocks.find(b=>b.id===el.dataset.nid);if(I.free&&fx&&fx.fx!=null){freeMove(el,fx,e);return}
           if(brand(N).gz&&fx){const e0=e;
             const mv0=ev=>{if(Math.hypot(ev.clientX-e0.clientX,ev.clientY-e0.clientY)<8)return;off();
@@ -684,8 +719,8 @@ ${ribbonCSS(b)}
       document.addEventListener("pointerdown",e=>{if(!box.isConnected||!s.pick)return;
         if(e.target.closest(".nl-sec[data-nid],.nl-rs,.nl-ed"))return;pick(null)},true);
       document.addEventListener("keydown",e=>{if(!box.isConnected||!s.pick)return;
-        if(e.key==="Escape"){pick(null);return}
-        const d={ArrowLeft:[-1,0],ArrowRight:[1,0],ArrowUp:[0,-1],ArrowDown:[0,1]}[e.key];if(!d||/INPUT|TEXTAREA|SELECT/.test((document.activeElement||{}).tagName||""))return;
+        if(e.key==="Escape"){if(document.activeElement&&document.activeElement.isContentEditable)return;pick(null);return}
+        const d={ArrowLeft:[-1,0],ArrowRight:[1,0],ArrowUp:[0,-1],ArrowDown:[0,1]}[e.key];if(!d||/INPUT|TEXTAREA|SELECT/.test((document.activeElement||{}).tagName||"")||(document.activeElement&&document.activeElement.isContentEditable))return;
         const I=cur(),x=I&&I.blocks.find(b=>b.id===s.pick);if(!I||!I.free||!x||x.fx==null)return;e.preventDefault();
         const st=e.shiftKey?10:1;x.fx=Math.max(0,Math.min(PAGE_W-20,x.fx+d[0]*st));x.fy=Math.max(0,Math.min(PAGE_H-20,x.fy+d[1]*st));
         const el=$(".nl-prev").querySelector(`.nl-sec[data-nid="${x.id}"]`);if(el){el.style.left=x.fx+"px";el.style.top=x.fy+"px"}save()});
@@ -809,6 +844,9 @@ ${ribbonCSS(b)}
 .nl-rs-br::after{width:calc(16px*var(--nlik,1));height:calc(16px*var(--nlik,1));background:var(--nl-main)}
 .nl-prev .nl-on{outline:calc(2px*var(--nlik,1)) solid var(--nl-main)!important;outline-offset:6px;cursor:move;z-index:3}.nl-prev .nl-on>.nl-rs{display:block}
 .nl-prev .nl-pg{user-select:none;-webkit-user-select:none}
+.nl-prev .nl-on [data-ed]{cursor:text}.nl-prev .nl-on [data-ed]:hover{background:color-mix(in srgb,var(--nl-main) 8%,transparent)}
+.nl-prev [contenteditable="true"]{user-select:text;-webkit-user-select:text;cursor:text;outline:calc(2px*var(--nlik,1)) dashed var(--nl-main);outline-offset:2px;background:rgba(255,255,255,.7)}
+.nl-prev .nl-texting{cursor:default}.nl-prev .nl-texting>.nl-rs{display:none!important}
 .nl-prev .nl-dropu{box-shadow:0 7px 0 -2px var(--nl-main)}.nl-prev .nl-moving{outline:2px solid var(--nl-main)!important;z-index:5;cursor:grabbing}.nl-freebar{display:flex;flex-wrap:wrap;gap:6px 14px;align-items:center;margin:4px 0 10px}
 .nl-prev .nl-line{min-width:8px}.nl-prev .nl-line:hover{background:color-mix(in srgb,var(--nl-main) 10%,transparent)}
 .nl-prev .nl-dragme{cursor:pointer}
