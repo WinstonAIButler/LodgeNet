@@ -131,7 +131,7 @@ ${ribbonCSS(b)}
 .nl-cal>i{font:600 10.5px ${b.hf};letter-spacing:.14em;text-transform:uppercase;font-style:normal;text-align:center;padding:4px 0;background:${b.main};color:#fff;border-right:1px solid #c9d3dd}
 .nl-cal>div{min-height:64px;padding:3px 4px;border-right:1px solid #c9d3dd;border-bottom:1px solid #c9d3dd;display:flex;flex-direction:column;gap:1px;min-width:0}
 .nl-cal>div>b{font:600 11px ${b.hf}}.nl-cal>div>span{font-size:9.5px;line-height:1.2;border-left:2px solid ${b.main};padding-left:3px;overflow-wrap:anywhere}
-.nl-k{font:700 11px ${b.hf};letter-spacing:.14em;text-transform:uppercase;color:${b.main};margin:0 0 2px}
+.nl-sumd{margin:0 0 6px}.nl-k{font:700 11px ${b.hf};letter-spacing:.14em;text-transform:uppercase;color:${b.main};margin:0 0 2px}
 .nl-deck{font-style:italic;margin:0 0 6px;font-size:1.08em}.nl-by{display:flex;align-items:center;gap:10px;font-size:11px;letter-spacing:.12em;text-transform:uppercase;margin:0 0 10px}.nl-by::before,.nl-by::after{content:"";flex:1;border-top:1px solid currentColor;opacity:.6}
 .nl-hs-l>.nl-h,.nl-hs-l .nl-h{font-size:26px}.nl-hs-xl>.nl-h,.nl-hs-xl .nl-h{font-size:36px;text-align:center}.nl-hs-xl .nl-deck,.nl-hs-xl .nl-k{text-align:center}
 .nl-dc .nl-b>p:first-child::first-letter{float:left;font:700 3.4em/.8 ${b.hf};padding:4px 6px 0 0;color:${b.main}}
@@ -196,15 +196,20 @@ ${ribbonCSS(b)}
   let EDIT=false;
   const E=(k,m)=>EDIT?` data-ed="${k}"${m?` data-edm="${m}"`:""}`:"";
   function sumStory(x){const C=commsData(),m=C.mins.find(z=>String(z.id)===String(x.min))||null,d=m&&pISO(m.date);
-    const t=m&&m.s?String(m.s["summary.text"]||"").trim():"";
-    const body=!m?"*Pick the meeting in this section's settings.*":t?(x.sd!==false&&d?`*${longD(d)}, ${d.getFullYear()}*\n\n`:"")+t:`*The ${d?longD(d):""} meeting has no summary yet. Write it in the Communications tab, in "Summary of the meeting".*`;
-    return Object.assign({},x,{k:"story",body,_ro:1})}
+    /* x.text: the newsletter's own copy of the summary, edited for the public. It never changes the minutes, and once it
+       exists a later change in the minutes doesn't show here (Justin, 2026-12-19). */
+    const own=typeof x.text==="string"&&x.text.trim(),t=own?x.text.trim():m&&m.s?String(m.s["summary.text"]||"").trim():"";
+    const date=t&&x.sd!==false&&d?`${longD(d)}, ${d.getFullYear()}`:"";
+    if(!m&&!own)return Object.assign({},x,{k:"story",body:"*Pick the meeting in this section's settings.*",_ro:1});
+    if(!t)return Object.assign({},x,{k:"story",body:`*The ${d?longD(d):""} meeting has no summary yet. Write it in the Communications tab, in "Summary of the meeting".*`,_ro:1});
+    return Object.assign({},x,{k:"story",body:t,_sum:1,_date:date})}
+  const minSum=x=>{const m=commsData().mins.find(z=>String(z.id)===String(x.min));return m&&m.s?String(m.s["summary.text"]||"").trim():""};
   function section(x,b,I){
     if(x.k==="summary")return section(sumStory(x),b,I);
     /* a small label over the heading, the heading, a line under it and a byline (Justin, 2026-12-19) */
     const H=(x.kick?`<div class="nl-k"${E("kick")}>${esc(x.kick)}</div>`:"")+(x.h?`<h3 class="nl-h"${E("h")}>${esc(x.h)}</h3><div class="nl-r"></div>`:"")
       +(x.deck?`<p class="nl-deck"${E("deck","il")}>${inline(x.deck)}</p>`:"")+(x.by?`<div class="nl-by"><span${E("by")}>${esc(x.by)}</span></div>`:"");
-    const BE=x._ro?"":E("body","md");
+    const BE=x._ro?"":x._sum?E("text","md"):E("body","md");
     /* a line to put between columns or across the page (Justin, 2026-12-19) */
     if(x.k==="line"){const v=x.dir!=="h",w=num(x.lw,1,4,1),st=x.ls==="double"?"double":"solid",t=st==="double"?Math.max(3,w*3):w;
       return `<div class="nl-sec nl-line ${v?"v":"h"}"><i style="border-${v?"left":"top"}:${t}px ${st} currentColor"></i></div>`}
@@ -212,7 +217,7 @@ ${ribbonCSS(b)}
     if(x.k==="cal")return `<div class="nl-full nl-sec nl-calsec">${H}${x.lay==="list"?colsDL(calHTML(I,x),x):calHTML(I,x)}${x.body?`<div class="nl-b"${colB(x)}>${prose(x.body)}</div>`:""}</div>`;
     if(x.k==="story"){
       const cst=colB(x);
-      const text=`<div>${H}<div class="nl-b"${cst}${BE}>${prose(x.body)}</div></div>`;
+      const text=`<div>${H}${x._date?`<p class="nl-sumd"><i>${esc(x._date)}</i></p>`:""}<div class="nl-b"${cst}${BE}>${prose(x.body)}</div></div>`;
       if(!x.pic)return `<div class="${x.wide?"nl-full ":""}${x.box?"nl-boxed ":""}nl-sec">${text}</div>`;
       if(x.lay!=="beside"){const pw=num(x.pw,15,70,45);
         /* the picture floats in the corner and the heading and writing flow around it (Justin, 2026-12-17) */
@@ -523,6 +528,7 @@ ${ribbonCSS(b)}
           if(moveSec(I,s.dragId,x.id,a)){s.dragId=null;changed();editor()}});
         li.querySelectorAll("[data-mv]").forEach(btn=>btn.addEventListener("click",()=>{const j=i+ +btn.dataset.mv;[I.blocks[i],I.blocks[j]]=[I.blocks[j],I.blocks[i]];changed();editor()}));
         li.querySelectorAll("[data-f]").forEach(el=>el.addEventListener(el.type==="checkbox"||el.tagName==="SELECT"?"change":"input",()=>{
+          if(el.dataset.f==="min"&&typeof x.text==="string"&&x.text.trim()){if(!confirm("Switch meetings? Your newsletter copy of this summary will be replaced by the other meeting's summary.")){el.value=x.min;return}delete x.text}
           const f=el.dataset.f;x[f]=el.type==="checkbox"?el.checked:el.type==="range"?+el.value:el.value;changed();
           const o=el.type==="range"&&el.closest(".field").querySelector("output");if(o)o.textContent=f==="sh"&&!+el.value?"fits the writing":el.value+(o.dataset.u||"px");
           if(f==="sh"&&!+el.value)delete x.sh;
@@ -534,6 +540,9 @@ ${ribbonCSS(b)}
         const pf=li.querySelector("[data-pic]");if(pf)pf.addEventListener("change",async()=>{const f=pf.files[0];if(!f)return;msg("Adding the picture…");
           try{x.pic=await shrink(f,x.k==="brother"?700:PIC_W);changed();editor();msg("")}catch(e){msg(e.message)}});
         const rp=li.querySelector("[data-unpic]");if(rp)rp.addEventListener("click",()=>{delete x.pic;changed();editor()});
+        const sm=li.querySelector("[data-sum]");if(sm)sm.addEventListener("input",()=>{x.text=sm.value;if(!sm.value.trim())delete x.text;changed()});
+        if(sm)sm.addEventListener("change",()=>editor());
+        const smr=li.querySelector("[data-sumreset]");if(smr)smr.addEventListener("click",()=>{delete x.text;changed();editor()});
         const swr=li.querySelector("[data-swreset]");if(swr)swr.addEventListener("click",()=>{delete x.sw;changed();editor()});
         const del=li.querySelector("[data-delsec]");if(del)del.addEventListener("click",()=>{if(!confirm(`Remove "${x.h||KN[x.k]}" from this issue?`))return;I.blocks.splice(i,1);changed();editor()});
       });
@@ -557,7 +566,9 @@ ${ribbonCSS(b)}
         body=HF()+`<div class="field"><label>Meeting</label><select data-f="min" data-re>${M.length?M.map(m=>{const d=pISO(m.date),has=m.s&&String(m.s["summary.text"]||"").trim();
             return `<option value="${esc(m.id)}"${String(m.id)===String(x.min)?" selected":""}>${esc(d?longD(d)+", "+d.getFullYear():m.date||"Undated")}${has?"":" (no summary yet)"}</option>`}).join(""):'<option value="">No meetings in Communications yet</option>'}</select></div>
           <label class="check"><input type="checkbox" data-f="sd"${x.sd!==false?" checked":""}> Show the meeting's date over the summary</label>
-          <p class="hint">Only the meeting's summary goes in, not the whole minutes. It comes from the "Summary of the meeting" box in the Communications tab, so a change there shows here.</p>`}
+          <div class="field"><label>The summary as it reads in the newsletter</label><textarea data-sum rows="8">${esc(typeof x.text==="string"&&x.text.trim()?x.text:minSum(x))}</textarea></div>
+          ${typeof x.text==="string"&&x.text.trim()?`<p class="hint"><b>Edited for the newsletter.</b> The minutes are unchanged, and changes made to the minutes later won't show here. <button type="button" class="link-btn" data-sumreset>Use the minutes' summary again</button></p>`
+            :`<p class="hint">Only the meeting's summary goes in, not the whole minutes. Change the words here or on the page to leave out anything the public shouldn't see: that changes the newsletter only, never the minutes.</p>`}`}
       if(x.k==="line")body=`<div class="nl-two"><div class="field"><label>Direction</label><select data-f="dir" data-re><option value="v"${x.dir!=="h"?" selected":""}>Up and down, between columns</option><option value="h"${x.dir==="h"?" selected":""}>Across</option></select></div>
         <div class="field"><label>Line</label><select data-f="ls"><option value=""${x.ls!=="double"?" selected":""}>Single</option><option value="double"${x.ls==="double"?" selected":""}>Double</option></select></div></div>
         <div class="field nl-rng"><label>Thickness <output>${num(x.lw,1,4,1)}px</output></label><input type="range" data-f="lw" min="1" max="4" value="${num(x.lw,1,4,1)}"></div>
@@ -648,7 +659,7 @@ ${ribbonCSS(b)}
       t.addEventListener("keydown",key);t.addEventListener("paste",paste);
       t.addEventListener("blur",()=>{t.removeEventListener("keydown",key);t.removeEventListener("paste",paste);t.contentEditable="false";t.classList.remove("nl-editing");el.classList.remove("nl-texting");
         const v=toMd(t,m==="md");let o=x;for(let i=0;i<path.length-1;i++)o=o[path[i]];
-        const k=path[path.length-1];if(String(o[k]||"")!==v){o[k]=v;changed();editor()}},{once:true});
+        const k=path[path.length-1];if(k==="text"&&x.k==="summary"&&!x.text&&v===minSum(x))return;if(String(o[k]||"")!==v){o[k]=v;changed();editor()}},{once:true});
     }
     /* a click picks a section and it stays picked, with its handles showing, until you click off it or press Esc
        (Justin, 2026-12-19). Only a picked section moves, so a click can't nudge it by accident. */
@@ -746,7 +757,7 @@ ${ribbonCSS(b)}
       +(x.by?`<p style="margin:0 0 12px;padding:4px 0;border-top:1px solid ${ink};border-bottom:1px solid ${ink};text-align:center;font:12px ${F};letter-spacing:.12em;text-transform:uppercase;color:${ink}">${esc(x.by)}</p>`:"");
     /* no boxes: sections read like a newspaper column, the same as the page (Justin, 2026-12-19) */
     const boxed=h=>`<div>${h}</div>`;
-    const sec=x=>{if(x.k==="summary")x=sumStory(x);
+    const sec=x=>{if(x.k==="summary"){x=sumStory(x);if(x._date)x.body=`*${x._date}*\n\n`+x.body}
       if(x.k==="line")return x.dir==="h"?`<hr style="border:0;border-top:${x.ls==="double"?"3px double":"1px solid"} ${ink};margin:4px 0">`:"";
       if(x.k==="quote")return `<p style="margin:0;padding:12px 6px;border-top:1px solid ${ink};border-bottom:1px solid ${ink};text-align:center;font:italic bold 19px/1.35 ${F};color:${dk}">${inline(x.body||"")}${x.who?`<br><span style="font:normal 12px ${F};letter-spacing:.12em;text-transform:uppercase;color:${KC}">${esc(x.who)}</span>`:""}</p>`;
       if(x.k==="photo")return img(x)+cap(x);
